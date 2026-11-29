@@ -448,7 +448,9 @@ service cloud.firestore {
     match /sharedNotes/{shareId} {
       allow get: if true;
       allow list: if false;
+      // A guest cannot share: after signing in to an existing account the guest's marker would be left behind, and the link with it.
       allow create: if request.auth != null &&
+                       request.auth.token.firebase.sign_in_provider != 'anonymous' &&
                        isValidShareId(shareId) &&
                        isValidSharedNote(request.resource.data) &&
                        isServerTime(request.resource.data.sharedAt) &&

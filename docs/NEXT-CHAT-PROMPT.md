@@ -35,8 +35,8 @@ HOW TO WORK (all of this is in HANDOFF.md, the short version):
 WHAT YOU MUST NOT DO WITHOUT ME SAYING SO IN CHAT:
 - Merge a PR, push to main, or deploy rules. (Vercel deploys the app automatically when something merges to main.)
 - Firestore rules deploy by hand, BEFORE the app that needs them:
-  npx firebase deploy --config ../firebase.json --only firestore:rules --project studyflow-app-8f038   (run from app/)
-  The CI secret FIREBASE_SERVICE_ACCOUNT is not set, so CI cannot do it. Any PR that changes firestore.rules must say so in its description.
+  npx firebase deploy --config ../firebase.json --only firestore:rules,firestore:indexes --project studyflow-app-8f038   (run from app/)
+  CI does not deploy them. Any PR that changes firestore.rules must say so in its description.
 - Create or hold production keys or service accounts, or turn on App Check enforcement (steps are in docs/APP-CHECK.md and are mine).
 
 WHEN YOU FINISH A PR: open it with gh, put what/why/checks/deploy-order in the description (end it with

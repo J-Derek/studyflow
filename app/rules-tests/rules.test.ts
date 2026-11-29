@@ -797,6 +797,13 @@ describe('notes shared by link', () => {
     await assertFails(getDoc(mDoc(asBob())));
   });
 
+  it('refuses a guest (anonymous sign-in), who could lose the link after signing in to another account', async () => {
+    const guest = env.authenticatedContext(ALICE, { firebase: { sign_in_provider: 'anonymous' } }).firestore();
+    await assertFails(share(guest));
+    const google = env.authenticatedContext(ALICE, { firebase: { sign_in_provider: 'google.com' } }).firestore();
+    await assertSucceeds(share(google));
+  });
+
   it('never lets anyone list shared notes', async () => {
     await assertSucceeds(share(asAlice()));
     await assertFails(getDocs(query(collection(anon(), 'sharedNotes'), limit(10))));

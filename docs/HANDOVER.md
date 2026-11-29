@@ -55,7 +55,7 @@ Checks: `npx tsc --noEmit -p tsconfig.app.json`, `npx vitest run`, `npm run lint
 Firestore rules deploy by hand, before the app version that needs them:
 
 ```bash
-npx firebase deploy --only firestore:rules --config ../firebase.json --project studyflow-app-8f038
+npx firebase deploy --only firestore:rules,firestore:indexes --config ../firebase.json --project studyflow-app-8f038
 ```
 
 Read these first: `docs/ARCHITECTURE.md`, `docs/DATABASE.md`, `docs/SECURITY.md`, `docs/COMPLIANCE.md`.
