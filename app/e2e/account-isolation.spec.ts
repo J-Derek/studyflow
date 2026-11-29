@@ -237,6 +237,13 @@ test.describe('account isolation', () => {
     await boot(p2);
     const guestUid = await currentUid(p2);
     await addAssignment(p2, 'GUEST-MERGED-bb02');
+    // a guest's writing and a past semester exist only on this device until the merge copies them
+    await p2.evaluate(() => {
+      const store = (window as unknown as { __store: { getState: () => { assignments: { id: string }[]; saveDraft: (id: string, body: string) => void }; setState: (s: object) => void } }).__store;
+      const id = store.getState().assignments[0].id;
+      store.getState().saveDraft(id, 'GUEST-WRITING-cc03');
+      store.setState({ periods: [{ id: 'guest-term', name: 'GUEST-TERM-dd04', label: 'semester', archivedAt: '2026-01-01T00:00:00.000Z', counts: { assignments: 0, sessions: 0, grades: 0, notes: 0 } }] });
+    });
     await p2.waitForFunction(() => !(window as unknown as { __store: { getState: () => { isSyncing: boolean } } }).__store.getState().isSyncing);
 
     await googleSignIn(p2, 'frank@example.com');
@@ -244,6 +251,18 @@ test.describe('account isolation', () => {
     // the app reloads once the merge is written; locators retry across that navigation
     await expect(p2.getByText('ACCOUNT-OWNED-aa01').first()).toBeVisible({ timeout: 15_000 });
     await expect(p2.getByText('GUEST-MERGED-bb02').first()).toBeVisible({ timeout: 15_000 });
+    await expect
+      .poll(
+        () =>
+          p2
+            .evaluate(() => {
+              const s = (window as unknown as { __store: { getState: () => { drafts: { body: string }[]; periods: { name: string }[] } } }).__store.getState();
+              return [...s.drafts.map((d) => d.body), ...s.periods.map((x) => x.name)].sort();
+            })
+            .catch(() => []),
+        { timeout: 15_000 }
+      )
+      .toEqual(['GUEST-TERM-dd04', 'GUEST-WRITING-cc03']);
     await second.close();
   });
 

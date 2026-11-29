@@ -23,6 +23,7 @@ import { db } from '../lib/firebase';
 import type { Assignment, CourseGrade, Draft, Note, Period, StudySession } from '../types';
 import { useStudyFlowStore } from '../store/studyFlowStore';
 import { focusSecondsToRecord, fromCloud, sameRun, type TimerState } from '../lib/timerEngine';
+import type { PendingMerge } from '../lib/pendingMerge';
 import { REMOVE_FIELD, assignmentChangesToUpdates, type AssignmentFieldChanges, ageToDoc, assignmentToDoc, docToAssignment, docToDraft, docToPeriod, draftToDoc, periodToDoc, docToGrade, docToNote, docToProfile, docToSession, gradeToDoc, noteToDoc, profileToDoc, sessionToDoc, docToTimerPrefs, timerPrefsToDoc } from './firestoreMappers';
 import { RECENT_WRITE_MS, createRecentWrites, mergeById } from './mergeById';
 import { isDefaultTimerPrefs, type TimerPrefs } from '../utils/devicePrefs';
@@ -717,46 +718,25 @@ export function planMerge<T extends { id: string }>(existingIds: Set<string>, gu
   return guestItems.filter((item) => !existingIds.has(item.id));
 }
 
-export async function mergeGuestDataIntoAccount(
-  uid: string,
-  guest: { assignments: Assignment[]; sessions: StudySession[]; grades?: CourseGrade[]; notes?: Note[] }
-): Promise<void> {
-  const guestGrades = guest.grades ?? [];
-  const guestNotes = guest.notes ?? [];
-  if (guest.assignments.length === 0 && guest.sessions.length === 0 && guestGrades.length === 0 && guestNotes.length === 0) return;
-  const [asgSnap, sesSnap, gradeSnap] = await Promise.all([
-    getDocs(query(collection(db, 'users', uid, 'assignments'), limit(LIST_CAP))),
-    getDocs(query(collection(db, 'users', uid, 'sessions'), limit(LIST_CAP))),
-    getDocs(query(collection(db, 'users', uid, 'grades'), limit(LIST_CAP)))
-  ]);
-  const newGrades = planMerge(new Set(gradeSnap.docs.map((d) => d.id)), guestGrades);
-  const newAssignments = planMerge(new Set(asgSnap.docs.map((d) => d.id)), guest.assignments);
-  const newSessions = planMerge(new Set(sesSnap.docs.map((d) => d.id)), guest.sessions);
-
-  const batch = writeBatch(db);
-  newGrades.slice(0, LIST_CAP).forEach((g) =>
-    batch.set(doc(db, 'users', uid, 'grades', g.id), { ...gradeToDoc(g), updatedAt: serverTimestamp() })
-  );
-  newAssignments.slice(0, LIST_CAP).forEach((a) =>
-    batch.set(doc(db, 'users', uid, 'assignments', a.id), { ...assignmentToDoc(a), updatedAt: serverTimestamp() })
-  );
-  newSessions.slice(0, LIST_CAP).forEach((x) =>
-    batch.set(doc(db, 'users', uid, 'sessions', x.id), { ...sessionToDoc(x), updatedAt: serverTimestamp() })
-  );
-  await batch.commit();
-
-  // Notes go in their own batch, so one collection can never block the others.
-  if (guestNotes.length > 0) {
-    const noteSnap = await getDocs(query(collection(db, 'users', uid, 'notes'), limit(LIST_CAP)));
-    const newNotes = planMerge(new Set(noteSnap.docs.map((d) => d.id)), guestNotes);
-    if (newNotes.length > 0) {
-      const noteBatch = writeBatch(db);
-      newNotes.slice(0, LIST_CAP).forEach((n) =>
-        noteBatch.set(doc(db, 'users', uid, 'notes', n.id), { ...noteToDoc(n), updatedAt: serverTimestamp() })
-      );
-      await noteBatch.commit();
+export async function mergeGuestDataIntoAccount(uid: string, guest: Omit<PendingMerge, 'uid'>): Promise<void> {
+  const old = guest.archived;
+  // Each id is asked for on the server: a list query stops at 500, and a missed document would be overwritten.
+  const copy = async <T extends { id: string }>(name: string, items: T[], toDoc: (item: T) => object) => {
+    const found = await Promise.all(items.map((x) => getDocFromServer(doc(db, 'users', uid, name, x.id))));
+    const fresh = planMerge(new Set(items.filter((_, n) => found[n].exists()).map((x) => x.id)), items);
+    for (let n = 0; n < fresh.length; n += 400) {
+      const batch = writeBatch(db);
+      fresh.slice(n, n + 400).forEach((x) => batch.set(doc(db, 'users', uid, name, x.id), { ...toDoc(x), updatedAt: serverTimestamp() }));
+      await batch.commit();
     }
-  }
+  };
+  await copy('grades', [...(guest.grades ?? []), ...(old?.grades ?? [])], gradeToDoc);
+  await copy('assignments', [...guest.assignments, ...(old?.assignments ?? [])], assignmentToDoc);
+  await copy('sessions', [...guest.sessions, ...(old?.sessions ?? [])], sessionToDoc);
+  await copy('notes', [...(guest.notes ?? []), ...(old?.notes ?? [])], noteToDoc);
+  await copy('drafts', guest.drafts ?? [], draftToDoc);
+  // Last, so a past semester never shows before its items are there.
+  await copy('semesters', guest.periods ?? [], periodToDoc);
 }
 
 function timerDocBody(t: TimerState, rev: number): Record<string, unknown> {

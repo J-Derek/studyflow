@@ -18,6 +18,7 @@ vi.mock('firebase/firestore', () => ({
   setDoc: vi.fn(async () => undefined),
   deleteDoc: vi.fn(async () => undefined),
   getDocs: vi.fn(async () => ({ docs: [] })),
+  getDocFromServer: vi.fn(async (ref: { path: string }) => ({ exists: () => ref.path.endsWith('/taken') })),
   writeBatch: () => {
     const sets: string[] = [];
     return {
@@ -36,7 +37,7 @@ vi.mock('firebase/firestore', () => ({
 }));
 
 import { setDoc } from 'firebase/firestore';
-import { commitArchive, initFirestoreSync, planMerge, unsubscribeAllFirestoreSync } from './firestoreSync';
+import { commitArchive, initFirestoreSync, mergeGuestDataIntoAccount, planMerge, unsubscribeAllFirestoreSync } from './firestoreSync';
 import { useStudyFlowStore } from '../store/studyFlowStore';
 
 /** The four lists start once the account's older documents have been checked for the `archived` flag (a moment, in the mock). */
@@ -172,5 +173,21 @@ describe('commitArchive: the semester record is committed with the last items, n
   it('still records an archive with nothing in it (the period alone)', async () => {
     await commitArchive('U', period, { assignments: [], ...empty }, []);
     expect(batches).toEqual([['users/U/semesters/p1']]);
+  });
+});
+
+describe('mergeGuestDataIntoAccount', () => {
+  it('copies writing and past semesters too, never overwrites a document the account has, and writes the semester last', async () => {
+    batches.length = 0;
+    const asg = (id: string) => ({ id, title: id, course: 'C', dueDate: '2030-01-01', priority: 'low' as const, status: 'pending' as const, progress: 0, createdAt: 'z' });
+    await mergeGuestDataIntoAccount('U', {
+      assignments: [asg('now'), asg('taken')],
+      sessions: [],
+      grades: [],
+      drafts: [{ id: 'now', body: 'essay', editedAt: 'z' }, { id: 'taken', body: 'mine', editedAt: 'z' }],
+      archived: { assignments: [{ ...asg('old'), archivedPeriod: 'p1' }], sessions: [], grades: [], notes: [] },
+      periods: [{ id: 'p1', name: 'Term 1', label: 'term', archivedAt: '2026-01-01T00:00:00.000Z', counts: { assignments: 1, sessions: 0, grades: 0, notes: 0 } }]
+    });
+    expect(batches).toEqual([['users/U/assignments/now', 'users/U/assignments/old'], ['users/U/drafts/now'], ['users/U/semesters/p1']]);
   });
 });
