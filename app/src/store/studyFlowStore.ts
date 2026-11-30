@@ -34,6 +34,7 @@ import {
   deleteDraftFromFirestore,
   commitArchive,
   syncPeriodToFirestore,
+  deletePeriodFromFirestore,
   syncGradeToFirestore,
   deleteGradeFromFirestore,
   pushTimerState,
@@ -55,7 +56,7 @@ import { newPeriodId, planArchive, type CarryChoice } from '../utils/periods';
 import { MAX_DRAFT_BODY, type AssignmentFieldChanges } from '../services/firestoreMappers';
 import { normalizeAssessments } from '../utils/assessments';
 import { notifyPathChange } from '../lib/route';
-import { stopSharing } from '../services/sharedNotes';
+import { stopAllSharing, stopSharing } from '../services/sharedNotes';
 
 export type NavigationTab = 'dashboard' | 'assignments' | 'calendar' | 'timer' | 'courses' | 'notes';
 
@@ -233,6 +234,8 @@ const SYNC_WHAT: Record<string, string> = {
   syncNoteToFirestore: 'your note',
   deleteNoteFromFirestore: 'a note you deleted',
   stopSharing: 'stopping the link to a note you deleted',
+  stopAllSharing: 'stopping the links to your shared notes',
+  deletePeriodFromFirestore: 'a semester record you deleted',
   syncDraftToFirestore: 'your writing',
   commitArchive: 'the archive of your old semester',
   syncPeriodToFirestore: 'your semester record',
@@ -437,10 +440,15 @@ export const useStudyFlowStore = create<StudyFlowState>()(
         if (ledger.notes) {
           const keepN = new Set(ledger.notes.map((x) => x.id));
           const removedN = [...state.notes, ...state.archived.notes].filter((x) => !keepN.has(x.id));
-          set((st) => ({ notes: cur(ledger.notes ?? []), archived: { ...st.archived, notes: arc(ledger.notes ?? []) } }));
+          // A backup never carries a link (it may come from another account), so a kept note keeps the link it has now.
+          const linkOf = new Map([...state.notes, ...state.archived.notes].filter((x) => x.shareId).map((x) => [x.id, x.shareId]));
+          const notes = ledger.notes.map(({ shareId: _fromFile, ...x }) => (void _fromFile, linkOf.has(x.id) ? { ...x, shareId: linkOf.get(x.id) } : x));
+          set((st) => ({ notes: cur(notes), archived: { ...st.archived, notes: arc(notes) } }));
           if (uid) {
-            ledger.notes.forEach((x) => syncNoteToFirestore(uid, x).catch(failed('syncNoteToFirestore', () => syncNoteToFirestore(uid, x))));
+            notes.forEach((x) => syncNoteToFirestore(uid, x).catch(failed('syncNoteToFirestore', () => syncNoteToFirestore(uid, x))));
             removedN.forEach((x) => deleteNoteFromFirestore(uid, x.id).catch(failed('deleteNoteFromFirestore', () => deleteNoteFromFirestore(uid, x.id))));
+            // A removed note's link stops too, as when a note is deleted.
+            removedN.forEach(({ shareId: link }) => link && stopSharing(uid, link).catch(failed('stopSharing', () => stopSharing(uid, link))));
           }
         }
         if (uid) {
@@ -485,6 +493,9 @@ export const useStudyFlowStore = create<StudyFlowState>()(
           state.archived.sessions.forEach((x) => deleteSessionFromFirestore(uid, x.id).catch(failed('deleteSessionFromFirestore', () => deleteSessionFromFirestore(uid, x.id))));
           state.archived.grades.forEach((x) => deleteGradeFromFirestore(uid, x.id).catch(failed('deleteGradeFromFirestore', () => deleteGradeFromFirestore(uid, x.id))));
           state.archived.notes.forEach((x) => deleteNoteFromFirestore(uid, x.id).catch(failed('deleteNoteFromFirestore', () => deleteNoteFromFirestore(uid, x.id))));
+          state.periods.forEach((x) => deletePeriodFromFirestore(uid, x.id).catch(failed('deletePeriodFromFirestore', () => deletePeriodFromFirestore(uid, x.id))));
+          // From the account's share markers, so links of notes missing on this device stop too.
+          stopAllSharing(uid).catch(failed('stopAllSharing', () => stopAllSharing(uid)));
         }
         set({
           assignments: [],
@@ -758,7 +769,8 @@ export const useStudyFlowStore = create<StudyFlowState>()(
         set((state) => ({ notes: state.notes.filter((n) => n.id !== id) }));
         const uid = get().userId;
         // A deleted note is no longer shared: its link stops working (Undo brings the note back unshared).
-        if (uid && removed?.shareId) stopSharing(uid, removed.shareId).catch(failed('stopSharing'));
+        const link = removed?.shareId;
+        if (uid && link) stopSharing(uid, link).catch(failed('stopSharing', () => stopSharing(uid, link)));
         if (uid) {
           deleteNoteFromFirestore(uid, id).catch((err) => {
             failed('deleteNoteFromFirestore')(err);

@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 /** Share a note by link: a read-only copy anyone with the link can open without signing in, until the owner stops sharing. */
-type S = { userId: string | null; addNote: (n: { title: string; body: string; course: string }) => string; notes: { id: string; shareId?: string }[] };
+type S = { userId: string | null; isAnonymous: boolean; addNote: (n: { title: string; body: string; course: string }) => string; notes: { id: string; shareId?: string }[] };
 type W = { __store: { getState: () => S } };
 
 const ready = async (page: Page, path: string) => {
@@ -9,15 +9,38 @@ const ready = async (page: Page, path: string) => {
   await page.waitForFunction(() => !!(window as unknown as Partial<W>).__store?.getState().userId);
 };
 
-test('share a note, open the link signed out, then stop sharing and the link is dead', async ({ page, browser, context }) => {
+/** Links this guest to a new Google account through the Auth emulator's sign-in pop-up (same uid, so no reload). */
+async function googleSignIn(page: Page): Promise<void> {
+  await page.waitForFunction(() => !!(window as unknown as { __auth?: unknown }).__auth);
+  const popupPromise = page.waitForEvent('popup');
+  void page.evaluate(() => (window as unknown as { __auth: { signInOrLinkWithGoogle: () => Promise<unknown> } }).__auth.signInOrLinkWithGoogle()).catch(() => undefined);
+  const popup = await popupPromise;
+  const closed = popup.waitForEvent('close', { timeout: 30_000 }).catch(() => undefined);
+  await popup.waitForLoadState('domcontentloaded');
+  await popup.locator('button.mdc-button--outlined').first().click(); // "Add new account"
+  await popup.locator('#autogen-button').click();
+  await popup.locator('#email-input').fill(`share-${Date.now().toString(36)}@example.com`);
+  await popup.locator('#sign-in').click();
+  await closed;
+  await page.waitForFunction(() => !(window as unknown as W).__store.getState().isAnonymous);
+}
+
+test('a guest cannot share; signed in, share a note, open the link signed out, then stop sharing and the link is dead', async ({ page, browser, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await ready(page, '/notes');
   await page.evaluate(() =>
     (window as unknown as W).__store.getState().addNote({ title: 'Contract law week 3', body: '## Offer\n\nAn **offer** must be clear.\n\n<script>alert(1)</script>', course: 'LAW 101' })
   );
 
+  // a guest is asked to sign in first: a guest's link could be left behind after signing in to another account
   await page.getByRole('button', { name: 'Share note Contract law week 3' }).click();
   const dialog = page.getByRole('dialog', { name: /Share/ });
+  await expect(dialog.getByText('Sign in with Google to share notes by link.')).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Create link' })).toHaveCount(0);
+  await dialog.getByRole('button', { name: 'Close' }).click();
+
+  await googleSignIn(page);
+  await page.getByRole('button', { name: 'Share note Contract law week 3' }).click();
   await dialog.getByRole('button', { name: 'Create link' }).click();
   const urlBox = dialog.getByTestId('share-url');
   await expect(urlBox).toHaveValue(/\/s\/[A-Za-z0-9_-]{24}$/);

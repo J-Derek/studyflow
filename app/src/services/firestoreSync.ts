@@ -813,6 +813,10 @@ export async function deleteNoteFromFirestore(uid: string, noteId: string): Prom
   await deleteDoc(doc(db, 'users', uid, 'notes', noteId));
 }
 
+export async function deletePeriodFromFirestore(uid: string, periodId: string): Promise<void> {
+  await deleteDoc(doc(db, 'users', uid, 'semesters', periodId));
+}
+
 export async function syncPeriodToFirestore(uid: string, period: Period): Promise<void> {
   await setDoc(doc(db, 'users', uid, 'semesters', period.id), { ...periodToDoc(period), updatedAt: serverTimestamp() });
 }

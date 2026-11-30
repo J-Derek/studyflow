@@ -1,4 +1,4 @@
-import { collection, deleteField, doc, getDoc, getDocs, limit, query, serverTimestamp, Timestamp, writeBatch } from 'firebase/firestore';
+import { collection, deleteField, doc, getDoc, getDocsFromServer, limit, query, serverTimestamp, Timestamp, writeBatch } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import type { Note } from '../types';
 import { MAX_SHARED_BODY, MAX_SHARED_BY, MAX_SHARED_COURSE, MAX_SHARED_TITLE, cleanSharedText, isShareId, newShareId } from '../utils/shareNote';
@@ -59,7 +59,8 @@ export async function stopSharing(uid: string, shareId: string): Promise<void> {
 export async function stopAllSharing(uid: string): Promise<number> {
   let removed = 0;
   for (;;) {
-    const snap = await getDocs(query(collection(db, 'users', uid, 'shares'), limit(200)));
+    // From the server: offline, the cache holds no markers and every link would quietly stay public.
+    const snap = await getDocsFromServer(query(collection(db, 'users', uid, 'shares'), limit(200)));
     if (snap.empty) return removed;
     const batch = writeBatch(db);
     snap.docs.forEach((d) => {

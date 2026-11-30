@@ -25,6 +25,7 @@ const usesShareSheet = () =>
  */
 export const ShareNoteDialog: React.FC<{ note: Note; onClose: () => void }> = ({ note, onClose }) => {
   const userId = useStudyFlowStore((s) => s.userId);
+  const isGuest = useStudyFlowStore((s) => s.isAnonymous);
   const profileName = useStudyFlowStore((s) => s.user.name);
   const setNoteShareId = useStudyFlowStore((s) => s.setNoteShareId);
   const titleId = useId();
@@ -156,7 +157,9 @@ export const ShareNoteDialog: React.FC<{ note: Note; onClose: () => void }> = ({
           </label>
         )}
 
-        {!shareId ? (
+        {!shareId && isGuest ? (
+          <p className="text-sm font-medium text-zinc-800 dark:text-zinc-200">Sign in with Google to share notes by link.</p>
+        ) : !shareId ? (
           <button type="button" onClick={create} disabled={busy !== null || !userId} className={primary}>
             {busy === 'create' ? <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <Link2 className="h-4 w-4" aria-hidden="true" />}
             {busy === 'create' ? 'Creating link…' : 'Create link'}
@@ -192,7 +195,7 @@ export const ShareNoteDialog: React.FC<{ note: Note; onClose: () => void }> = ({
           </div>
         )}
 
-        {!userId && <p className="text-sm text-zinc-700 dark:text-zinc-300">Sharing needs a connection to StudyFlow. Try again in a moment.</p>}
+        {!userId && !isGuest && <p className="text-sm text-zinc-700 dark:text-zinc-300">Sharing needs a connection to StudyFlow. Try again in a moment.</p>}
         <p role="status" aria-live="polite" data-testid="share-status" className="text-sm text-zinc-700 dark:text-zinc-300 empty:hidden">
           {status}
         </p>
