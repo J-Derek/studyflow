@@ -143,7 +143,7 @@ export const BackupModal: React.FC<BackupModalProps> = ({ isOpen, onClose, onOpe
     if (!(await confirmAction({ title: 'Sign out?', body: 'Your work stays saved in your account. This device is cleared until you sign in again.', confirmLabel: 'Sign out' }))) return;
     try {
       setSigningOut(true);
-      await signOutUser();
+      if (!(await signOutUser())) setSigningOut(false); // they kept their unsent work
     } catch (err) {
       console.error('Sign out error:', err);
       setSigningOut(false);
