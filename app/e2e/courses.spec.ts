@@ -40,12 +40,10 @@ test('the Courses page lists each course with what is still to do, and tapping o
   await expect(page.getByRole('heading', { level: 1, name: 'Courses' })).toBeVisible();
   const card = page.locator('[data-course="CS 301"]');
   await expect(card).toContainText('2 to do');
-  await expect(card).toContainText('1 class');
-  await expect(card).toContainText('1 note');
-  await expect(card).toContainText('80% so far');
-  await expect(card).toContainText('Next: Problem set 2');
+  await expect(card).toContainText('2 to do · next: Problem set 2');
+  await expect(card).toContainText('80.0%');
   await expect(page.locator('[data-course="LAW 101"]')).toContainText('1 to do');
-  await expect(page.locator('[data-course="LAW 101"]')).toContainText('no grades yet');
+  await expect(page.locator('[data-course="LAW 101"]')).toContainText('No grades yet');
 
   await card.click();
   const detail = page.getByTestId('course-detail');
@@ -55,10 +53,11 @@ test('the Courses page lists each course with what is still to do, and tapping o
   await expect(detail.getByRole('region', { name: 'Work still to do' })).not.toContainText('Contracts essay');
   await expect(detail.getByRole('region', { name: 'Classes' })).toContainText('Tuesday 10:00 - 11:30');
   await expect(detail.getByRole('region', { name: 'Notes' })).toContainText('Big-O cheat sheet');
+  await expect(detail.getByRole('region', { name: 'Grades' }).getByLabel('Score for Midterm, percent')).toHaveValue('80');
   await detail.getByRole('button', { name: 'All courses' }).click();
   await expect(page.getByTestId('course-list')).toBeVisible();
-  // the grades calculator is still there below the list
-  await expect(page.getByRole('heading', { name: 'Grades and GPA' })).toBeVisible();
+  // the list no longer embeds the grades calculator; grades live on the course detail
+  await expect(page.getByRole('heading', { name: 'Grades and GPA' })).toHaveCount(0);
 });
 
 test('the old /grades address lands on Courses and the address bar shows /courses', async ({ page }) => {
@@ -118,7 +117,7 @@ test('work typed with just the course name counts for the course, and courses wi
     s.addSession({ title: 'Physics lecture', course: 'physics', dayOfWeek: 1, startTime: '10:00', endTime: '11:00', type: 'lecture' });
     s.addAssignment({ title: 'Cell essay', course: 'BIO 200', dueDate: '2030-01-20', priority: 'low', status: 'pending', progress: 0 });
   });
-  await expect(page.locator('[data-course="PHY 101"]')).toContainText('1 to do · 1 class');
+  await expect(page.locator('[data-course="PHY 101"]')).toContainText('1 to do · next: Lab report');
   await expect(page.getByTestId('unlisted-courses')).toContainText('BIO 200');
   await expect(page.getByTestId('unlisted-courses')).not.toContainText('Physics');
   await expect(page.getByText('No courses enrolled')).toHaveCount(0);
@@ -145,4 +144,24 @@ test('the course is optional in the assignment and class forms, and a missing ti
   await expect(block.getByText('Course (optional)')).toBeVisible();
   await block.getByRole('button', { name: 'Add block' }).click();
   await expect(block.getByRole('alert')).toHaveText('Give it a title so you can find it later.');
+});
+
+test('with three courses, each code appears once on the list, and a score entered in the detail updates the list badge', async ({ page }) => {
+  await ready(page, '/courses');
+  await page.evaluate(() => {
+    const s = (window as unknown as W).__store.getState();
+    s.addCourseGrade({ courseCode: 'CS 301', courseName: 'Algorithms', credits: 3, targetLetter: 'A', color: '#4F46E5', assessments: [{ id: 'm', name: 'Midterm', weight: 40, score: 80 }, { id: 'f', name: 'Final', weight: 60 }] });
+    s.addCourseGrade({ courseCode: 'LAW 101', courseName: 'Contracts', credits: 2, targetLetter: 'B', color: '#0EA5E9', assessments: [{ id: 'x', name: 'Exam', weight: 100 }] });
+    s.addCourseGrade({ courseCode: 'PHY 101', courseName: 'Physics', credits: 4, targetLetter: 'A', color: '#16A34A', assessments: [{ id: 'p', name: 'Midterm', weight: 50 }, { id: 'q', name: 'Final', weight: 50 }] });
+  });
+  const list = page.getByTestId('course-list');
+  await expect(list.locator('[data-course]')).toHaveCount(3);
+  const listText = await list.innerText();
+  for (const code of ['CS 301', 'LAW 101', 'PHY 101']) expect(listText.split(code).length - 1, code).toBe(1);
+
+  await expect(page.locator('[data-course="PHY 101"]')).toContainText('No grades yet');
+  await page.locator('[data-course="PHY 101"]').click();
+  await page.getByLabel('Score for Midterm, percent').fill('90');
+  await page.getByRole('button', { name: 'All courses' }).click();
+  await expect(page.locator('[data-course="PHY 101"]')).toContainText('90.0%');
 });

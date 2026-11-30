@@ -17,6 +17,7 @@ async function setup(page: Page): Promise<void> {
       ]
     })
   );
+  await page.locator('[data-course="LAW 101"]').click();
 }
 
 test('with no scores yet, the projection says how much of the course it covers', async ({ page }) => {

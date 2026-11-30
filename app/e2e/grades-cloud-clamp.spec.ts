@@ -57,7 +57,8 @@ test('a score of 8585 written straight to the cloud shows as 100, and the course
   });
   expect(res.status, await res.clone().text()).toBe(200);
 
-  // The live listener hands it to the page without a reload.
+  // The live listener hands it to the page without a reload; the course opens from the list.
+  await page.locator('[data-course="CSC 201"]').click();
   const midterm = page.getByLabel('Score for Midterm, percent');
   await expect(midterm).toHaveValue('100', { timeout: 15_000 });
   await expect(page.getByLabel('Score for Final, percent')).toHaveValue('0');

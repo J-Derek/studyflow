@@ -27,6 +27,7 @@ test('deleting a course asks first: Cancel and Escape keep it, the dialog is acc
     s.addCourseGrade({ courseCode: 'CS 301', courseName: 'Algorithms', credits: 3, targetLetter: 'A', color: '#4F46E5', assessments: [{ id: 'm', name: 'Midterm', weight: 100, score: 80 }] });
     s.addCourseGrade({ courseCode: 'LAW 101', courseName: 'Contracts', credits: 2, targetLetter: 'B', color: '#0EA5E9', assessments: [{ id: 'x', name: 'Exam', weight: 100 }] });
   });
+  await page.locator('[data-course="CS 301"]').click();
   const del = page.getByRole('button', { name: 'Delete course CS 301' });
 
   await del.click();
