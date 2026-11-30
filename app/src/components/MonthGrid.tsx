@@ -122,7 +122,7 @@ export const MonthGrid: React.FC<MonthGridProps> = ({ year, month, sessions, ter
                     {[...classMarks, ...deadlineMarks].map((m) => (
                       <span key={m.key} title={`${m.n} ${m.label}`} className={`inline-flex items-center gap-0.5 ${m.key === 'd-done' ? 'text-zinc-500 dark:text-zinc-400' : ''}`}>
                         <span className={`h-1.5 w-1.5 ${m.round ? 'rounded-full' : 'rounded-[2px]'} ${m.dot}`} />
-                        {m.n}
+                        {m.n > 1 ? m.n : null}
                       </span>
                     ))}
                   </span>
