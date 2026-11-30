@@ -1,23 +1,20 @@
 import React from 'react';
 import { ASSIGNMENT_KINDS, CLASS_TYPE_META, DONE_DOT, KIND_META } from '../utils/kinds';
-import { useIsPhone } from '../lib/useIsPhone';
 
 /**
  * The colour key: one plain style (a dot and its word) in two labelled groups. Classes are round dots, deadlines are square dots, and a
  * finished deadline is grey. Each item keeps its longer meaning as a tooltip. Which groups show depends on the view.
+ * It starts folded behind a "Key" toggle, so the calendar grid is not pushed down by it.
  */
 export const Legend: React.FC<{ show: ('kinds' | 'classTypes' | 'month')[] }> = ({ show }) => {
-  // On a phone the key folds away (the colours also carry their words in the lists), so it does not take a screen of its own.
-  const phone = useIsPhone();
-  const Wrap = phone ? 'details' : 'div';
   return (
-  <Wrap
+  <details
     data-testid="legend"
     role="group"
     aria-label="Colour key"
-    className="rounded-lg border border-zinc-200/80 dark:border-zinc-800/80 bg-surface-light dark:bg-surface-dark px-3 py-2 text-xs text-zinc-700 dark:text-zinc-300 space-y-1"
+    className="rounded-lg border border-zinc-200/80 dark:border-zinc-800/80 bg-surface-light dark:bg-surface-dark px-3 py-0 open:py-2 text-xs text-zinc-700 dark:text-zinc-300 space-y-1"
   >
-    {phone && <summary className="font-semibold cursor-pointer min-h-[44px] flex items-center">Colour key</summary>}
+    <summary className="font-semibold cursor-pointer min-h-[44px] flex items-center">Key</summary>
     {show.includes('classTypes') && (
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <span className="font-semibold w-16 shrink-0">Classes</span>
@@ -48,6 +45,6 @@ export const Legend: React.FC<{ show: ('kinds' | 'classTypes' | 'month')[] }> = 
         </ul>
       </div>
     )}
-  </Wrap>
+  </details>
   );
 };

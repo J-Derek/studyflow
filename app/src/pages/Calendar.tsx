@@ -1,6 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { confirmAction } from '../lib/confirm';
-import { Clock, ChevronLeft, ChevronRight, Plus, X, Download, RotateCcw, CalendarDays, CalendarRange } from 'lucide-react';
+import { Clock, CalendarClock, ChevronLeft, ChevronRight, Plus, X, Download, RotateCcw, CalendarDays, CalendarRange } from 'lucide-react';
 import { EmptyIllustration } from '../components/EmptyIllustration';
 import { useStudyFlowStore } from '../store/studyFlowStore';
 import { useDialog } from '../lib/useDialog';
@@ -18,8 +18,7 @@ import { AssignmentModal } from '../components/AssignmentModal';
 import { KindBadge } from '../components/KindBadge';
 import { SemesterPrompt } from '../components/SemesterPrompt';
 import { useIsPhone } from '../lib/useIsPhone';
-import { BusyWeekNotice } from '../components/BusyWeekNotice';
-import { classesOn, dayOfWeekOf, deadlinesByDate, inTerm, meetsOn, monthLabel, monthSummary, selectPendingDeadlines, type Term } from '../utils/calendarMonth';
+import { classesOn, dayOfWeekOf, deadlinesByDate, findBusyWeek, inTerm, meetsOn, monthLabel, monthSummary, selectPendingDeadlines, type Term } from '../utils/calendarMonth';
 import { SemesterDatesDialog } from '../components/SemesterDatesDialog';
 import { kindOf } from '../utils/kinds';
 import { readCalendarView, saveCalendarView, type CalendarView } from '../utils/calendarView';
@@ -58,6 +57,8 @@ export const CalendarPage: React.FC = () => {
   const deadlines = useMemo(() => deadlinesByDate(assignments, { withoutSample: false }), [assignments]);
   const summary = useMemo(() => monthSummary(deadlines, monthCursor.year, monthCursor.month), [deadlines, monthCursor]);
   const dueSoon = useMemo(() => selectPendingDeadlines(assignments).slice(0, 3), [assignments]);
+  // One notice above the grid carries both the busy-week heads-up and the due-soon list.
+  const busyWeek = useMemo(() => findBusyWeek(assignments, todayISO), [assignments, todayISO]);
   const stepMonth = (by: number) =>
     setMonthCursor((c) => {
       const t = c.year * 12 + (c.month - 1) + by;
@@ -208,7 +209,7 @@ export const CalendarPage: React.FC = () => {
   const dueUrgent = dueSoon.some((a) => a.dueDate <= todayISO);
 
   return (
-    <div className="space-y-5 animate-fade-in pb-16">
+    <div className="space-y-3 animate-fade-in pb-16">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
@@ -335,22 +336,42 @@ export const CalendarPage: React.FC = () => {
       <SemesterPrompt start={semesterStart} end={semesterEnd} today={todayISO} onOpen={() => setSemesterOpen(true)} />
       <SemesterDatesDialog open={semesterOpen} onClose={() => setSemesterOpen(false)} />
 
-      <BusyWeekNotice assignments={assignments} />
+      {busyWeek && dueSoon.length === 0 && (
+        <p role="note" data-testid="busy-week" className="flex items-center gap-1.5 rounded-lg border border-amber-200 dark:border-amber-900/60 bg-amber-50 dark:bg-amber-950/30 px-3 py-2 text-xs font-medium text-amber-900 dark:text-amber-200">
+          <CalendarClock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          {busyWeek.label}
+        </p>
+      )}
 
+      {/* One line: the busy-week heads-up and the next deadline. Expands to the full due-soon list. */}
       {dueSoon.length > 0 && (
-        <section
-          aria-label="Due soon"
+        <details
           data-testid="due-soon"
           data-urgent={dueUrgent ? 'true' : undefined}
-          className={`rounded-lg border bg-surface-light dark:bg-surface-dark px-3 py-2 text-xs transition-colors duration-200 motion-reduce:transition-none ${
+          className={`rounded-lg border bg-surface-light dark:bg-surface-dark px-3 text-xs transition-colors duration-200 motion-reduce:transition-none ${
             dueUrgent ? 'border-rose-300 dark:border-rose-800 border-l-4 border-l-rose-500 dark:border-l-rose-400' : 'border-zinc-200/80 dark:border-zinc-800/80'
           }`}
         >
-          <h2 className="flex items-center gap-1.5 font-semibold text-zinc-800 dark:text-zinc-200 mb-1.5">
-            <Clock className="h-3.5 w-3.5" aria-hidden="true" />
-            Due soon
-          </h2>
-          <ul className="flex flex-wrap gap-x-4 gap-y-1.5">
+          <summary className="flex flex-wrap items-center gap-x-3 gap-y-1 min-h-[44px] cursor-pointer">
+            {busyWeek && (
+              <span data-testid="busy-week" className="flex items-center gap-1.5 font-medium text-amber-900 dark:text-amber-200">
+                <CalendarClock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                {busyWeek.label}
+              </span>
+            )}
+            <span className="flex items-center gap-1.5 font-semibold text-zinc-800 dark:text-zinc-200">
+              <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+              Due soon
+            </span>
+            <span className="flex items-center gap-1.5 text-zinc-800 dark:text-zinc-200 [overflow-wrap:anywhere]">
+              <span className={`shrink-0 rounded border px-1.5 py-px font-medium tabular-nums ${dueSoonTone(dueSoon[0].dueDate, todayISO).badge}`}>
+                {dueSoonTone(dueSoon[0].dueDate, todayISO).label}
+              </span>
+              {dueSoon[0].title}
+            </span>
+            {dueSoon.length > 1 && <span className="text-zinc-600 dark:text-zinc-400">+{dueSoon.length - 1} more</span>}
+          </summary>
+          <ul aria-label="Due soon, in order" className="flex flex-wrap gap-x-4 gap-y-1.5 pb-2">
             {dueSoon.map((a) => {
               const t = dueSoonTone(a.dueDate, todayISO);
               return (
@@ -364,17 +385,17 @@ export const CalendarPage: React.FC = () => {
               );
             })}
           </ul>
-        </section>
+        </details>
       )}
 
       {(view === 'month' || sessions.length > 0) && <Legend show={view === 'month' ? ['month', 'classTypes', 'kinds'] : ['classTypes', 'kinds']} />}
 
       {view === 'month' && (
-        <MonthSummaryBar summary={summary} monthName={monthLabel(monthCursor.year, monthCursor.month)} onDownload={() => exportMonth(monthCursor.year, monthCursor.month)} />
+        <MonthGrid year={monthCursor.year} month={monthCursor.month} sessions={sessions} term={term} deadlines={deadlines} today={todayISO} onSelectDay={setSelectedDate} />
       )}
 
       {view === 'month' && (
-        <MonthGrid year={monthCursor.year} month={monthCursor.month} sessions={sessions} term={term} deadlines={deadlines} today={todayISO} onSelectDay={setSelectedDate} />
+        <MonthSummaryBar summary={summary} monthName={monthLabel(monthCursor.year, monthCursor.month)} onDownload={() => exportMonth(monthCursor.year, monthCursor.month)} />
       )}
 
       {view === 'week' && weekOutsideTerm && (
@@ -421,7 +442,7 @@ export const CalendarPage: React.FC = () => {
 
       {/* The week: one column per day */}
       {view === 'week' && sessions.length > 0 && (
-      <div className="rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-surface-light dark:bg-surface-dark shadow-2xs overflow-hidden">
+      <div data-testid="week-grid" className="rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-surface-light dark:bg-surface-dark shadow-2xs overflow-hidden">
         <div className="grid grid-cols-1 xl:grid-cols-7 divide-y xl:divide-y-0 xl:divide-x divide-zinc-200/80 dark:divide-zinc-800/80 xl:min-h-[500px]">
           {shownDays.map((day) => {
             const daySessions = sessions
