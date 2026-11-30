@@ -11,8 +11,12 @@ const ses = (over: Partial<StudySession>): StudySession => ({ id: 's', title: 'C
 const note = (over: Partial<Note>): Note => ({ id: 'n', title: 'N', body: '', course: 'CS 301', pinned: false, createdAt: 'z', editedAt: 'z', ...over });
 
 describe('matching an item to a course', () => {
-  it('compares the code before the dash, ignoring capitals and extra spaces', () => {
-    expect(courseKey('  CS   301 — Algorithms ')).toBe('cs 301');
+  it('compares the code before the dash, ignoring capitals and spaces', () => {
+    expect(courseKey('  CS   301 — Algorithms ')).toBe('cs301');
+    expect(courseKey('ACS400')).toBe('acs400');
+    expect(courseKey('ACS 400')).toBe('acs400');
+    expect(belongsToCourse('ACS400', course({ courseCode: 'ACS 400' }))).toBe(true);
+    expect(belongsToCourse('ACS 400', course({ courseCode: 'ACS400' }))).toBe(true);
     expect(belongsToCourse('cs 301', course())).toBe(true);
     expect(belongsToCourse('CS 301 — Algorithms', course())).toBe(true);
     expect(belongsToCourse('CS 302', course())).toBe(false);

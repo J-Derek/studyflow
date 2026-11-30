@@ -9,14 +9,14 @@ import { selectPendingDeadlines } from './calendarMonth';
  * only matter when a course is renamed.)
  */
 export function courseKey(text: string): string {
-  return text.split('—')[0]!.trim().replace(/\s+/g, ' ').toLowerCase();
+  return text.split('—')[0]!.replace(/\s+/g, '').toLowerCase();
 }
 
 /** An item belongs to a course when the text it carries is the course's code or its name (students type either, or "code — name"). */
 export function belongsToCourse(itemCourse: string, course: Pick<CourseGrade, 'courseCode'> & Partial<Pick<CourseGrade, 'courseName'>>): boolean {
   const key = courseKey(itemCourse);
   if (key === '') return false;
-  const whole = itemCourse.trim().replace(/\s+/g, ' ').toLowerCase();
+  const whole = itemCourse.replace(/\s+/g, '').toLowerCase();
   return key === courseKey(course.courseCode) || key === courseKey(course.courseName ?? '') || whole === courseKey(course.courseName ?? '');
 }
 
