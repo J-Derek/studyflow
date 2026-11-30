@@ -32,6 +32,20 @@ const shortDate = (iso: string) => {
   return `${d} ${SHORT_MONTHS[m - 1]} ${y}`;
 };
 
+/** One due-soon item: its date badge, title and kind (the colour tone is set by the caller). */
+const dueRow = (a: Assignment, today: string) => {
+  const t = dueSoonTone(a.dueDate, today);
+  return (
+    <>
+      <span title={a.dueDate} className={`shrink-0 rounded border px-1.5 py-px font-medium tabular-nums ${t.badge}`}>
+        {t.label}
+      </span>
+      <span className={t.tone === 'overdue' || t.tone === 'today' ? 'font-medium text-zinc-900 dark:text-zinc-50' : ''}>{a.title}</span>
+      {kindOf(a) !== 'assignment' && <KindBadge kind={kindOf(a)} />}
+    </>
+  );
+};
+
 export const CalendarPage: React.FC = () => {
   const { sessions, assignments, addSession, updateSession, deleteSession } = useStudyFlowStore();
   const semesterStart = useStudyFlowStore((s) => s.user.semesterStart);
@@ -345,13 +359,7 @@ export const CalendarPage: React.FC = () => {
 
       {/* One line: the busy-week heads-up and the next deadline. Expands to the full due-soon list. */}
       {dueSoon.length > 0 && (
-        <details
-          data-testid="due-soon"
-          data-urgent={dueUrgent ? 'true' : undefined}
-          className={`rounded-lg border bg-surface-light dark:bg-surface-dark px-3 text-xs transition-colors duration-200 motion-reduce:transition-none ${
-            dueUrgent ? 'border-rose-300 dark:border-rose-800 border-l-4 border-l-rose-500 dark:border-l-rose-400' : 'border-zinc-200/80 dark:border-zinc-800/80'
-          }`}
-        >
+        <details data-testid="due-soon" data-urgent={dueUrgent ? 'true' : undefined} className="rounded-lg border border-zinc-200/80 dark:border-zinc-800/80 bg-surface-light dark:bg-surface-dark px-3 text-xs">
           <summary className="flex flex-wrap items-center gap-x-3 gap-y-1 min-h-[44px] cursor-pointer">
             {busyWeek && (
               <span data-testid="busy-week" className="flex items-center gap-1.5 font-medium text-amber-900 dark:text-amber-200">
@@ -363,28 +371,20 @@ export const CalendarPage: React.FC = () => {
               <Clock className="h-3.5 w-3.5" aria-hidden="true" />
               Due soon
             </span>
-            <span className="flex items-center gap-1.5 text-zinc-800 dark:text-zinc-200 [overflow-wrap:anywhere]">
-              <span className={`shrink-0 rounded border px-1.5 py-px font-medium tabular-nums ${dueSoonTone(dueSoon[0].dueDate, todayISO).badge}`}>
-                {dueSoonTone(dueSoon[0].dueDate, todayISO).label}
-              </span>
-              {dueSoon[0].title}
+            <span data-tone={dueSoonTone(dueSoon[0].dueDate, todayISO).tone} className="flex items-center gap-1.5 text-zinc-800 dark:text-zinc-200 [overflow-wrap:anywhere]">
+              {dueRow(dueSoon[0], todayISO)}
             </span>
             {dueSoon.length > 1 && <span className="text-zinc-600 dark:text-zinc-400">+{dueSoon.length - 1} more</span>}
           </summary>
-          <ul aria-label="Due soon, in order" className="flex flex-wrap gap-x-4 gap-y-1.5 pb-2">
-            {dueSoon.map((a) => {
-              const t = dueSoonTone(a.dueDate, todayISO);
-              return (
-                <li key={a.id} data-tone={t.tone} className="flex items-center gap-1.5 text-zinc-800 dark:text-zinc-200 [overflow-wrap:anywhere]">
-                  <span title={a.dueDate} className={`shrink-0 rounded border px-1.5 py-px font-medium tabular-nums ${t.badge}`}>
-                    {t.label}
-                  </span>
-                  <span className={t.tone === 'overdue' || t.tone === 'today' ? 'font-medium text-zinc-900 dark:text-zinc-50' : ''}>{a.title}</span>
-                  {kindOf(a) !== 'assignment' && <KindBadge kind={kindOf(a)} />}
+          {dueSoon.length > 1 && (
+            <ul aria-label="Later due soon" className="flex flex-wrap gap-x-4 gap-y-1.5 pb-2">
+              {dueSoon.slice(1).map((a) => (
+                <li key={a.id} data-tone={dueSoonTone(a.dueDate, todayISO).tone} className="flex items-center gap-1.5 text-zinc-800 dark:text-zinc-200 [overflow-wrap:anywhere]">
+                  {dueRow(a, todayISO)}
                 </li>
-              );
-            })}
-          </ul>
+              ))}
+            </ul>
+          )}
         </details>
       )}
 
