@@ -20,6 +20,7 @@ import { accountSyncLine, planSummary } from '../utils/accountSummary';
 import { periodWord } from '../utils/periods';
 import { NewSemesterDialog } from './NewSemesterDialog';
 import { PastSemestersDialog } from './PastSemestersDialog';
+import { DANGER_OUTLINE, DANGER_SOLID } from '../utils/dangerStyles';
 
 interface BackupModalProps {
   isOpen: boolean;
@@ -289,7 +290,7 @@ export const BackupModal: React.FC<BackupModalProps> = ({ isOpen, onClose, onOpe
                   Edit profile
                 </button>
               )}
-              <button type="button" onClick={handleSignOut} disabled={signingOut} className={`${secondaryButton} ${onOpenProfile ? '' : 'col-span-2'}`}>
+              <button type="button" onClick={handleSignOut} disabled={signingOut} className={`flex items-center justify-center gap-2 min-h-[44px] px-3.5 rounded-lg ${DANGER_OUTLINE} text-sm font-medium transition cursor-pointer disabled:opacity-60 ${onOpenProfile ? '' : 'col-span-2'}`}>
                 <LogOut className="h-4 w-4" aria-hidden="true" />
                 {signingOut ? 'Signing out…' : 'Sign out'}
               </button>
@@ -380,7 +381,7 @@ export const BackupModal: React.FC<BackupModalProps> = ({ isOpen, onClose, onOpe
                 <button
                   type="button"
                   onClick={() => setConfirmingDelete(true)}
-                  className="flex items-center justify-center gap-2 min-h-[44px] px-3.5 rounded-lg border border-red-300 dark:border-red-800 text-red-700 dark:text-red-300 text-sm font-medium hover:bg-red-50 dark:hover:bg-red-950/40 cursor-pointer"
+                  className={`flex items-center justify-center gap-2 min-h-[44px] px-3.5 rounded-lg ${DANGER_OUTLINE} text-sm font-medium cursor-pointer`}
                 >
                   <Trash2 className="h-4 w-4" aria-hidden="true" />
                   Delete my account…
@@ -409,7 +410,7 @@ export const BackupModal: React.FC<BackupModalProps> = ({ isOpen, onClose, onOpe
                     type="button"
                     onClick={handleDelete}
                     disabled={deleting}
-                    className="sm:flex-1 flex items-center justify-center gap-2 min-h-[44px] px-3.5 rounded-lg bg-red-700 hover:bg-red-800 text-white text-sm font-medium disabled:opacity-60 cursor-pointer"
+                    className={`sm:flex-1 flex items-center justify-center gap-2 min-h-[44px] px-3.5 rounded-lg ${DANGER_SOLID} text-sm font-medium disabled:opacity-60 cursor-pointer`}
                   >
                     {deleting ? <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <Trash2 className="h-4 w-4" aria-hidden="true" />}
                     {deleting ? 'Deleting…' : 'Sign in again and delete'}

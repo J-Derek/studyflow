@@ -16,6 +16,7 @@ import { KindBadge } from './KindBadge';
 import { FormatButtons } from './FormatToolbar';
 import { ExportButtons } from './ExportButtons';
 import { celebrate } from './CelebrateBurst';
+import { DANGER_ICON } from '../utils/dangerStyles';
 
 const button =
   'inline-flex items-center gap-1.5 min-h-[44px] px-3 rounded-md border border-zinc-300 dark:border-zinc-600 text-sm font-medium text-zinc-800 dark:text-zinc-100 hover:bg-zinc-50 dark:hover:bg-zinc-800 cursor-pointer';
@@ -162,7 +163,7 @@ export const AssignmentDetail: React.FC<{ id: string }> = ({ id }) => {
                   type="button"
                   onClick={() => deleteSubtask(asg.id, st.id)}
                   aria-label={`Remove "${st.title}"`}
-                  className="shrink-0 flex items-center justify-center min-h-[44px] min-w-[44px] rounded-md text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer"
+                  className={`shrink-0 flex items-center justify-center min-h-[44px] min-w-[44px] rounded-md text-zinc-600 dark:text-zinc-400 ${DANGER_ICON} cursor-pointer`}
                 >
                   <X className="h-4 w-4" aria-hidden="true" />
                 </button>

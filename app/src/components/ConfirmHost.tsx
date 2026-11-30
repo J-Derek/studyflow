@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { answerConfirm, subscribeConfirm, type ConfirmRequest } from '../lib/confirm';
+import { DANGER_SOLID } from '../utils/dangerStyles';
 
 /**
  * The one "Are you sure?" dialog (see lib/confirm). It can open on top of another dialog, so it handles Tab and Escape itself, before
@@ -70,7 +71,7 @@ export function ConfirmHost() {
             ref={confirmRef}
             type="button"
             onClick={() => answerConfirm(true)}
-            className="min-h-[44px] px-4 rounded-lg bg-red-700 hover:bg-red-800 text-white text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700 cursor-pointer"
+            className={`min-h-[44px] px-4 rounded-lg ${DANGER_SOLID} text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-700 cursor-pointer`}
           >
             {request.confirmLabel}
           </button>

@@ -113,7 +113,7 @@ export const TimerLengthDialog: React.FC<Props> = ({ mode, saved, paused, signed
           <button
             type="button"
             onClick={() => setTyped(String(dflt))}
-            className="min-h-[44px] -ml-2 px-2 text-xs font-medium text-blue-700 dark:text-blue-300 hover:underline cursor-pointer"
+            className="min-h-[44px] -ml-2 px-2 text-xs font-medium text-rose-700 dark:text-rose-300 hover:underline cursor-pointer"
           >
             Reset to default
           </button>
@@ -121,7 +121,7 @@ export const TimerLengthDialog: React.FC<Props> = ({ mode, saved, paused, signed
             <button type="button" onClick={onClose} className={`${btn} text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800`}>
               Cancel
             </button>
-            <button type="submit" className={`${btn} bg-blue-600 text-white hover:bg-blue-700`}>
+            <button type="submit" className={`${btn} bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 hover:bg-zinc-800 dark:hover:bg-white`}>
               Save
             </button>
           </div>

@@ -188,7 +188,7 @@ export const ShareNoteDialog: React.FC<{ note: Note; onClose: () => void }> = ({
                 {busy === 'update' ? <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <RefreshCw className="h-4 w-4" aria-hidden="true" />}
                 Update shared copy
               </button>
-              <button type="button" onClick={stop} disabled={busy !== null} className={`${button} text-rose-700 dark:text-rose-300`}>
+              <button type="button" onClick={stop} disabled={busy !== null} className={`${button} text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/30`}>
                 Stop sharing
               </button>
             </div>

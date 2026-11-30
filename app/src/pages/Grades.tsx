@@ -215,7 +215,7 @@ export const CourseGrades: React.FC<{ course: CourseGrade; onDeleted: () => void
                 onDeleted();
               }
             }}
-            className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] text-zinc-600 dark:text-zinc-400 hover:text-rose-500 transition-colors"
+            className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] text-zinc-600 dark:text-zinc-400 hover:text-rose-700 dark:hover:text-rose-300 transition-colors"
             title={`Delete course ${course.courseCode}`}
             aria-label={`Delete course ${course.courseCode}`}
           >
@@ -362,7 +362,7 @@ export const AddCourseDialog: React.FC<{ open: boolean; onClose: () => void }> =
             </button>
             <button
               type="submit"
-              className="min-h-[44px] md:min-h-0 px-3.5 py-1.5 rounded-md bg-blue-600 text-white text-xs font-medium hover:bg-blue-700 shadow-2xs"
+              className="min-h-[44px] md:min-h-0 px-3.5 py-1.5 rounded-md bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 text-xs font-medium hover:bg-zinc-800 dark:hover:bg-white/90 shadow-2xs"
             >
               Add Course
             </button>
