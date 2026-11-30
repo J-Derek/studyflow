@@ -39,7 +39,7 @@ test('when every assessment has a score, the what-if says the result instead of 
   const done = page.getByTestId('what-if-all-graded');
   await expect(done).toContainText('Every assessment in ACS211 has a score');
   await expect(done).toContainText('27.8%');
-  await expect(page.getByRole('slider', { name: /Score on the next assessment/ })).toHaveCount(0);
+  await expect(page.getByRole('slider', { name: /Marks on the next assessment/ })).toHaveCount(0);
   await expect(page.getByText('Final assessment')).toHaveCount(0);
 });
 
