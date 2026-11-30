@@ -51,6 +51,13 @@ test('tapping a note on Courses opens it, and New note for this course pre-fills
   await newDialog.getByLabel('Note').fill('Two phases');
   await newDialog.getByRole('button', { name: 'Save' }).click();
   await expect(notesSection).toContainText('Paxos summary');
+
+  // Deleting from the course page asks first (there is no Undo here).
+  await notesSection.getByRole('button', { name: 'Paxos summary' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Delete', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Delete this note?' })).toBeVisible();
+  await page.getByRole('button', { name: 'Delete note' }).click();
+  await expect(notesSection).not.toContainText('Paxos summary');
 });
 
 test('Notes has a grid/list switch saved on the device, with no horizontal overflow or axe issues on 360x640', async ({ page }) => {

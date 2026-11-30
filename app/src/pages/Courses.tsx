@@ -6,6 +6,7 @@ import { gradeLabel, targetLabel } from '../utils/gradingScale';
 import { getDaysRemaining, plural } from '../utils/formatters';
 import { kindOf, CLASS_TYPE_META } from '../utils/kinds';
 import { KindBadge } from '../components/KindBadge';
+import { confirmAction } from '../lib/confirm';
 import { NoteDialog } from '../components/NoteDialog';
 import { deleteFilesForNote } from '../lib/localFiles';
 import type { CourseGrade } from '../types';
@@ -132,7 +133,9 @@ const CourseDetail: React.FC<{ course: CourseGrade; onBack: () => void }> = ({ c
             else addNote(data);
             if (!keepOpen) setNoteOpen(null);
           }}
-          onDelete={(n) => {
+          onDelete={async (n) => {
+            // The Notes page offers Undo; there is none here, so ask first.
+            if (!(await confirmAction({ title: 'Delete this note?', body: 'This cannot be undone.', confirmLabel: 'Delete note' }))) return;
             deleteFilesForNote(n.id).catch(() => undefined);
             deleteNote(n.id);
             setNoteOpen(null);
