@@ -1,11 +1,14 @@
 import React, { useMemo, useState } from 'react';
 import { ArrowLeft, BookOpen, Clock, NotebookPen, Plus } from 'lucide-react';
 import { useStudyFlowStore } from '../store/studyFlowStore';
-import { courseSummary, unlistedCourses } from '../utils/courses';
+import { courseSummary, knownCourseCodes, unlistedCourses } from '../utils/courses';
 import { gradeLabel, targetLabel } from '../utils/gradingScale';
 import { getDaysRemaining, plural } from '../utils/formatters';
 import { kindOf, CLASS_TYPE_META } from '../utils/kinds';
 import { KindBadge } from '../components/KindBadge';
+import { confirmAction } from '../lib/confirm';
+import { NoteDialog } from '../components/NoteDialog';
+import { deleteFilesForNote } from '../lib/localFiles';
 import type { CourseGrade } from '../types';
 import { AddCourseDialog, CourseGrades, GpaStrip } from './Grades';
 
@@ -19,8 +22,16 @@ function useSummaries(courses: CourseGrade[]) {
 /** Everything for one course on one screen: work to do, its grades, its classes and its notes. Empty classes and notes are one line each. */
 const CourseDetail: React.FC<{ course: CourseGrade; onBack: () => void }> = ({ course, onBack }) => {
   const summary = useSummaries([course]).get(course.id)!;
+  const { grades, assignments, notes, addNote, updateNote, deleteNote } = useStudyFlowStore();
   const scale = useStudyFlowStore((s) => s.user.gradingScale) ?? 'us4';
-  const setActiveTab = useStudyFlowStore((s) => s.setActiveTab);
+  // null: closed. { id: null }: new note for this course. { id }: reading or editing that note.
+  const [noteOpen, setNoteOpen] = useState<{ id: string | null } | null>(null);
+  const openNote = noteOpen?.id ? notes.find((n) => n.id === noteOpen.id) ?? null : null;
+  const noteDialogOpen = noteOpen !== null && (noteOpen.id === null || openNote !== null);
+  const courseSuggestions = useMemo(
+    () => knownCourseCodes(grades, [...notes.map((n) => n.course), ...assignments.map((a) => a.course)]),
+    [grades, notes, assignments]
+  );
   return (
     <div data-testid="course-detail" className="space-y-5">
       <button
@@ -79,21 +90,61 @@ const CourseDetail: React.FC<{ course: CourseGrade; onBack: () => void }> = ({ c
         </section>
       )}
 
-      {summary.notes.length === 0 ? (
-        <p className="text-sm text-zinc-600 dark:text-zinc-400">Notes: none filed under this course.</p>
-      ) : (
-        <section aria-label="Notes" className="space-y-2">
+      <section aria-label="Notes" className="space-y-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">Notes ({summary.notes.length})</h3>
+          <button
+            type="button"
+            onClick={() => setNoteOpen({ id: null })}
+            className="inline-flex items-center gap-1.5 min-h-[44px] px-3 rounded-lg border border-zinc-300 dark:border-zinc-600 text-xs font-medium text-zinc-800 dark:text-zinc-100 cursor-pointer hover:bg-zinc-50 dark:hover:bg-zinc-800"
+          >
+            <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>New note for this course</span>
+          </button>
+        </div>
+        {summary.notes.length === 0 ? (
+          <p className="text-sm text-zinc-600 dark:text-zinc-400">No notes filed under this course yet.</p>
+        ) : (
           <ul className="space-y-1">
             {summary.notes.map((n) => (
               <li key={n.id}>
-                <button type="button" onClick={() => setActiveTab('notes')} className="inline-flex items-center gap-2 min-h-[44px] text-sm text-blue-700 dark:text-blue-300 underline underline-offset-2 cursor-pointer text-left [overflow-wrap:anywhere]">
+                <button
+                  type="button"
+                  onClick={() => setNoteOpen({ id: n.id })}
+                  className="inline-flex items-center gap-2 min-h-[44px] text-sm text-blue-700 dark:text-blue-300 underline underline-offset-2 cursor-pointer text-left [overflow-wrap:anywhere]"
+                >
                   <NotebookPen className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /> {n.title}
                 </button>
               </li>
             ))}
           </ul>
-        </section>
+        )}
+      </section>
+
+      {noteDialogOpen && (
+        <NoteDialog
+          key={noteOpen?.id ?? `new-${course.id}`}
+          note={openNote}
+          defaultCourse={openNote ? undefined : course.courseCode}
+          courses={courseSuggestions}
+          onClose={() => setNoteOpen(null)}
+          onSave={(data, keepOpen) => {
+            if (openNote) updateNote(openNote.id, data);
+            else addNote(data);
+            if (!keepOpen) setNoteOpen(null);
+          }}
+          onDelete={async (n) => {
+            // The Notes page offers Undo; there is none here, so ask first.
+            if (!(await confirmAction({ title: 'Delete this note?', body: 'This cannot be undone.', confirmLabel: 'Delete note' }))) return;
+            deleteFilesForNote(n.id).catch(() => undefined);
+            deleteNote(n.id);
+            setNoteOpen(null);
+          }}
+          onTogglePin={(n) => {
+            updateNote(n.id, { pinned: !n.pinned }, { touch: false });
+            setNoteOpen(null);
+          }}
+        />
       )}
     </div>
   );

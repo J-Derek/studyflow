@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { deleteFilesForNote } from '../lib/localFiles';
-import { FileText, Link2, Pin, Plus, Search } from 'lucide-react';
+import { FileText, LayoutGrid, Link2, List, Pin, Plus, Search } from 'lucide-react';
 import { EmptyIllustration } from '../components/EmptyIllustration';
 import { useStudyFlowStore } from '../store/studyFlowStore';
 import type { Assignment, Note } from '../types';
@@ -9,6 +9,7 @@ import { ShareNoteDialog } from '../components/ShareNoteDialog';
 import { WritingSpace } from '../components/WritingSpace';
 import { assignmentWritings, courseCode } from '../utils/assignmentWriting';
 import { NOTE_FORMAT, plainText } from '../utils/miniMarkdown';
+import { readNotesView, saveNotesView, type NotesView } from '../utils/notesView';
 
 const formatDate = (iso: string) => {
   const d = new Date(iso);
@@ -35,6 +36,11 @@ export const NotesPage: React.FC = () => {
   const { notes, drafts, assignments, grades, addNote, updateNote, deleteNote, restoreNote } = useStudyFlowStore();
   const [query, setQuery] = useState('');
   const [courseFilter, setCourseFilter] = useState('all');
+  const [view, setViewState] = useState<NotesView>(readNotesView);
+  const setView = (v: NotesView) => {
+    setViewState(v);
+    saveNotesView(v);
+  };
   // null: closed. { id: null }: writing a new note. { id }: reading or editing that note.
   const [open, setOpen] = useState<{ id: string | null } | null>(null);
   // The last deleted note stays recoverable for a few seconds.
@@ -100,14 +106,32 @@ export const NotesPage: React.FC = () => {
           <h1 className="sr-only md:not-sr-only text-3xl md:text-4xl font-semibold text-zinc-900 dark:text-zinc-50 tracking-tight">Notes</h1>
           <p className="hidden md:block text-sm text-zinc-600 dark:text-zinc-400">Keep what you learn in one place, by course.</p>
         </div>
-        <button
-          type="button"
-          onClick={() => setOpen({ id: null })}
-          className="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 rounded-lg bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 text-sm font-medium cursor-pointer"
-        >
-          <Plus className="h-4 w-4" aria-hidden="true" />
-          <span>New note</span>
-        </button>
+        <div className="flex flex-wrap items-center justify-between sm:justify-end gap-2">
+          <div role="group" aria-label="Notes view" className="flex items-center gap-1 bg-surface-light dark:bg-surface-dark border border-zinc-200/80 dark:border-zinc-800/80 rounded-lg p-0.5 shadow-2xs">
+            {(['grid', 'list'] as const).map((v) => (
+              <button
+                key={v}
+                type="button"
+                aria-pressed={view === v}
+                onClick={() => setView(v)}
+                className={`inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-0 px-3 py-1 rounded text-xs font-medium capitalize transition-colors cursor-pointer ${
+                  view === v ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900' : 'text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800'
+                }`}
+              >
+                {v === 'grid' ? <LayoutGrid className="h-3.5 w-3.5" aria-hidden="true" /> : <List className="h-3.5 w-3.5" aria-hidden="true" />}
+                {v}
+              </button>
+            ))}
+          </div>
+          <button
+            type="button"
+            onClick={() => setOpen({ id: null })}
+            className="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 rounded-lg bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 text-sm font-medium cursor-pointer"
+          >
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            <span>New note</span>
+          </button>
+        </div>
       </div>
 
       {hasAnything && (
@@ -161,20 +185,25 @@ export const NotesPage: React.FC = () => {
       ) : visible.length === 0 ? (
         writings.length === 0 && <p className="text-sm text-zinc-600 dark:text-zinc-400 py-6 text-center">No notes match. Try a different word or course.</p>
       ) : (
-        <ul className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
+        <ul data-testid="notes-list" data-view={view} className={view === 'list' ? 'space-y-2' : 'grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3'}>
           {visible.map((n) => (
             <li key={n.id} className="relative">
               <button
                 type="button"
                 onClick={() => setOpen({ id: n.id })}
-                className="w-full h-full flex flex-col items-start justify-start text-left p-4 pr-24 rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-surface-light dark:bg-surface-dark hover:border-zinc-400 dark:hover:border-zinc-600 transition-colors cursor-pointer"
+                className={`w-full h-full flex flex-col items-start justify-start text-left pr-24 rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-surface-light dark:bg-surface-dark hover:border-zinc-400 dark:hover:border-zinc-600 transition-colors cursor-pointer ${
+                  view === 'list' ? 'px-4 py-3' : 'p-4'
+                }`}
               >
                 <span className="flex w-full flex-wrap items-center gap-2 text-xs text-zinc-600 dark:text-zinc-400">
                   {n.course && <span className="px-1.5 py-0.5 rounded bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300">{n.course}</span>}
                   <span>{formatDate(n.editedAt)}</span>
                 </span>
-                <span className="mt-1.5 font-display text-lg font-semibold text-zinc-900 dark:text-zinc-50 [overflow-wrap:anywhere] line-clamp-2">{n.title}</span>
-                {n.body && <Preview text={plainText(n.body, NOTE_FORMAT)} />}
+                <span className={`mt-1.5 font-display text-lg font-semibold text-zinc-900 dark:text-zinc-50 [overflow-wrap:anywhere] ${view === 'list' ? 'line-clamp-1' : 'line-clamp-2'}`}>{n.title}</span>
+                {n.body && view === 'grid' && <Preview text={plainText(n.body, NOTE_FORMAT)} />}
+                {n.body && view === 'list' && (
+                  <span className="mt-0.5 w-full text-sm text-zinc-700 dark:text-zinc-300 [overflow-wrap:anywhere] line-clamp-1">{plainText(n.body, NOTE_FORMAT)}</span>
+                )}
               </button>
               <button
                 type="button"
@@ -208,7 +237,7 @@ export const NotesPage: React.FC = () => {
             </h2>
             <p className="text-sm text-zinc-600 dark:text-zinc-400">What you wrote in the writing space for an assignment. It opens where you wrote it.</p>
           </div>
-          <ul className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
+          <ul className={view === 'list' ? 'space-y-2' : 'grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3'}>
             {writings.map(({ assignment, draft }) => (
               <li key={draft.id}>
                 <button

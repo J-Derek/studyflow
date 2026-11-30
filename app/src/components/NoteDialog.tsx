@@ -17,6 +17,8 @@ const COURSE_MAX = 50;
 interface NoteDialogProps {
   /** The note to show, or null to write a new one. */
   note: Note | null;
+  /** Pre-filled course when creating a new note from a course page. */
+  defaultCourse?: string;
   /** Course names the student already uses, offered as suggestions. */
   courses: string[];
   /** `keepOpen` is true when the note was edited from the full-screen reader: the note stays open and goes back to the reader. */
@@ -35,11 +37,11 @@ const formatDate = (iso: string) => {
 };
 
 /** Reads a note (with clickable links) or edits one. A new note opens straight in the editor. */
-export const NoteDialog: React.FC<NoteDialogProps> = ({ note, courses, onSave, onDelete, onTogglePin, onClose }) => {
+export const NoteDialog: React.FC<NoteDialogProps> = ({ note, defaultCourse, courses, onSave, onDelete, onTogglePin, onClose }) => {
   const [mode, setMode] = useState<'view' | 'edit'>(note ? 'view' : 'edit');
   const [title, setTitle] = useState(note?.title ?? '');
   const [body, setBody] = useState(note?.body ?? '');
-  const [course, setCourse] = useState(note?.course ?? '');
+  const [course, setCourse] = useState(note?.course ?? defaultCourse ?? '');
   const [pinned, setPinned] = useState(note?.pinned ?? false);
   const [askDiscard, setAskDiscard] = useState(false);
   const [reading, setReading] = useState(false);
@@ -53,7 +55,7 @@ export const NoteDialog: React.FC<NoteDialogProps> = ({ note, courses, onSave, o
   const format = useFormatting(bodyRef, body, (next) => setBody(next.slice(0, NOTE_BODY_MAX)));
 
   const dirty =
-    mode === 'edit' && (title !== (note?.title ?? '') || body !== (note?.body ?? '') || course !== (note?.course ?? '') || pinned !== (note?.pinned ?? false));
+    mode === 'edit' && (title !== (note?.title ?? '') || body !== (note?.body ?? '') || course !== (note?.course ?? defaultCourse ?? '') || pinned !== (note?.pinned ?? false));
   const canSave = title.trim().length > 0 || body.trim().length > 0;
 
   // Closing with unsaved changes asks first, so typed text is never lost by a stray tap or Escape.
