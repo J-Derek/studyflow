@@ -361,7 +361,7 @@ export const NoteDialog: React.FC<NoteDialogProps> = ({ note, courses, onSave, o
                   <button
                     type="button"
                     onClick={leaveEdit}
-                    className="min-h-[44px] px-4 rounded-lg border border-zinc-300 dark:border-zinc-600 text-sm font-medium text-zinc-800 dark:text-zinc-100 cursor-pointer"
+                    className="min-h-[44px] px-4 rounded-lg border border-rose-300 dark:border-rose-800 text-sm font-medium text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/30 cursor-pointer"
                   >
                     Discard
                   </button>

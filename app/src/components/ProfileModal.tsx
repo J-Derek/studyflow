@@ -146,7 +146,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ isOpen, onClose, onO
                 <button
                   type="button"
                   onClick={() => setCustomPhoto(null)}
-                  className="min-h-[44px] px-2 text-sm font-medium text-zinc-700 dark:text-zinc-300 hover:underline cursor-pointer"
+                  className={`min-h-[44px] px-2 text-sm font-medium ${userPhotoUrl ? 'text-zinc-700 dark:text-zinc-300' : 'text-rose-700 dark:text-rose-300'} hover:underline cursor-pointer`}
                 >
                   {userPhotoUrl ? 'Use my Google photo' : 'Remove'}
                 </button>

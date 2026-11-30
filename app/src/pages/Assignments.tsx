@@ -22,6 +22,7 @@ import { celebrate } from '../components/CelebrateBurst';
 import { kindOf } from '../utils/kinds';
 import { progressInfo } from '../utils/progress';
 import { orderAssignmentsList } from '../utils/assignmentOrder';
+import { DANGER_ICON } from '../utils/dangerStyles';
 
 /** Anything on a card that does its own job when clicked; a click there must not also open the card's details. */
 const OWN_CONTROLS = 'button, a, input, label, select, textarea';
@@ -368,7 +369,7 @@ export const AssignmentsPage: React.FC = () => {
                           deleteAssignment(asg.id);
                           setJustDeleted(asg);
                         }}
-                        className="min-h-[44px] min-w-[44px] -my-3 inline-flex items-center justify-center rounded text-zinc-600 dark:text-zinc-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition"
+                        className={`min-h-[44px] min-w-[44px] -my-3 inline-flex items-center justify-center rounded text-zinc-600 dark:text-zinc-400 ${DANGER_ICON} transition`}
                         title="Delete Assignment"
                         aria-label={`Delete assignment "${asg.title}"`}
                       >

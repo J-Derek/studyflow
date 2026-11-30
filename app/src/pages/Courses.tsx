@@ -135,7 +135,7 @@ export const CoursesPage: React.FC = () => {
               className="w-full min-h-[44px] flex items-center gap-3 text-left p-3.5 rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-surface-light dark:bg-surface-dark hover:border-zinc-400 dark:hover:border-zinc-600 transition-colors cursor-pointer"
             >
               <span className="min-w-0 flex-1 space-y-0.5">
-                <span className="block text-sm font-semibold text-zinc-900 dark:text-zinc-50 [overflow-wrap:anywhere]">
+                <span className="block line-clamp-2 text-sm font-semibold text-zinc-900 dark:text-zinc-50 [overflow-wrap:anywhere]">
                   {c.courseCode} <span className="font-normal text-zinc-600 dark:text-zinc-400">{c.courseName}</span>
                 </span>
                 <span className="block text-xs text-zinc-700 dark:text-zinc-300 tabular-nums [overflow-wrap:anywhere]">

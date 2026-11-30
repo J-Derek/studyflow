@@ -78,7 +78,7 @@ export const GradingEditor: React.FC<GradingEditorProps> = ({ course, onSave, on
                 setRows((rs) => rs.filter((x) => x.id !== r.id));
               }}
               aria-label={`${confirmId === r.id ? 'Confirm: remove' : 'Remove'} assessment ${i + 1}${r.name.trim() ? `, ${r.name.trim()}` : ''}${confirmId === r.id ? ' and its score' : ''}`}
-              className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg text-zinc-600 dark:text-zinc-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-zinc-600 cursor-pointer"
+              className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg text-zinc-600 dark:text-zinc-400 hover:text-rose-700 dark:hover:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/30 disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-zinc-600 cursor-pointer"
             >
               <Trash2 className="h-4 w-4" aria-hidden="true" />
             </button>

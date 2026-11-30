@@ -33,6 +33,9 @@ test('deleting a course asks first: Cancel and Escape keep it, the dialog is acc
   await del.click();
   await expect(confirmDialog(page)).toHaveAccessibleName('Delete CS 301?');
   await expect(confirmDialog(page).getByRole('button', { name: 'Cancel' })).toBeFocused();
+  // Destructive confirms render the one danger style (same red as the note Delete button); Cancel stays neutral.
+  await expect(confirmDialog(page).getByRole('button', { name: 'Delete course' })).toHaveClass(/bg-rose-700/);
+  await expect(confirmDialog(page).getByRole('button', { name: 'Cancel' })).not.toHaveClass(/rose|red/);
   const axe = await new AxeBuilder({ page }).include('[data-testid="confirm-dialog"]').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
   expect(axe.violations.map((v) => v.id)).toEqual([]);
   await confirmDialog(page).getByRole('button', { name: 'Cancel' }).click();

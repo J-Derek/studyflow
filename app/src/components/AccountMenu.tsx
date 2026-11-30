@@ -9,6 +9,7 @@ import { cn } from '../utils/formatters';
 import { Avatar } from './Avatar';
 import { useInstallPrompt } from '../lib/installPrompt';
 import { isPlaceholderDetail } from '../utils/placeholderProfile';
+import { DANGER_TEXT } from '../utils/dangerStyles';
 
 interface AccountMenuProps {
   onOpenProfile?: () => void;
@@ -167,7 +168,7 @@ export const AccountMenu: React.FC<AccountMenuProps> = ({ onOpenProfile, onOpenB
           )}
           <button
             type="button"
-            className={cn(itemClass, 'hover:text-red-700 dark:hover:text-red-400')}
+            className={cn(itemClass, DANGER_TEXT)}
             onClick={handleSignOut}
             disabled={signingOut}
           >

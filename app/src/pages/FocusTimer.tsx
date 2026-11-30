@@ -287,7 +287,7 @@ export const FocusTimerPage: React.FC = () => {
         <div className="mt-7 flex items-center justify-center gap-3">
           <button
             onClick={resetTimer}
-            className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] md:min-h-0 md:min-w-0 p-2.5 rounded-lg border border-zinc-200 dark:border-zinc-700/80 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-600 dark:text-zinc-400 transition active:scale-95"
+            className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] md:min-h-0 md:min-w-0 p-2.5 rounded-lg border border-zinc-200 dark:border-zinc-700/80 hover:bg-rose-50 dark:hover:bg-rose-950/30 hover:text-rose-700 dark:hover:text-rose-300 text-zinc-600 dark:text-zinc-400 transition active:scale-95"
             title="Reset Timer"
             aria-label="Reset Timer"
           >
