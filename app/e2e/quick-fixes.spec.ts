@@ -34,6 +34,7 @@ test('when every assessment has a score, the what-if says the result instead of 
       ]
     })
   );
+  await page.locator('[data-course="ACS211"]').click();
   // 21 x 0.3 + 25 x 0.3 + 35 x 0.4 = 27.8
   const done = page.getByTestId('what-if-all-graded');
   await expect(done).toContainText('Every assessment in ACS211 has a score');
