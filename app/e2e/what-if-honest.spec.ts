@@ -30,19 +30,19 @@ test('with no scores yet, the projection says how much of the course it covers',
 
 test('the slider can try a failing score', async ({ page }) => {
   await setup(page);
-  const slider = page.getByRole('slider', { name: /Score on the next assessment/ });
+  const slider = page.getByRole('slider', { name: /Marks on the next assessment, out of 30/ });
   await expect(slider).toHaveAttribute('min', '0');
   await slider.fill('0');
-  await expect(page.getByText('If you score 0%')).toBeVisible();
+  await expect(page.getByText('If you score 0 out of 30')).toBeVisible();
   await expect(page.getByText('0.0%', { exact: true }).first()).toBeVisible();
 });
 
 test('a score above 100 is held at 100 and the student is told', async ({ page }) => {
   await setup(page);
-  const box = page.getByLabel('Score for Midterm exam, percent');
+  const box = page.getByLabel('Marks for Midterm exam, out of 30');
   await box.fill('150');
-  await expect(page.getByTestId('score-range-note')).toHaveText('Scores go from 0 to 100, so Midterm exam was set to 100.');
-  await expect(box).toHaveValue('100');
-  await box.fill('80');
+  await expect(page.getByTestId('score-range-note')).toHaveText('Midterm exam is marked out of 30, so it was set to 30.');
+  await expect(box).toHaveValue('30');
+  await box.fill('24');
   await expect(page.getByTestId('score-range-note')).toHaveCount(0);
 });

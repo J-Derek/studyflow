@@ -96,7 +96,7 @@ export const HelpMenuModal: React.FC<HelpMenuModalProps> = ({ isOpen, onClose })
       icon: Award,
       color: 'text-emerald-500',
       bgColor: 'bg-emerald-500/10',
-      description: 'Enter your scores as you get them. Slide a hypothetical final exam score to see how it would change your course grade. Results are projections on a 4.0 scale (A is 70 and above, B 60 to 69, C 50 to 59, D 40 to 49, E below 40), so check your university\'s own scale.',
+      description: 'Enter your marks as you get them, out of each assessment\'s weight (a 30% midterm is marked out of 30). Slide a hypothetical mark on the next assessment to see how it would change your course grade. Results are projections on a 4.0 scale (A is 70 and above, B 60 to 69, C 50 to 59, D 40 to 49, E below 40), so check your university\'s own scale.',
       bulletPoints: [
         'GPA weighted by credits',
         'What-if slider for an upcoming assessment',

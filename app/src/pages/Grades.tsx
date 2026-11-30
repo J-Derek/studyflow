@@ -8,6 +8,7 @@ import { GradingEditor } from '../components/GradingEditor';
 import { LIMITS } from '../utils/limits';
 import { percentageToGpa, calculateCoursePercentage, whatIfProjection, NOT_ENOUGH_GRADED } from '../utils/academicCalculations';
 import { gradeLabel, overallResult, targetLabel, targetOptions } from '../utils/gradingScale';
+import { formatMarks, formatPercent, marksToPercent, percentToMarks } from '../utils/marks';
 import type { CourseGrade } from '../types';
 
 /** The GPA summary above the course list: GPA (or average), credits and standing across every course. */
@@ -52,6 +53,8 @@ const WhatIf: React.FC<{ course: CourseGrade }> = ({ course }) => {
   const projection = whatIfProjection(course, simulatedFinalScore);
   const simCoursePct = projection?.pct ?? 0;
   const upcomingAssessment = projection?.upcoming;
+  const upcomingWeight = upcomingAssessment?.weight ?? 0;
+  const simulatedMarks = percentToMarks(simulatedFinalScore, upcomingWeight);
 
   // Every assessment already has a score: there is nothing to try, so say the result plainly instead of showing a slider that changes nothing.
   if (projection && !projection.upcoming && course.assessments.length === 0) {
@@ -92,28 +95,32 @@ const WhatIf: React.FC<{ course: CourseGrade }> = ({ course }) => {
                 </strong>
               </span>
             </label>
-            <span className="tabular-nums text-xl font-semibold text-blue-600 dark:text-blue-400 ">{simulatedFinalScore}%</span>
+            <span className="tabular-nums text-xl font-semibold text-blue-600 dark:text-blue-400 ">
+              {formatMarks(simulatedMarks)} / {formatMarks(upcomingWeight)}
+            </span>
           </div>
           <input
             type="range"
-            aria-label="Score on the next assessment, percent"
+            aria-label={`Marks on the next assessment, out of ${formatMarks(upcomingWeight)}`}
             min="0"
-            max="100"
-            value={simulatedFinalScore}
-            onChange={(e) => setSimulatedFinalScore(Number(e.target.value))}
+            max={upcomingWeight}
+            step="any"
+            value={simulatedMarks}
+            onChange={(e) => setSimulatedFinalScore(marksToPercent(Number(e.target.value), upcomingWeight))}
             className="w-full h-11 md:h-1 py-[20px] md:py-0 bg-clip-content bg-zinc-200 dark:bg-zinc-700 rounded-lg appearance-none cursor-pointer accent-blue-600"
           />
           <div className="flex justify-between text-xs tabular-nums text-zinc-600 dark:text-zinc-400">
-            <span>0%</span>
-            <span>50%</span>
-            <span>85%</span>
-            <span>100%</span>
+            <span>0</span>
+            <span>{formatMarks(upcomingWeight / 2)}</span>
+            <span>{formatMarks(upcomingWeight)}</span>
           </div>
         </div>
 
         {/* Projected Result Callout */}
         <div className="p-4 rounded-lg bg-zinc-50 dark:bg-zinc-850 border border-zinc-200/80 dark:border-zinc-800 text-center space-y-1">
-          <p className="text-xs tabular-nums text-zinc-600 dark:text-zinc-400">If you score {simulatedFinalScore}%</p>
+          <p className="text-xs tabular-nums text-zinc-600 dark:text-zinc-400">
+            If you score {formatMarks(simulatedMarks)} out of {formatMarks(upcomingWeight)}
+          </p>
           <div className="flex items-center justify-center gap-2">
             <span className="text-3xl tabular-nums font-semibold text-zinc-900 dark:text-white ">{simCoursePct.toFixed(1)}%</span>
             <span className="text-sm tabular-nums font-semibold px-2 py-0.5 rounded bg-blue-600 text-white">{gradeLabel(scale, simCoursePct)}</span>
@@ -141,6 +148,8 @@ export const CourseGrades: React.FC<{ course: CourseGrade; onDeleted: () => void
   const [editing, setEditing] = useState(false);
   // Which score box was just given a number outside 0 to 100 (it is held to the nearest end, and the student is told)
   const [outOfRange, setOutOfRange] = useState<{ id: string; to: number } | null>(null);
+  // What is typed in a marks box while it has focus ("2." stays "2." until the student leaves it)
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
   const { gradedWeight } = calculateCoursePercentage(course);
 
   return (
@@ -158,39 +167,67 @@ export const CourseGrades: React.FC<{ course: CourseGrade; onDeleted: () => void
         <div className="space-y-1.5">
           <p className="text-xs tabular-nums text-zinc-600 dark:text-zinc-400">Weights ({gradedWeight}% Graded)</p>
           <div className="space-y-1">
-            {course.assessments.map((a) => (
-              <React.Fragment key={a.id}>
-                <div className="flex items-center justify-between p-1.5 rounded-md bg-zinc-50/60 dark:bg-zinc-850/60 text-xs">
-                  <div className="flex items-center gap-1.5">
-                    <span className="text-xs text-zinc-700 dark:text-zinc-300">{a.name}</span>
-                    <span className="text-xs tabular-nums text-zinc-600 dark:text-zinc-400">({a.weight}%)</span>
+            {course.assessments.map((a) => {
+              const noWeight = a.weight <= 0;
+              const shown = drafts[a.id] ?? (a.score !== undefined ? formatMarks(percentToMarks(a.score, a.weight)) : '');
+              return (
+                <React.Fragment key={a.id}>
+                  <div className="flex items-center justify-between p-1.5 rounded-md bg-zinc-50/60 dark:bg-zinc-850/60 text-xs">
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-xs text-zinc-700 dark:text-zinc-300">{a.name}</span>
+                      <span className="text-xs tabular-nums text-zinc-600 dark:text-zinc-400">({a.weight}%)</span>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <input
+                        type="number"
+                        aria-label={`Marks for ${a.name}, out of ${formatMarks(a.weight)}`}
+                        aria-describedby={noWeight ? `weight-note-${a.id}` : undefined}
+                        min="0"
+                        max={a.weight}
+                        step="any"
+                        inputMode="decimal"
+                        disabled={noWeight}
+                        value={shown}
+                        placeholder="—"
+                        onChange={(e) => {
+                          const raw = e.target.value;
+                          const typed = raw === '' ? undefined : Number(raw);
+                          const marks = typed !== undefined && Number.isFinite(typed) ? Math.min(a.weight, Math.max(0, typed)) : undefined;
+                          if (marks !== undefined && marks !== typed) {
+                            setOutOfRange({ id: a.id, to: marks });
+                            setDrafts((d) => ({ ...d, [a.id]: formatMarks(marks) }));
+                          } else {
+                            setOutOfRange((cur) => (cur?.id === a.id ? null : cur));
+                            setDrafts((d) => ({ ...d, [a.id]: raw }));
+                          }
+                          updateAssessmentScore(course.id, a.id, marks === undefined ? undefined : marksToPercent(marks, a.weight));
+                        }}
+                        onBlur={() =>
+                          setDrafts((d) => {
+                            const next = { ...d };
+                            delete next[a.id];
+                            return next;
+                          })
+                        }
+                        className="min-h-[44px] md:min-h-0 w-16 md:w-14 px-1.5 py-0.5 text-right tabular-nums text-xs font-semibold rounded border border-zinc-200 dark:border-zinc-700 bg-surface-light dark:bg-zinc-900 text-zinc-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-blue-500 disabled:opacity-50"
+                      />
+                      <span className="text-xs tabular-nums text-zinc-600 dark:text-zinc-400">/ {formatMarks(a.weight)}</span>
+                      {a.score !== undefined && <span className="text-xs tabular-nums text-zinc-600 dark:text-zinc-400">= {formatPercent(a.score)}%</span>}
+                    </div>
                   </div>
-                  <div className="flex items-center gap-1">
-                    <input
-                      type="number"
-                      aria-label={`Score for ${a.name}, percent`}
-                      min="0"
-                      max="100"
-                      value={a.score !== undefined ? a.score : ''}
-                      placeholder="—"
-                      onChange={(e) => {
-                        const val = e.target.value === '' ? undefined : Number(e.target.value);
-                        if (val !== undefined && Number.isFinite(val) && (val > 100 || val < 0)) setOutOfRange({ id: a.id, to: val > 100 ? 100 : 0 });
-                        else setOutOfRange((cur) => (cur?.id === a.id ? null : cur));
-                        updateAssessmentScore(course.id, a.id, val);
-                      }}
-                      className="min-h-[44px] md:min-h-0 w-16 md:w-14 px-1.5 py-0.5 text-right tabular-nums text-xs font-semibold rounded border border-zinc-200 dark:border-zinc-700 bg-surface-light dark:bg-zinc-900 text-zinc-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-blue-500"
-                    />
-                    <span className="text-xs tabular-nums text-zinc-600 dark:text-zinc-400">%</span>
-                  </div>
-                </div>
-                {outOfRange?.id === a.id && (
-                  <p role="status" data-testid="score-range-note" className="px-1.5 pb-1 text-xs text-zinc-700 dark:text-zinc-300">
-                    Scores go from 0 to 100, so {a.name} was set to {outOfRange.to}.
-                  </p>
-                )}
-              </React.Fragment>
-            ))}
+                  {noWeight && (
+                    <p id={`weight-note-${a.id}`} className="px-1.5 pb-1 text-xs text-zinc-600 dark:text-zinc-400">
+                      {a.name} has 0% weight, so there are no marks to enter.
+                    </p>
+                  )}
+                  {outOfRange?.id === a.id && (
+                    <p role="status" data-testid="score-range-note" className="px-1.5 pb-1 text-xs text-zinc-700 dark:text-zinc-300">
+                      {a.name} is marked out of {formatMarks(a.weight)}, so it was set to {formatMarks(outOfRange.to)}.
+                    </p>
+                  )}
+                </React.Fragment>
+              );
+            })}
           </div>
         </div>
       )}

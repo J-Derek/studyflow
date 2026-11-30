@@ -53,7 +53,7 @@ test('the Courses page lists each course with what is still to do, and tapping o
   await expect(detail.getByRole('region', { name: 'Work still to do' })).not.toContainText('Contracts essay');
   await expect(detail.getByRole('region', { name: 'Classes' })).toContainText('Tuesday 10:00 - 11:30');
   await expect(detail.getByRole('region', { name: 'Notes' })).toContainText('Big-O cheat sheet');
-  await expect(detail.getByRole('region', { name: 'Grades' }).getByLabel('Score for Midterm, percent')).toHaveValue('80');
+  await expect(detail.getByRole('region', { name: 'Grades' }).getByLabel('Marks for Midterm, out of 40')).toHaveValue('32');
   await detail.getByRole('button', { name: 'All courses' }).click();
   await expect(page.getByTestId('course-list')).toBeVisible();
   // the list no longer embeds the grades calculator; grades live on the course detail
@@ -161,7 +161,7 @@ test('with three courses, each code appears once on the list, and a score entere
 
   await expect(page.locator('[data-course="PHY 101"]')).toContainText('No grades yet');
   await page.locator('[data-course="PHY 101"]').click();
-  await page.getByLabel('Score for Midterm, percent').fill('90');
+  await page.getByLabel('Marks for Midterm, out of 50').fill('45');
   await page.getByRole('button', { name: 'All courses' }).click();
   await expect(page.locator('[data-course="PHY 101"]')).toContainText('90.0%');
 });
