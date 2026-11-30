@@ -1,0 +1,13 @@
+{
+  // Second copy of StudyFlow on Cloudflare Workers (see docs/CLOUDFLARE.md). Vercel stays the real site.
+  "name": "studyflow",
+  "compatibility_date": "2026-11-30",
+  "main": "worker/index.ts",
+  "assets": {
+    "directory": "./dist",
+    // Unknown paths get index.html, so /s/... and other app routes still load.
+    "not_found_handling": "single-page-application",
+    // Only these two paths run the Worker (sign-in helper proxy); everything else is served from dist directly.
+    "run_worker_first": ["/__/auth/*", "/__/firebase/*"]
+  }
+}
