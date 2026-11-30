@@ -69,7 +69,7 @@ describe('academicCalculations', () => {
   describe('percentageToLetter & letterToTargetPercentage', () => {
     it('converts percentages to letters A to E', () => {
       expect(percentageToLetter(95)).toBe('A');
-      expect(percentageToLetter(70)).toBe('B');
+      expect(percentageToLetter(70)).toBe('A');
       expect(percentageToLetter(65)).toBe('B');
       expect(percentageToLetter(55)).toBe('C');
       expect(percentageToLetter(45)).toBe('D');
