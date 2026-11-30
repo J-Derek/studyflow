@@ -62,6 +62,7 @@ test('Due soon says overdue, today and tomorrow in words, each with its own colo
   await ready(page, '/calendar');
   await seedDeadlines(page);
   const strip = page.getByTestId('due-soon');
+  await strip.locator('summary').click(); // the notice is one line until it is opened
   const item = (title: string) => strip.getByRole('listitem').filter({ hasText: title });
   await expect(item('Lab write-up')).toContainText('Overdue');
   await expect(item('Lab write-up')).toHaveAttribute('data-tone', 'overdue');

@@ -67,14 +67,17 @@ test('a search that finds nothing offers to add it as an assignment, with the ti
   await expect(page.getByRole('dialog').getByPlaceholder('e.g. Problem Set 2')).toHaveValue('Physics quiz');
 });
 
-test('the timetable shows a one-line colour key, with nothing to open or read', async ({ page }) => {
+test('the timetable folds the colour key behind a Key toggle: one row until it is opened', async ({ page }) => {
   await ready(page, '/calendar');
   await page.evaluate(() =>
     (window as unknown as W).__store.getState().addSession({ title: 'Algorithms', course: 'CS 301', dayOfWeek: 1, startTime: '08:00', endTime: '09:00', type: 'lecture' })
   );
   const key = page.getByTestId('legend');
-  await expect(key).toBeVisible();
-  for (const label of ['Lecture', 'Lab', 'Study', 'Review', 'Exam']) await expect(key).toContainText(label);
+  const toggle = key.getByText('Key', { exact: true });
+  await expect(toggle).toBeVisible();
+  expect((await key.boundingBox())!.height).toBeLessThan(60);
   await expect(page.getByText('What do the labels mean?')).toHaveCount(0);
-  expect((await key.boundingBox())!.height).toBeLessThan(100);
+  await toggle.click();
+  for (const label of ['Lecture', 'Lab', 'Study', 'Review', 'Exam']) await expect(key).toContainText(label);
+  await expect(key.getByRole('list', { name: 'Class colours' })).toBeVisible();
 });
