@@ -126,6 +126,9 @@ interface StudyFlowState {
   // Active Navigation Tab
   activeTab: AppTab;
   setActiveTab: (tab: NavigationTab | LegalTab) => void;
+  /** A search result the palette asked the page to open (a note, course or class). The page clears it once it has opened it. */
+  pendingOpen: { kind: 'note' | 'course' | 'class'; id: string } | null;
+  requestOpen: (target: { kind: 'note' | 'course' | 'class'; id: string } | null) => void;
 
   // Theme Mode
   /** The theme being shown right now. */
@@ -511,8 +514,11 @@ export const useStudyFlowStore = create<StudyFlowState>()(
       },
 
       activeTab: typeof window !== 'undefined' ? getTabFromPath(window.location.pathname) : 'dashboard',
+      pendingOpen: null,
+      requestOpen: (target) => set({ pendingOpen: target }),
       setActiveTab: (tab) => {
         set({ activeTab: tab });
+
         if (typeof window !== 'undefined') {
           const targetPath = getPathFromTab(tab);
           if (window.location.pathname !== targetPath) {

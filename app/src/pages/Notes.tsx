@@ -93,6 +93,16 @@ export const NotesPage: React.FC = () => {
 
   const close = () => setOpen(null);
 
+  // A note picked in the search palette opens here.
+  const pendingOpen = useStudyFlowStore((s) => s.pendingOpen);
+  const requestOpen = useStudyFlowStore((s) => s.requestOpen);
+  useEffect(() => {
+    if (pendingOpen?.kind !== 'note') return;
+    setOpen({ id: pendingOpen.id });
+    requestOpen(null);
+  }, [pendingOpen, requestOpen]);
+
+
   return (
     <div className="space-y-6 animate-fade-in pb-16">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
