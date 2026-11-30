@@ -175,7 +175,11 @@ export const AccountMenu: React.FC<AccountMenuProps> = ({ onOpenProfile, onOpenB
             <LogOut className="h-4 w-4" />
             Sign out
           </button>
-          <LegalLinks onNavigate={() => setOpen(false)} className="border-t border-zinc-200/70 dark:border-zinc-800/70 mt-1 pt-1" />
+          <div className="mt-1 rounded-lg bg-zinc-50 dark:bg-zinc-850 p-1">
+            <p className="px-2 pt-1 text-xs text-zinc-600 dark:text-zinc-400">Legal</p>
+            <LegalLinks onNavigate={() => setOpen(false)} />
+          </div>
+
         </div>
       )}
     </div>

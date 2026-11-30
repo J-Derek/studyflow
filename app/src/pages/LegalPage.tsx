@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { MiniMarkdown } from '../components/MiniMarkdown';
-import type { LegalTab } from '../store/studyFlowStore';
+import { LEGAL_LINKS } from '../components/LegalFooter';
+import { LEGAL_TABS, getPathFromTab, useStudyFlowStore, type LegalTab } from '../store/studyFlowStore';
 
 /** Each page's text is its own small file, fetched only when that page is opened. */
 const LOADERS: Record<LegalTab, () => Promise<{ default: string }>> = {
@@ -18,6 +19,7 @@ const LOADERS: Record<LegalTab, () => Promise<{ default: string }>> = {
 export const LegalPage: React.FC<{ doc: LegalTab }> = ({ doc }) => {
   const [text, setText] = useState<{ doc: LegalTab; body: string } | null>(null);
   const [failed, setFailed] = useState(false);
+  const setActiveTab = useStudyFlowStore((s) => s.setActiveTab);
 
   useEffect(() => {
     let alive = true;
@@ -31,7 +33,33 @@ export const LegalPage: React.FC<{ doc: LegalTab }> = ({ doc }) => {
   }, [doc]);
 
   return (
-    <article data-testid="legal-page" data-doc={doc} className="max-w-2xl mx-auto space-y-4 pb-10">
+    <div className="max-w-2xl mx-auto space-y-4 pb-10">
+      <nav aria-label="Legal pages" className="flex flex-wrap gap-2">
+        {LEGAL_TABS.map((tab) => {
+          const current = tab === doc;
+          return (
+            <a
+              key={tab}
+              href={getPathFromTab(tab)}
+              aria-current={current ? 'page' : undefined}
+              onClick={(e) => {
+                e.preventDefault();
+                setActiveTab(tab);
+                window.scrollTo({ top: 0 });
+              }}
+              className={`inline-flex items-center min-h-[44px] px-3 rounded-lg border text-sm font-medium ${
+                current
+                  ? 'border-blue-500/80 bg-blue-50/50 dark:bg-blue-950/40 text-blue-900 dark:text-blue-100'
+                  : 'border-zinc-200/80 dark:border-zinc-800 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800'
+              }`}
+            >
+              {LEGAL_LINKS.find((l) => l.tab === tab)?.label}
+            </a>
+          );
+        })}
+      </nav>
+      <article data-testid="legal-page" data-doc={doc} className="space-y-4">
+
       {failed ? (
         <p role="alert" className="text-sm text-red-700 dark:text-red-300">This page could not be loaded. Check your connection and try again.</p>
       ) : text && text.doc === doc ? (
@@ -43,5 +71,6 @@ export const LegalPage: React.FC<{ doc: LegalTab }> = ({ doc }) => {
         Draft: written in plain words from what the app really does. It has not been checked by a lawyer yet and is not legal advice.
       </p>
     </article>
+    </div>
   );
 };
