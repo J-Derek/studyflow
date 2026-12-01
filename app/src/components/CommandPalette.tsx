@@ -308,7 +308,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         </div>
 
         {/* Footer info bar */}
-        <div className="px-3.5 py-2 border-t border-zinc-100 dark:border-zinc-800/80 bg-zinc-50/60 dark:bg-zinc-850/60 flex items-center justify-between text-xs tabular-nums text-zinc-600 dark:text-zinc-400">
+        <div className="px-3.5 py-2 border-t border-zinc-100 dark:border-zinc-800/80 bg-zinc-50/60 dark:bg-zinc-850/60 hidden sm:flex items-center justify-between text-xs tabular-nums text-zinc-600 dark:text-zinc-400">
           <span>Navigate with <kbd className="px-1 py-0.5 rounded bg-zinc-200/50 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400">↑</kbd> <kbd className="px-1 py-0.5 rounded bg-zinc-200/50 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400">↓</kbd></span>
           <span>Select with <kbd className="px-1 py-0.5 rounded bg-zinc-200/50 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400">↵</kbd></span>
         </div>

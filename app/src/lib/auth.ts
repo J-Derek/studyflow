@@ -30,7 +30,7 @@ import { withoutSample } from '../utils/sampleData';
 import { clearPendingMerge, readPendingMerge, savePendingMerge } from './pendingMerge';
 import { clearDeviceAge } from '../utils/ageGate';
 import { deleteAllUserData } from '../services/accountDeletion';
-import { MOVING_MESSAGE, markSigningInAcrossReload, setSignInProgress } from './signInProgress';
+import { LOADING_MESSAGE, MOVING_MESSAGE, markSigningInAcrossReload, setSignInProgress } from './signInProgress';
 
 export const STORAGE_KEY = 'studyflow_storage_v1';
 
@@ -326,7 +326,8 @@ async function mergeGuestIntoExistingAccount(error: unknown): Promise<User> {
   };
   mergeInProgress = true;
   // Google's window has closed, but moving the records and reloading takes a few seconds more: say so.
-  setSignInProgress(MOVING_MESSAGE);
+  const hasGuestWork = [guestData, guestData.archived].some((d) => d.assignments.length + d.sessions.length + d.grades.length + d.notes.length > 0) || guestData.drafts.length > 0;
+  setSignInProgress(hasGuestWork ? MOVING_MESSAGE : LOADING_MESSAGE);
   let result: Awaited<ReturnType<typeof signInWithCredential>>;
   try {
     result = await signInWithCredential(auth, credential);

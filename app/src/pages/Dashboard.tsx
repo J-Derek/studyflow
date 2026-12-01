@@ -100,9 +100,10 @@ export const Dashboard: React.FC<DashboardProps> = ({
             {todayLabel}
             {' · '}
             {pendingAssignments.length === 0
-              ? 'Nothing due.'
+              ? 'Nothing due'
               : `${pendingAssignments.length} ${pendingAssignments.length === 1 ? 'assignment' : 'assignments'} to finish`}
             {todaysSessions.length > 0 && `, ${todaysSessions.length} ${todaysSessions.length === 1 ? 'class' : 'classes'} today`}
+            .
           </p>
         </div>
 
