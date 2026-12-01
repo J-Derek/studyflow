@@ -25,7 +25,7 @@ import { orderAssignmentsList } from '../utils/assignmentOrder';
 import { DANGER_ICON } from '../utils/dangerStyles';
 
 /** Anything on a card that does its own job when clicked; a click there must not also open the card's details. */
-const OWN_CONTROLS = 'button, a, input, label, select, textarea';
+const OWN_CONTROLS = 'button, a, input, label, select, textarea, details';
 
 export const AssignmentsPage: React.FC = () => {
   const { assignments, drafts, toggleAssignmentComplete, deleteAssignment, restoreAssignment, toggleSubtask, addSubtask } = useStudyFlowStore();
@@ -400,12 +400,14 @@ export const AssignmentsPage: React.FC = () => {
                 </div>
 
                 {(effectiveSubtasks.length > 0 || addingFor === asg.id) && (
-                  <div className="pl-7 pr-2 pt-2 border-t border-zinc-100 dark:border-zinc-800/60 space-y-1.5">
+                  <details open={addingFor === asg.id || undefined} className="pl-7 pr-2 border-t border-zinc-100 dark:border-zinc-800/60">
+                    <summary className="min-h-[44px] md:min-h-0 md:py-2 flex items-center cursor-pointer text-xs text-zinc-600 dark:text-zinc-400">
+                      {effectiveSubtasks.length > 0 ? `Checklist · ${effectiveSubtasks.filter((st) => st.completed).length} of ${effectiveSubtasks.length} done` : 'Checklist'}
+                    </summary>
+                    <div className="space-y-1.5 pb-2">
                     {effectiveSubtasks.length > 0 && (
                       <>
-                        <div className="text-xs text-zinc-600 dark:text-zinc-400">
-                          Checklist · {effectiveSubtasks.filter((st) => st.completed).length} of {effectiveSubtasks.length} done. Progress is worked out from these.
-                        </div>
+                        <div className="text-xs text-zinc-600 dark:text-zinc-400">Progress is worked out from these.</div>
                         <ul className="grid grid-cols-1 sm:grid-cols-3 gap-1">
                           {effectiveSubtasks.map((st) => (
                             <li key={st.id}>
@@ -452,7 +454,8 @@ export const AssignmentsPage: React.FC = () => {
                         className="min-h-[44px] md:min-h-0 w-full max-w-sm px-2.5 py-1.5 text-sm rounded border border-zinc-200 dark:border-zinc-800 bg-zinc-50/50 dark:bg-zinc-850 text-zinc-800 dark:text-zinc-200 placeholder:text-zinc-500 dark:placeholder:text-zinc-400 focus:outline-none focus:ring-1 focus:ring-blue-500"
                       />
                     )}
-                  </div>
+                    </div>
+                  </details>
                 )}
                 {!isCompleted && effectiveSubtasks.length === 0 && addingFor !== asg.id && (
                   <div className="pl-7">

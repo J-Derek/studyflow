@@ -22,6 +22,8 @@ async function setup(page: Page): Promise<void> {
 
 test('with no scores yet, the projection says how much of the course it covers', async ({ page }) => {
   await setup(page);
+  await expect(page.getByTestId('what-if-basis')).toBeHidden(); // closed until asked for
+  await page.getByTestId('what-if').locator('summary').click();
   const basis = page.getByTestId('what-if-basis');
   await expect(basis).toContainText('Counts the 30% of the course');
   await expect(basis).toContainText('The other 70% has no score yet and is not in this number.');
@@ -30,6 +32,7 @@ test('with no scores yet, the projection says how much of the course it covers',
 
 test('the slider can try a failing score', async ({ page }) => {
   await setup(page);
+  await page.getByTestId('what-if').locator('summary').click();
   const slider = page.getByRole('slider', { name: /Marks on the next assessment, out of 30/ });
   await expect(slider).toHaveAttribute('min', '0');
   await slider.fill('0');
