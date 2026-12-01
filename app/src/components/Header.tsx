@@ -117,6 +117,19 @@ export const Header: React.FC<HeaderProps> = ({
             </button>
           )}
 
+          {/* Guests on a narrow phone have no room for it: Sign in takes the space */}
+          {onOpenSearch && (
+            <button
+              type="button"
+              onClick={onOpenSearch}
+              title="Search"
+              aria-label="Search"
+              className={`${isAnonymous ? 'hidden sm:flex' : 'flex'} lg:hidden items-center justify-center min-h-[44px] min-w-[44px] rounded-lg text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer`}
+            >
+              <Search className="h-4 w-4" aria-hidden="true" />
+            </button>
+          )}
+
           {/* Is my work safe? Watches every collection and turns red when the cloud refuses a save */}
           <SaveBadge />
 
