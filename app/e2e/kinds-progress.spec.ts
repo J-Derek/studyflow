@@ -85,6 +85,7 @@ test('with a checklist, progress comes from the ticks; without one, a simple sta
 
   // ticking changes progress; it never reaches 100 until the last tick, which finishes the assignment
   const tick = (n: string) => page.getByRole('checkbox', { name: `Step ${n}` });
+  await page.getByText('Checklist · 1 of 4 done').click(); // closed until asked for
   await tick('b').check();
   await settled(page);
   await expect.poll(async () => (await find(page, 'With checklist'))!.progress).toBe(50);

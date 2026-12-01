@@ -72,17 +72,14 @@ const WhatIf: React.FC<{ course: CourseGrade }> = ({ course }) => {
       </div>
     );
   }
+  // Closed until asked for: most visits are to enter a mark, not to try one.
   return (
-    <div className="p-4 rounded-xl bg-surface-light dark:bg-surface-dark border border-zinc-200/80 dark:border-zinc-800/80 space-y-4">
-      <div className="flex items-center gap-2.5">
-        <div className="p-1.5 rounded-lg bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300">
-          <Calculator className="h-4 w-4" aria-hidden="true" />
-        </div>
-        <div>
-          <h4 className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">What-if calculator</h4>
-          <p className="text-xs text-zinc-600 dark:text-zinc-400">Try a score on your next assessment and see the grade it would give you.</p>
-        </div>
-      </div>
+    <details data-testid="what-if" className="px-4 rounded-xl bg-surface-light dark:bg-surface-dark border border-zinc-200/80 dark:border-zinc-800/80 [&[open]]:pb-4 [&[open]>summary]:mb-3">
+      <summary className="flex items-center gap-2.5 min-h-[44px] cursor-pointer text-xs font-semibold text-zinc-900 dark:text-zinc-100">
+        <Calculator className="h-4 w-4 text-zinc-700 dark:text-zinc-300" aria-hidden="true" />
+        What-if calculator
+      </summary>
+      <p className="mb-3 text-xs text-zinc-600 dark:text-zinc-400">Try a score on your next assessment and see the grade it would give you.</p>
       <div className="grid grid-cols-1 md:grid-cols-3 gap-5 items-center">
         <div className="md:col-span-2 space-y-3">
           <div className="flex items-center justify-between text-xs">
@@ -138,7 +135,7 @@ const WhatIf: React.FC<{ course: CourseGrade }> = ({ course }) => {
           </p>
         </div>
       </div>
-    </div>
+    </details>
   );
 };
 

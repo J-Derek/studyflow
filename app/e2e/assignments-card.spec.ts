@@ -41,6 +41,7 @@ test('clicking a card, or pressing Enter or Space on it, opens its page; its own
   }
 
   // the checklist box ticks without opening anything
+  await page.getByText('Checklist · 0 of 1 done').click(); // closed until asked for
   await page.getByRole('checkbox', { name: 'Draw graphs' }).check();
   await expect(detail).toHaveCount(0);
   // the pencil still opens the edit dialog in place
