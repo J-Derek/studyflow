@@ -131,7 +131,8 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     }
   ];
 
-  const assignmentItems: CommandItem[] = assignments.map((a) => ({
+  // Only while open: this component is always mounted, so one bad saved record must not take the whole app down.
+  const assignmentItems: CommandItem[] = (isOpen ? assignments : []).map((a) => ({
     id: `asg-${a.id}`,
     label: `${a.title} (${a.course.split('—')[0].trim()})`,
     category: 'Assignments',
@@ -143,7 +144,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     }
   }));
 
-  const noteItems: CommandItem[] = notes.map((n) => ({
+  const noteItems: CommandItem[] = (isOpen ? notes : []).map((n) => ({
     id: `note-${n.id}`,
     label: n.title || 'Untitled note',
     category: 'Notes',
@@ -157,7 +158,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     }
   }));
 
-  const courseItems: CommandItem[] = grades.map((c) => ({
+  const courseItems: CommandItem[] = (isOpen ? grades : []).map((c) => ({
     id: `course-${c.id}`,
     label: `${c.courseCode} ${c.courseName}`.trim(),
     category: 'Courses',
@@ -169,7 +170,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     }
   }));
 
-  const classItems: CommandItem[] = sessions.map((s) => ({
+  const classItems: CommandItem[] = (isOpen ? sessions : []).map((s) => ({
     id: `class-${s.id}`,
     label: s.title,
     category: 'Timetable',
