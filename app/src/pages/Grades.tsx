@@ -82,7 +82,7 @@ const WhatIf: React.FC<{ course: CourseGrade }> = ({ course }) => {
       <p className="mb-3 text-xs text-zinc-600 dark:text-zinc-400">Try a score on your next assessment and see the grade it would give you.</p>
       <div className="grid grid-cols-1 md:grid-cols-3 gap-5 items-center">
         <div className="md:col-span-2 space-y-3">
-          <div className="flex items-center justify-between text-xs">
+          <div className="flex items-center justify-between gap-3 text-xs">
             <label className="text-zinc-700 dark:text-zinc-300 flex items-center gap-1.5">
               <Sliders className="h-3.5 w-3.5 text-blue-600" />
               <span>
@@ -92,7 +92,7 @@ const WhatIf: React.FC<{ course: CourseGrade }> = ({ course }) => {
                 </strong>
               </span>
             </label>
-            <span className="tabular-nums text-xl font-semibold text-blue-600 dark:text-blue-400 ">
+            <span className="shrink-0 whitespace-nowrap tabular-nums text-xl font-semibold text-blue-600 dark:text-blue-400">
               {formatMarks(simulatedMarks)} / {formatMarks(upcomingWeight)}
             </span>
           </div>
