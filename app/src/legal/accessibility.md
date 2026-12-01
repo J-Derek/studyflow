@@ -4,7 +4,7 @@ We want every student to be able to use StudyFlow, including with a keyboard, a 
 
 ## What we do
 
-- Every screen is checked automatically for accessibility problems against the WCAG 2.2 AA guidelines, in light and dark mode, on every change.
+- Every screen is checked automatically for accessibility problems against the WCAG 2.2 AA guidelines (the international standard for accessible websites), in light and dark mode, on every change.
 - Buttons and links on a phone are at least 44 pixels tall so they are easy to tap.
 - You can use the app with a keyboard, and there is a "Skip to content" link at the top.
 - Colours have enough contrast, and animations stop if your device is set to reduce motion.
