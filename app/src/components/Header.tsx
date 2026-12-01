@@ -81,7 +81,7 @@ export const Header: React.FC<HeaderProps> = ({
               className="hidden lg:flex flex-1 max-w-sm items-center gap-2 px-2.5 py-1 rounded-md border border-zinc-200/80 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900/60 text-xs text-zinc-600 dark:text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 hover:border-zinc-300 dark:hover:border-zinc-700 transition-colors"
             >
               <Search className="h-3 w-3" />
-              <span className="flex-1 text-left">Search assignments…</span>
+              <span className="flex-1 text-left">Search anything…</span>
               <kbd className="inline-flex items-center gap-0.5 px-1 py-0.5 text-xs tabular-nums bg-surface-light dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded text-zinc-600 dark:text-zinc-400">
                 <Command className="h-2.5 w-2.5" /> K
               </kbd>

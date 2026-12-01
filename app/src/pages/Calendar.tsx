@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useEffect, useState, useMemo } from 'react';
 import { confirmAction } from '../lib/confirm';
 import { Clock, CalendarClock, ChevronLeft, ChevronRight, Plus, X, Download, RotateCcw, CalendarDays, CalendarRange } from 'lucide-react';
 import { EmptyIllustration } from '../components/EmptyIllustration';
@@ -189,6 +189,17 @@ export const CalendarPage: React.FC = () => {
     setDateMissing(false);
     setModalOpen(true);
   };
+
+  // A class picked in the search palette opens its edit dialog here.
+  const pendingOpen = useStudyFlowStore((s) => s.pendingOpen);
+  const requestOpen = useStudyFlowStore((s) => s.requestOpen);
+  useEffect(() => {
+    if (pendingOpen?.kind !== 'class') return;
+    const session = sessions.find((s) => s.id === pendingOpen.id);
+    if (session) openEdit(session);
+    requestOpen(null);
+  }, [pendingOpen, requestOpen, sessions, openEdit]);
+
 
   const handleSaveSession = (e: React.FormEvent) => {
     e.preventDefault();

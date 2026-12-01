@@ -93,7 +93,7 @@ test('the top bar is not an empty strip: the page name is always there, and sear
   await ready(page);
   const header = page.locator('header').first();
   await expect(header).toContainText('Notes');
-  const search = header.getByRole('button', { name: /Search assignments/ });
+  const search = header.getByRole('button', { name: /Search anything/ });
   await expect(search).toBeVisible();
   const [t, s] = await Promise.all([header.getByText('Notes', { exact: true }).boundingBox(), search.boundingBox()]);
   expect(s!.x - (t!.x + t!.width)).toBeLessThan(80); // search starts right after the title, not at the far side

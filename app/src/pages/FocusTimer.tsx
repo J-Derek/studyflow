@@ -44,7 +44,17 @@ const FocusFlame: React.FC<{ lit: boolean; delay: number }> = ({ lit, delay }) =
   </svg>
 );
 
+/** Official home pages of music apps, opened in a new tab (no logos, no embeds). */
+const MUSIC_APPS = [
+  { name: 'Spotify', href: 'https://open.spotify.com/' },
+  { name: 'YouTube Music', href: 'https://music.youtube.com/' },
+  { name: 'YouTube', href: 'https://www.youtube.com/' },
+  { name: 'Apple Music', href: 'https://music.apple.com/' },
+  { name: 'Amazon Music', href: 'https://music.amazon.com/' }
+];
+
 export const FocusTimerPage: React.FC = () => {
+
   const {
     timer,
     nowMs,
@@ -466,6 +476,20 @@ export const FocusTimerPage: React.FC = () => {
               </div>
             </button>
           ))}
+        </div>
+        {/* Music apps open in their own tab; StudyFlow does not play them. */}
+        <div className="space-y-1">
+          <p className="text-xs text-zinc-600 dark:text-zinc-400">Want your own music? These open in a new tab, outside StudyFlow:</p>
+          <nav aria-label="Music apps" className="flex flex-wrap gap-x-1">
+            {MUSIC_APPS.map((app, k) => (
+              <React.Fragment key={app.name}>
+                {k > 0 && <span aria-hidden="true" className="self-center text-xs text-zinc-500">,</span>}
+                <a href={app.href} target="_blank" rel="noopener noreferrer" className="inline-flex items-center min-h-[44px] px-1.5 text-xs font-medium text-blue-700 dark:text-blue-300 underline underline-offset-2">
+                  {app.name}
+                </a>
+              </React.Fragment>
+            ))}
+          </nav>
         </div>
         <button
           type="button"

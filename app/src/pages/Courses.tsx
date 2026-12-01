@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { ArrowLeft, BookOpen, Clock, NotebookPen, Plus } from 'lucide-react';
 import { useStudyFlowStore } from '../store/studyFlowStore';
 import { courseSummary, knownCourseCodes, unlistedCourses } from '../utils/courses';
@@ -161,6 +161,15 @@ export const CoursesPage: React.FC = () => {
   const [adding, setAdding] = useState(false);
   const summaries = useSummaries(grades);
   const open = grades.find((c) => c.id === openId) ?? null;
+  // A course picked in the search palette opens here.
+  const pendingOpen = useStudyFlowStore((s) => s.pendingOpen);
+  const requestOpen = useStudyFlowStore((s) => s.requestOpen);
+  useEffect(() => {
+    if (pendingOpen?.kind !== 'course') return;
+    setOpenId(pendingOpen.id);
+    requestOpen(null);
+  }, [pendingOpen, requestOpen]);
+
   const unlisted = useMemo(
     () => unlistedCourses(grades, [...assignments.map((a) => a.course), ...sessions.map((s) => s.course), ...notes.map((n) => n.course)]),
     [grades, assignments, sessions, notes]
