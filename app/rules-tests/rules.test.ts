@@ -850,6 +850,18 @@ describe('notes shared by link', () => {
     expect((await getDoc(sDoc(anon()))).exists()).toBe(false);
   });
 
+  it('a marker left behind after an isolated delete lets its owner later delete a stranger\'s copy at the same id', async () => {
+    // Alice shares, then deletes only the public copy (a hand-crafted write; the app always deletes both together).
+    await assertSucceeds(share(asAlice()));
+    await assertSucceeds(deleteDoc(sDoc(asAlice())));
+    // Her marker is still there, so the id looks free: Bob claims it for his own note.
+    await assertSucceeds(share(asBob(), BOB, ID, shared({ title: 'Bob\'s notes' }), marker({ id: ID, noteId: 'bobNote' })));
+    expect((await getDoc(sDoc(anon()))).data()?.title).toBe('Bob\'s notes');
+    // Alice's stale marker still passes the delete rule and removes Bob's live copy.
+    await assertSucceeds(deleteDoc(sDoc(asAlice())));
+    expect((await getDoc(sDoc(anon()))).exists()).toBe(false);
+  });
+
   it('accepts a share id on a note, and rejects a malformed one', async () => {
     const note = (over: Record<string, unknown> = {}) => ({
       id: 'n1', title: 'Week 3', body: 'x', course: '', pinned: false, createdAt: '2026-11-01T08:00:00.000Z', editedAt: '2026-11-01T08:00:00.000Z',
