@@ -13,6 +13,7 @@ import { LIMITS, localDateISO } from '../utils/limits';
 import type { Assignment } from '../types';
 import { MonthGrid } from '../components/MonthGrid';
 import { MonthSummaryBar } from '../components/MonthSummaryBar';
+import { holidayOn } from '../utils/kenyaHolidays';
 import { DaySheet } from '../components/DaySheet';
 import { AssignmentModal } from '../components/AssignmentModal';
 import { KindBadge } from '../components/KindBadge';
@@ -480,6 +481,7 @@ export const CalendarPage: React.FC = () => {
                           <span className="text-xs tabular-nums px-1 py-0.5 rounded bg-blue-100 dark:bg-blue-900/60 text-blue-800 dark:text-blue-300 font-semibold">Today</span>
                         )}
                       </h3>
+                      {holidayOn(day.date) && <p data-testid="week-holiday" className="text-xs text-zinc-600 dark:text-zinc-400">{holidayOn(day.date)}</p>}
                     </div>
                     {day.isToday && (
                       <span className="h-1.5 w-1.5 rounded-full bg-blue-600 dark:bg-blue-400" />

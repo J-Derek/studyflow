@@ -2,6 +2,7 @@ import React from 'react';
 import type { Assignment, StudySession } from '../types';
 import { needsAttention } from '../utils/deadlineEmphasis';
 import { classesOn, monthGrid, type Term } from '../utils/calendarMonth';
+import { holidayOn } from '../utils/kenyaHolidays';
 import { ASSIGNMENT_KINDS, CLASS_TYPE_META, DONE_DOT, KIND_META, kindOf } from '../utils/kinds';
 
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -68,12 +69,14 @@ export const MonthGrid: React.FC<MonthGridProps> = ({ year, month, sessions, ter
                 { key: 'd-done', dot: DONE_DOT, n: due.length - pending, round: false, label: 'Done' }
               ].filter((m) => m.n > 0);
               const isToday = cell.date === today;
+              const holiday = holidayOn(cell.date);
               // A busier day is shaded warmer, and an unfinished exam, test or project shows by name on bigger screens.
               const heat = !cell.inMonth ? '' : pending >= 3 ? 'bg-rose-50 dark:bg-rose-950/30' : pending === 2 ? 'bg-amber-50 dark:bg-amber-950/30' : pending === 1 ? 'bg-amber-50/50 dark:bg-amber-950/15' : cell.dayOfWeek === 0 || cell.dayOfWeek === 6 ? 'bg-zinc-50/60 dark:bg-zinc-900/25' : '';
               const chips = due.filter((a) => a.status !== 'completed').sort((x, y) => (CHIP_ORDER[kindOf(x)] ?? 9) - (CHIP_ORDER[kindOf(y)] ?? 9)).slice(0, 2);
               const more = pending - chips.length;
               const label =
                 `${spokenDate(cell.date)}` +
+                (holiday ? `, public holiday: ${holiday}` : '') +
                 (classes ? `, ${classes} ${classes === 1 ? 'class' : 'classes'}` : '') +
                 (due.length ? `, ${due.length} ${due.length === 1 ? 'deadline' : 'deadlines'}${pending < due.length ? ` (${due.length - pending} done)` : ''}` : ', nothing planned');
               return (
@@ -108,6 +111,7 @@ export const MonthGrid: React.FC<MonthGridProps> = ({ year, month, sessions, ter
                   >
                     {cell.day}
                   </span>
+                  {holiday && <span data-testid="holiday-mark" title={holiday} aria-hidden="true" className="h-0.5 w-3 rounded-full bg-zinc-500 dark:bg-zinc-400" />}
                   {chips.length > 0 && (
                     <span className="hidden md:flex flex-col gap-0.5 w-full min-w-0" aria-hidden="true">
                       {chips.map((a) => (
