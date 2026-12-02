@@ -27,7 +27,7 @@ import type { PendingMerge } from '../lib/pendingMerge';
 import { REMOVE_FIELD, assignmentChangesToUpdates, type AssignmentFieldChanges, ageToDoc, assignmentToDoc, docToAssignment, docToDraft, docToPeriod, draftToDoc, periodToDoc, docToGrade, docToNote, docToProfile, docToSession, gradeToDoc, noteToDoc, profileToDoc, sessionToDoc, docToTimerPrefs, timerPrefsToDoc } from './firestoreMappers';
 import { RECENT_WRITE_MS, createRecentWrites, mergeById } from './mergeById';
 import { isDefaultTimerPrefs, type TimerPrefs } from '../utils/devicePrefs';
-import { cleanUpProfile } from '../utils/placeholderProfile';
+import { cleanUpProfile, isPlaceholderName } from '../utils/placeholderProfile';
 import { cleanAgeRecord, readDeviceAge } from '../utils/ageGate';
 import { isLegacySeedId } from '../utils/sampleData';
 import { announceAccountLoaded } from '../lib/signInProgress';
@@ -678,7 +678,9 @@ export async function cleanUpStoredProfile(uid: string, googleName: string | nul
   const snap = await getDocFromServer(ref);
   if (!snap.exists() || !isCurrentUser(uid)) return;
   const stored = docToProfile(snap.data()).user;
-  const fixed = cleanUpProfile({ name: stored.name ?? '', university: stored.university ?? '', program: stored.program ?? '' }, googleName);
+  // The student may have typed their own name while the stored copy was being read (the read is a round trip): that name must win.
+  const typedMeanwhile = !isPlaceholderName(useStudyFlowStore.getState().user.name);
+  const fixed = cleanUpProfile({ name: stored.name ?? '', university: stored.university ?? '', program: stored.program ?? '' }, typedMeanwhile ? null : googleName);
   if (!fixed) return;
   await setDoc(ref, { ...fixed, updatedAt: serverTimestamp() }, { merge: true });
 }
