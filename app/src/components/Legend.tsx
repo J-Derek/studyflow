@@ -28,6 +28,11 @@ export const Legend: React.FC<{ show: ('kinds' | 'classTypes' | 'month')[] }> = 
         </ul>
       </div>
     )}
+    <div className="flex items-center gap-1.5">
+      <span className="font-semibold w-16 shrink-0">Holidays</span>
+      <span aria-hidden="true" className="h-0.5 w-3 rounded-full bg-zinc-500 dark:bg-zinc-400" />
+      Public holiday
+    </div>
     {show.includes('kinds') && (
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <span className="font-semibold w-16 shrink-0">Deadlines</span>

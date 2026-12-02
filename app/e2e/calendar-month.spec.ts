@@ -132,3 +132,18 @@ test('on a phone: day buttons are at least 44px, the day sheet fits, and there a
   const axe = await new AxeBuilder({ page }).include('[data-testid="day-sheet"]').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
   expect(axe.violations.map((v) => v.id)).toEqual([]);
 });
+
+test('a public holiday shows by name in the week, as a mark in the month, and in the day sheet, at 360px', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-12-10T10:00:00'));
+  await page.setViewportSize({ width: 360, height: 740 });
+  await setup(page);
+  await page.getByTestId('day-strip').getByRole('button', { name: /Sat/ }).click();
+  await expect(page.getByTestId('week-holiday')).toHaveText('Jamhuri Day');
+  await page.getByRole('button', { name: 'month', exact: true }).click();
+  const cell = page.locator('[data-date="2026-12-12"]');
+  await expect(cell.getByTestId('holiday-mark')).toHaveCount(1);
+  await expect(cell).toHaveAccessibleName(/public holiday: Jamhuri Day/);
+  await cell.click();
+  await expect(page.getByTestId('day-holiday')).toContainText('Jamhuri Day');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});

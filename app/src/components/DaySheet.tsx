@@ -4,6 +4,7 @@ import type { Assignment, StudySession } from '../types';
 import { useDialog } from '../lib/useDialog';
 import { CLASS_TYPE_META, DONE_DOT, KIND_META, kindOf } from '../utils/kinds';
 import { spokenDate } from './MonthGrid';
+import { holidayOn } from '../utils/kenyaHolidays';
 import { KindBadge } from './KindBadge';
 
 interface DaySheetProps {
@@ -24,6 +25,7 @@ export const DaySheet: React.FC<DaySheetProps> = ({ date, classes, deadlines, on
   const dialogRef = useDialog(date !== null, onClose);
   if (!date) return null;
   const [y, m, d] = date.split('-').map(Number);
+  const holiday = holidayOn(date);
   const weekday = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
 
   const row = 'w-full min-h-[44px] flex items-center gap-2 px-3 py-2 rounded-lg border border-zinc-200 dark:border-zinc-700 text-left text-sm hover:bg-zinc-50 dark:hover:bg-zinc-800 cursor-pointer';
@@ -50,6 +52,8 @@ export const DaySheet: React.FC<DaySheetProps> = ({ date, classes, deadlines, on
             <X className="h-4 w-4" />
           </button>
         </div>
+
+        {holiday && <p data-testid="day-holiday" className="text-sm text-zinc-700 dark:text-zinc-300">Public holiday: {holiday}</p>}
 
         <section aria-label="Deadlines" className="space-y-2">
           <h3 className="text-xs font-semibold text-zinc-600 dark:text-zinc-400">Deadlines</h3>
