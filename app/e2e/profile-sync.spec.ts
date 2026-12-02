@@ -26,6 +26,8 @@ async function boot(page: Page): Promise<void> {
 }
 
 async function googleSignIn(page: Page, email: string): Promise<void> {
+  // __auth is added by a separate import: calling it too early fails silently and no pop-up ever opens.
+  await page.waitForFunction(() => !!(window as unknown as { __auth?: unknown }).__auth);
   const popupPromise = page.waitForEvent('popup');
   void page.evaluate(() => (window as unknown as { __auth: { signInOrLinkWithGoogle: () => Promise<unknown> } }).__auth.signInOrLinkWithGoogle()).catch(() => undefined);
   const popup = await popupPromise;
@@ -71,7 +73,14 @@ test('the profile and chosen picture follow the student to a second device', asy
     },
     { photo }
   );
-  await p1.waitForTimeout(2500); // let the writes reach the emulator
+  // Wait until the emulator holds the profile (a fixed pause was too short on a slow CI machine, and device 2 then saw a default name).
+  const uid = (await store(p1)).userId;
+  await expect
+    .poll(async () => {
+      const res = await fetch(`http://127.0.0.1:8080/v1/projects/studyflow-e2e/databases/(default)/documents/users/${uid}`, { headers: { Authorization: 'Bearer owner' } });
+      return JSON.stringify(await res.json());
+    })
+    .toMatch(/Amina Wanjiru[\s\S]*data:image\/jpeg|data:image\/jpeg[\s\S]*Amina Wanjiru/);
   await ctx1.close();
 
   // device 2: a clean browser signs in to the same account

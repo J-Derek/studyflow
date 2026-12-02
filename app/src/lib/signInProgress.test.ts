@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
+  announceAccountLoaded,
   endFinishingSignIn,
+  resetAccountLoadedForTests,
   getSignInProgress,
   isFinishingSignIn,
   markSigningInAcrossReload,
@@ -28,6 +30,7 @@ beforeEach(() => {
   (globalThis as unknown as { sessionStorage: MemoryStorage }).sessionStorage = new MemoryStorage();
   setSignInProgress(null);
   resetFinishingSignInForTests();
+  resetAccountLoadedForTests();
 });
 
 describe('finishing a sign-in after the reload (so no screen offers "Sign in" while it completes)', () => {
@@ -45,6 +48,11 @@ describe('finishing a sign-in after the reload (so no screen offers "Sign in" wh
     stop();
     expect(isFinishingSignIn()).toBe(false);
     expect(seen).toEqual([false]);
+  });
+  it('is false when the plan arrived before anything asked (nothing is left to wait for)', () => {
+    markSigningInAcrossReload(Date.now());
+    announceAccountLoaded();
+    expect(isFinishingSignIn()).toBe(false);
   });
 });
 

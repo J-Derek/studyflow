@@ -67,7 +67,8 @@ const finishingListeners = new Set<() => void>();
  */
 export function isFinishingSignIn(): boolean {
   if (finishing === null) {
-    finishing = takeSigningInAcrossReload();
+    // The plan may have arrived before anything asked: then there is nothing to wait for (else the note would sit until the cap).
+    finishing = takeSigningInAcrossReload() && !accountLoaded;
     if (finishing && typeof window !== 'undefined') {
       window.addEventListener(ACCOUNT_LOADED_EVENT, endFinishingSignIn, { once: true });
       window.setTimeout(endFinishingSignIn, FINISHING_CAP_MS);
