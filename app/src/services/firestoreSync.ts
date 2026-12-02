@@ -675,11 +675,13 @@ export async function cleanUpStoredProfile(uid: string, googleName: string | nul
   if (profileCleanedFor === uid) return;
   profileCleanedFor = uid;
   const ref = doc(db, 'users', uid);
+  const nameBefore = useStudyFlowStore.getState().user.name;
   const snap = await getDocFromServer(ref);
   if (!snap.exists() || !isCurrentUser(uid)) return;
   const stored = docToProfile(snap.data()).user;
   // The student may have typed their own name while the stored copy was being read (the read is a round trip): that name must win.
-  const typedMeanwhile = !isPlaceholderName(useStudyFlowStore.getState().user.name);
+  const nameNow = useStudyFlowStore.getState().user.name;
+  const typedMeanwhile = nameNow !== nameBefore && !isPlaceholderName(nameNow);
   const fixed = cleanUpProfile({ name: stored.name ?? '', university: stored.university ?? '', program: stored.program ?? '' }, typedMeanwhile ? null : googleName);
   if (!fixed) return;
   await setDoc(ref, { ...fixed, updatedAt: serverTimestamp() }, { merge: true });
