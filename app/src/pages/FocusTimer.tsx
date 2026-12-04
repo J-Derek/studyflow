@@ -46,11 +46,11 @@ const FocusFlame: React.FC<{ lit: boolean; delay: number }> = ({ lit, delay }) =
 
 /** Official home pages of music apps, opened in a new tab (no logos, no embeds). */
 const MUSIC_APPS = [
-  { name: 'Spotify', href: 'https://open.spotify.com/' },
-  { name: 'YouTube Music', href: 'https://music.youtube.com/' },
-  { name: 'YouTube', href: 'https://www.youtube.com/' },
-  { name: 'Apple Music', href: 'https://music.apple.com/' },
-  { name: 'Amazon Music', href: 'https://music.amazon.com/' }
+  { name: 'Spotify', href: 'https://open.spotify.com/', accent: '#1DB954' },
+  { name: 'YouTube Music', href: 'https://music.youtube.com/', accent: '#FF0000' },
+  { name: 'YouTube', href: 'https://www.youtube.com/', accent: '#FF0000' },
+  { name: 'Apple Music', href: 'https://music.apple.com/', accent: '#FA243C' },
+  { name: 'Amazon Music', href: 'https://music.amazon.com/', accent: '#00A8B5' }
 ];
 
 export const FocusTimerPage: React.FC = () => {
@@ -480,16 +480,21 @@ export const FocusTimerPage: React.FC = () => {
         {/* Music apps open in their own tab; StudyFlow does not play them. */}
         <div className="space-y-1">
           <p className="text-xs text-zinc-600 dark:text-zinc-400">Want your own music? These open in a new tab, outside StudyFlow:</p>
-          <nav aria-label="Music apps" className="flex flex-wrap gap-x-1">
-            {MUSIC_APPS.map((app, k) => (
-              <React.Fragment key={app.name}>
-                {k > 0 && <span aria-hidden="true" className="self-center text-xs text-zinc-500">,</span>}
-                <a href={app.href} target="_blank" rel="noopener noreferrer" className="inline-flex items-center min-h-[44px] px-1.5 text-xs font-medium text-blue-700 dark:text-blue-300 underline underline-offset-2">
-                  {app.name}
-                </a>
-              </React.Fragment>
+          <nav aria-label="Music apps" className="flex flex-wrap gap-2">
+            {MUSIC_APPS.map((app) => (
+              <a
+                key={app.name}
+                href={app.href}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-2 min-h-[44px] px-3 rounded-full border border-zinc-200/80 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-850 text-xs font-medium text-zinc-800 dark:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 dark:focus-visible:ring-blue-400 focus-visible:ring-offset-2 focus-visible:ring-offset-surface-light dark:focus-visible:ring-offset-surface-dark"
+              >
+                <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full shrink-0" style={{ backgroundColor: app.accent }} />
+                {app.name}
+              </a>
             ))}
           </nav>
+
         </div>
         <button
           type="button"
