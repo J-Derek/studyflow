@@ -36,6 +36,8 @@ const LIST_CAP = 500;
 
 /** Items this device wrote a moment ago: a snapshot worked out just before such a write must not put the old version back (see mergeById). */
 const recentWrites = createRecentWrites();
+/** Items this device deleted a moment ago: a snapshot worked out just before such a delete must not bring them back (see mergeById). */
+const recentDeletes = createRecentWrites();
 
 let activeUnsubscribes: Unsubscribe[] = [];
 
@@ -400,10 +402,7 @@ export function initFirestoreSync(uid: string): () => void {
       const apply = () => {
         if (!isCurrentUser(uid)) return;
         useStudyFlowStore.setState((st) => {
-          const merged = mergeById(remote, st.drafts, recentWrites.wroteJustNow);
-          const inRemote = new Set(remote.map((r) => r.item.id));
-          const justSaved = st.drafts.filter((d) => !inRemote.has(d.id) && recentWrites.wroteJustNow(d.id));
-          return { drafts: [...merged, ...justSaved] };
+          return { drafts: mergeById(remote, st.drafts, recentWrites.wroteJustNow) };
         });
       };
       apply();
@@ -457,7 +456,7 @@ export function initFirestoreSync(uid: string): () => void {
         const apply = () => {
           if (!isCurrentUser(uid)) return;
           useStudyFlowStore.setState((st) => {
-            const merged = mergeById(remote, filtered ? st.assignments : [...st.assignments, ...st.archived.assignments], recentWrites.wroteJustNow).sort((a, b) => a.dueDate.localeCompare(b.dueDate));
+            const merged = mergeById(remote, filtered ? st.assignments : [...st.assignments, ...st.archived.assignments], recentWrites.wroteJustNow, recentDeletes.wroteJustNow).sort((a, b) => a.dueDate.localeCompare(b.dueDate));
             const { current, archived } = splitArchived(merged);
             return filtered ? { assignments: current } : { assignments: current, archived: { ...st.archived, assignments: archived } };
           });
@@ -498,7 +497,7 @@ export function initFirestoreSync(uid: string): () => void {
         const apply = () => {
           if (!isCurrentUser(uid)) return;
           useStudyFlowStore.setState((st) => {
-            const merged = mergeById(remote, filtered ? st.notes : [...st.notes, ...st.archived.notes], recentWrites.wroteJustNow).sort((a, b) => b.editedAt.localeCompare(a.editedAt));
+            const merged = mergeById(remote, filtered ? st.notes : [...st.notes, ...st.archived.notes], recentWrites.wroteJustNow, recentDeletes.wroteJustNow).sort((a, b) => b.editedAt.localeCompare(a.editedAt));
             const { current, archived } = splitArchived(merged);
             return filtered ? { notes: current } : { notes: current, archived: { ...st.archived, notes: archived } };
           });
@@ -631,6 +630,7 @@ export async function updateAssignmentFieldsInFirestore(uid: string, assignmentI
 }
 
 export async function deleteAssignmentFromFirestore(uid: string, assignmentId: string): Promise<void> {
+  recentDeletes.note(assignmentId);
   await deleteDoc(doc(db, 'users', uid, 'assignments', assignmentId));
 }
 
@@ -814,6 +814,7 @@ export async function syncNoteToFirestore(uid: string, note: Note): Promise<void
 }
 
 export async function deleteNoteFromFirestore(uid: string, noteId: string): Promise<void> {
+  recentDeletes.note(noteId);
   await deleteDoc(doc(db, 'users', uid, 'notes', noteId));
 }
 
