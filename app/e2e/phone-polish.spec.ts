@@ -14,6 +14,7 @@ test('Today: focus time reads in minutes under an hour, not "about 0.0 h"', asyn
   await page.goto('/');
   await ready(page);
   await page.evaluate(() => (window as unknown as W).__store.setState({ pomodorosCompleted: 1, focusMinutes: 12 }));
+  await page.getByRole('button', { name: 'Stats' }).click();
   await expect(page.getByText('12 min focused')).toBeVisible();
   await expect(page.getByText(/about .* h/)).toHaveCount(0);
   await page.evaluate(() => (window as unknown as W).__store.setState({ focusMinutes: 125 }));
