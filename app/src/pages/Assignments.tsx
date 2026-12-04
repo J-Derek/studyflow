@@ -23,6 +23,8 @@ import { kindOf } from '../utils/kinds';
 import { progressInfo } from '../utils/progress';
 import { orderAssignmentsList } from '../utils/assignmentOrder';
 import { DANGER_ICON } from '../utils/dangerStyles';
+import { confirmAction } from '../lib/confirm';
+import { SelectCheck, SelectionBar, SelectToggle } from '../components/BulkSelect';
 
 /** Anything on a card that does its own job when clicked; a click there must not also open the card's details. */
 const OWN_CONTROLS = 'button, a, input, label, select, textarea, details';
@@ -31,11 +33,13 @@ export const AssignmentsPage: React.FC = () => {
   const { assignments, drafts, toggleAssignmentComplete, deleteAssignment, restoreAssignment, toggleSubtask, addSubtask } = useStudyFlowStore();
   // /assignments/<id> shows that assignment's own page; the list keeps its search and filters for the way back.
   const openId = assignmentIdFromPath(usePath());
-  // The last deleted assignment stays recoverable for a few seconds.
-  const [justDeleted, setJustDeleted] = useState<Assignment | null>(null);
+  // The last deleted assignment (or the last batch deleted together) stays recoverable for a few seconds, with one Undo.
+  const [justDeleted, setJustDeleted] = useState<Assignment[]>([]);
+  // null: not selecting. Otherwise the ids ticked for deleting together.
+  const [selected, setSelected] = useState<Set<string> | null>(null);
   useEffect(() => {
-    if (!justDeleted) return;
-    const t = window.setTimeout(() => setJustDeleted(null), 8000);
+    if (justDeleted.length === 0) return;
+    const t = window.setTimeout(() => setJustDeleted([]), 8000);
     return () => window.clearTimeout(t);
   }, [justDeleted]);
   const [newSubtaskInputs, setNewSubtaskInputs] = useState<Record<string, string>>({});
@@ -103,6 +107,24 @@ export const AssignmentsPage: React.FC = () => {
 
   const openPage = (asg: Assignment) => navigate(assignmentPath(asg.id));
 
+  // Only ticked assignments the filters still show count (Select all takes every page of them).
+  const chosen = selected ? filteredAssignments.filter((a) => selected.has(a.id)) : [];
+  const toggleSelected = (id: string) =>
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  const deleteChosen = async () => {
+    const batch = chosen;
+    const many = plural(batch.length, 'assignment');
+    if (!(await confirmAction({ title: `Delete ${many}?`, body: 'Their notes and checklists go too. You can undo this for a few seconds.', confirmLabel: `Delete ${many}` }))) return;
+    batch.forEach((a) => deleteAssignment(a.id));
+    setJustDeleted(batch);
+    setSelected(null);
+  };
+
   // A click anywhere on a card opens its page, unless it landed on one of the card's own buttons, boxes or links.
   const openFromCard = (e: React.MouseEvent<HTMLElement>, asg: Assignment) => {
     if ((e.target as HTMLElement).closest(OWN_CONTROLS) !== null) return;
@@ -119,10 +141,23 @@ export const AssignmentsPage: React.FC = () => {
 
   return (
     <div className="space-y-5 animate-fade-in pb-16">
-      <div>
+      <div className="flex items-end justify-between gap-3">
+        <div>
         <h1 className="sr-only md:not-sr-only text-3xl md:text-4xl font-semibold text-zinc-900 dark:text-zinc-50 tracking-tight">Assignments</h1>
         <p className="hidden md:block text-sm text-zinc-600 dark:text-zinc-400">Everything due, in one list.</p>
+        </div>
+        {assignments.length > 0 && !selected && <SelectToggle onClick={() => setSelected(new Set())} />}
       </div>
+
+      {selected && (
+        <SelectionBar
+          count={chosen.length}
+          total={filteredAssignments.length}
+          onSelectAll={() => setSelected(new Set(filteredAssignments.map((a) => a.id)))}
+          onCancel={() => setSelected(null)}
+          onDelete={deleteChosen}
+        />
+      )}
 
       {/* Filter and Search Bar */}
       <div className="bg-surface-light dark:bg-surface-dark p-3.5 rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 shadow-2xs space-y-2.5 transition-colors">
@@ -256,8 +291,9 @@ export const AssignmentsPage: React.FC = () => {
             const preview = notesPreview(notesById.get(asg.id) || asg.notes || '');
 
             return (
+              <div key={asg.id} className="relative">
               <div
-                key={asg.id}
+                inert={!!selected}
                 role="group"
                 aria-label={`Open details for "${asg.title}"`}
                 tabIndex={0}
@@ -276,7 +312,7 @@ export const AssignmentsPage: React.FC = () => {
                         toggleAssignmentComplete(asg.id);
                         if (!isCompleted) celebrate(asg.title);
                       }}
-                      className="p-3.5 -m-3.5 text-zinc-600 dark:text-zinc-400 hover:text-emerald-500 dark:hover:text-emerald-400 transition-colors shrink-0"
+                      className={`p-3.5 -m-3.5 text-zinc-600 dark:text-zinc-400 hover:text-emerald-500 dark:hover:text-emerald-400 transition-colors shrink-0 ${selected ? 'invisible' : ''}`}
                       title={isCompleted ? `Mark "${asg.title}" incomplete` : `Mark "${asg.title}" complete`}
                       aria-label={isCompleted ? `Mark "${asg.title}" incomplete` : `Mark "${asg.title}" complete`}
                     >
@@ -367,7 +403,7 @@ export const AssignmentsPage: React.FC = () => {
                       <button
                         onClick={() => {
                           deleteAssignment(asg.id);
-                          setJustDeleted(asg);
+                          setJustDeleted([asg]);
                         }}
                         className={`min-h-[44px] min-w-[44px] -my-3 inline-flex items-center justify-center rounded text-zinc-600 dark:text-zinc-400 ${DANGER_ICON} transition`}
                         title="Delete Assignment"
@@ -469,6 +505,8 @@ export const AssignmentsPage: React.FC = () => {
                   </div>
                 )}
               </div>
+              {selected && <SelectCheck label={`Select assignment ${asg.title}`} checked={selected.has(asg.id)} onChange={() => toggleSelected(asg.id)} corner="left" />}
+              </div>
             );
           })
         )}
@@ -504,17 +542,17 @@ export const AssignmentsPage: React.FC = () => {
         )}
       </div>
 
-      {justDeleted && (
+      {justDeleted.length > 0 && (
         <div
           role="status"
           className="sf-enter fixed left-1/2 -translate-x-1/2 bottom-20 md:bottom-6 z-40 flex items-center gap-4 rounded-lg bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 px-4 py-2.5 text-sm shadow-lg max-w-[calc(100vw-2rem)]"
         >
-          <span className="truncate">Deleted “{justDeleted.title}”</span>
+          <span className="truncate">{justDeleted.length === 1 ? `Deleted “${justDeleted[0]!.title}”` : `Deleted ${plural(justDeleted.length, 'assignment')}`}</span>
           <button
             type="button"
             onClick={() => {
-              restoreAssignment(justDeleted);
-              setJustDeleted(null);
+              justDeleted.forEach(restoreAssignment);
+              setJustDeleted([]);
             }}
             className="min-h-[44px] px-2 font-semibold underline underline-offset-2 cursor-pointer shrink-0"
           >

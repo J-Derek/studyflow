@@ -10,11 +10,17 @@ import { WritingSpace } from '../components/WritingSpace';
 import { assignmentWritings, courseCode } from '../utils/assignmentWriting';
 import { NOTE_FORMAT, plainText } from '../utils/miniMarkdown';
 import { readNotesView, saveNotesView, type NotesView } from '../utils/notesView';
+import { plural } from '../utils/formatters';
+import { confirmAction } from '../lib/confirm';
+import { SelectCheck, SelectionBar, SelectToggle } from '../components/BulkSelect';
 
 const formatDate = (iso: string) => {
   const d = new Date(iso);
   return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
 };
+
+/** A deleted note's PDFs (kept on this device only) go once Undo is no longer offered. */
+const dropFiles = (gone: Note[]) => gone.forEach((n) => deleteFilesForNote(n.id).catch(() => undefined));
 
 /** About four lines of a note, fading out when there is more, so a long note never runs down the page. */
 const Preview: React.FC<{ text: string }> = ({ text }) => {
@@ -43,8 +49,10 @@ export const NotesPage: React.FC = () => {
   };
   // null: closed. { id: null }: writing a new note. { id }: reading or editing that note.
   const [open, setOpen] = useState<{ id: string | null } | null>(null);
-  // The last deleted note stays recoverable for a few seconds.
-  const [justDeleted, setJustDeleted] = useState<Note | null>(null);
+  // The last deleted note (or the last batch deleted together) stays recoverable for a few seconds, with one Undo.
+  const [justDeleted, setJustDeleted] = useState<Note[]>([]);
+  // null: not selecting. Otherwise the ids ticked for deleting together.
+  const [selected, setSelected] = useState<Set<string> | null>(null);
   // The assignment whose writing is open in the writing space (the same one the Assignments page opens).
   const [writingFor, setWritingFor] = useState<Assignment | null>(null);
   // The note whose share-by-link dialog is open.
@@ -52,12 +60,11 @@ export const NotesPage: React.FC = () => {
   const sharingNote = sharingId ? notes.find((n) => n.id === sharingId) ?? null : null;
 
   useEffect(() => {
-    if (!justDeleted) return;
+    if (justDeleted.length === 0) return;
     const gone = justDeleted;
     const t = window.setTimeout(() => {
-      // The undo window is over: the note's PDFs (kept on this device only) go with it.
-      deleteFilesForNote(gone.id).catch(() => undefined);
-      setJustDeleted(null);
+      dropFiles(gone);
+      setJustDeleted([]);
     }, 8000);
     return () => window.clearTimeout(t);
   }, [justDeleted]);
@@ -99,6 +106,25 @@ export const NotesPage: React.FC = () => {
 
   const close = () => setOpen(null);
 
+  // Only ticked notes still in the list count (a search may have hidden some, another device may have deleted some).
+  const chosen = selected ? visible.filter((n) => selected.has(n.id)) : [];
+  const toggleSelected = (id: string) =>
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  const deleteChosen = async () => {
+    const batch = chosen;
+    const many = plural(batch.length, 'note');
+    if (!(await confirmAction({ title: `Delete ${many}?`, body: 'You can undo this for a few seconds.', confirmLabel: `Delete ${many}` }))) return;
+    dropFiles(justDeleted);
+    batch.forEach((n) => deleteNote(n.id));
+    setJustDeleted(batch);
+    setSelected(null);
+  };
+
   // A note picked in the search palette opens here.
   const pendingOpen = useStudyFlowStore((s) => s.pendingOpen);
   const requestOpen = useStudyFlowStore((s) => s.requestOpen);
@@ -117,6 +143,12 @@ export const NotesPage: React.FC = () => {
           <p className="hidden md:block text-sm text-zinc-600 dark:text-zinc-400">Keep what you learn in one place, by course.</p>
         </div>
         <div className="flex flex-wrap items-center justify-between sm:justify-end gap-2">
+          {/* last on phones, so the view switch and New note keep their row */}
+          {notes.length > 0 && !selected && (
+            <div className="order-last sm:order-first">
+              <SelectToggle onClick={() => setSelected(new Set())} />
+            </div>
+          )}
           <div role="group" aria-label="Notes view" className="flex items-center gap-1 bg-surface-light dark:bg-surface-dark border border-zinc-200/80 dark:border-zinc-800/80 rounded-lg p-0.5 shadow-2xs">
             {(['grid', 'list'] as const).map((v) => (
               <button
@@ -176,6 +208,16 @@ export const NotesPage: React.FC = () => {
         </div>
       )}
 
+      {selected && (
+        <SelectionBar
+          count={chosen.length}
+          total={visible.length}
+          onSelectAll={() => setSelected(new Set(visible.map((n) => n.id)))}
+          onCancel={() => setSelected(null)}
+          onDelete={deleteChosen}
+        />
+      )}
+
       {notes.length === 0 ? (
         <div className="rounded-xl border border-dashed border-zinc-300 dark:border-zinc-700 p-8 text-center space-y-3">
           <EmptyIllustration kind="notes" className="h-28 w-36" />
@@ -200,6 +242,7 @@ export const NotesPage: React.FC = () => {
             <li key={n.id} className="relative">
               <button
                 type="button"
+                inert={!!selected}
                 onClick={() => setOpen({ id: n.id })}
                 className={`w-full h-full flex flex-col items-start justify-start text-left pr-24 rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-surface-light dark:bg-surface-dark hover:border-zinc-400 dark:hover:border-zinc-600 transition-colors cursor-pointer ${
                   view === 'list' ? 'px-4 py-3' : 'p-4'
@@ -217,6 +260,7 @@ export const NotesPage: React.FC = () => {
               </button>
               <button
                 type="button"
+                inert={!!selected}
                 aria-pressed={n.pinned}
                 aria-label={n.pinned ? `Unpin note ${n.title}` : `Pin note ${n.title}`}
                 title={n.pinned ? 'Unpin' : 'Pin to top'}
@@ -227,6 +271,7 @@ export const NotesPage: React.FC = () => {
               </button>
               <button
                 type="button"
+                inert={!!selected}
                 aria-label={n.shareId ? `Shared by link: manage the link for ${n.title}` : `Share note ${n.title}`}
                 title={n.shareId ? 'Shared by link' : 'Share by link'}
                 onClick={() => setSharingId(n.id)}
@@ -234,6 +279,7 @@ export const NotesPage: React.FC = () => {
               >
                 <Link2 className={`h-4 w-4 ${n.shareId ? 'text-blue-700 dark:text-blue-400' : ''}`} aria-hidden="true" />
               </button>
+              {selected && <SelectCheck label={`Select note ${n.title}`} checked={selected.has(n.id)} onChange={() => toggleSelected(n.id)} corner="right" />}
             </li>
           ))}
         </ul>
@@ -252,6 +298,7 @@ export const NotesPage: React.FC = () => {
               <li key={draft.id}>
                 <button
                   type="button"
+                  inert={!!selected}
                   onClick={() => setWritingFor(assignment)}
                   className="w-full h-full flex flex-col items-start justify-start text-left p-4 rounded-xl border border-dashed border-zinc-300 dark:border-zinc-700 bg-surface-light dark:bg-surface-dark hover:border-zinc-500 dark:hover:border-zinc-500 transition-colors cursor-pointer"
                 >
@@ -290,10 +337,10 @@ export const NotesPage: React.FC = () => {
             if (!keepOpen) close();
           }}
           onDelete={(n) => {
-            // A second delete replaces the undo toast, so finish removing the first note's PDFs now.
-            if (justDeleted) deleteFilesForNote(justDeleted.id).catch(() => undefined);
+            // A second delete replaces the undo toast, so the earlier PDFs go now.
+            dropFiles(justDeleted);
             deleteNote(n.id);
-            setJustDeleted(n);
+            setJustDeleted([n]);
             close();
           }}
           onTogglePin={(n) => {
@@ -303,17 +350,17 @@ export const NotesPage: React.FC = () => {
         />
       )}
 
-      {justDeleted && (
+      {justDeleted.length > 0 && (
         <div
           role="status"
           className="fixed left-1/2 -translate-x-1/2 bottom-20 md:bottom-6 z-40 flex items-center gap-4 rounded-lg bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 px-4 py-2.5 text-sm shadow-lg max-w-[calc(100vw-2rem)]"
         >
-          <span className="truncate">Deleted “{justDeleted.title}”</span>
+          <span className="truncate">{justDeleted.length === 1 ? `Deleted “${justDeleted[0]!.title}”` : `Deleted ${plural(justDeleted.length, 'note')}`}</span>
           <button
             type="button"
             onClick={() => {
-              restoreNote(justDeleted);
-              setJustDeleted(null);
+              justDeleted.forEach(restoreNote);
+              setJustDeleted([]);
             }}
             className="min-h-[44px] px-2 font-semibold underline underline-offset-2 cursor-pointer shrink-0"
           >

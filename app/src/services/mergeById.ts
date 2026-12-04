@@ -12,14 +12,27 @@
  * `wroteJustNow(id)` covers the instant between this device's write being issued and the cloud flagging it as pending: a snapshot worked out
  * a moment BEFORE the write can still arrive after it, looking confirmed and old. An item this device wrote in the last moment keeps its
  * on-screen version; the cloud's own confirmation of that write arrives right after and settles it.
+ *
+ * Several writes in one moment (deleting or restoring a batch) get a snapshot between each, which shows only the first few. So for a moment
+ * after this device wrote or deleted an item: an item it deleted (`deletedJustNow`) or wrote and then moved off this list (archived) is not
+ * brought back, and an item it wrote that the snapshot does not show yet stays on screen. The snapshot of the last write settles it.
  */
 export function mergeById<T extends { id: string }>(
   remote: { item: T; pendingWrite: boolean }[],
   local: T[],
-  wroteJustNow: (id: string) => boolean = () => false
+  wroteJustNow: (id: string) => boolean = () => false,
+  deletedJustNow: (id: string) => boolean = () => false
 ): T[] {
   const onScreen = new Map(local.map((x) => [x.id, x] as const));
-  return remote.map(({ item, pendingWrite }) => (pendingWrite || wroteJustNow(item.id) ? (onScreen.get(item.id) ?? item) : item));
+  const inRemote = new Set(remote.map((x) => x.item.id));
+  return [
+    ...remote
+      // Written or deleted here a moment ago and no longer on screen: this device moved it away (archived) or deleted it, and the
+      // snapshot is older. Back on screen means Undo restored it.
+      .filter(({ item }) => onScreen.has(item.id) || !(deletedJustNow(item.id) || wroteJustNow(item.id)))
+      .map(({ item, pendingWrite }) => (pendingWrite || wroteJustNow(item.id) ? (onScreen.get(item.id) ?? item) : item)),
+    ...local.filter((x) => !inRemote.has(x.id) && wroteJustNow(x.id))
+  ];
 }
 
 /** Remembers which items this device wrote in the last `windowMs`, for `mergeById`. */
@@ -38,3 +51,10 @@ export function createRecentWrites(windowMs = RECENT_WRITE_MS, now: () => number
     }
   };
 }
+
+/**
+ * Items this device wrote, and deleted, a moment ago (see mergeById). Kept here, not in the lazily loaded sync module, so the store can
+ * note a move (archiving) at the instant it makes it: a snapshot arriving before the cloud write starts must not bring the items back.
+ */
+export const recentWrites = createRecentWrites();
+export const recentDeletes = createRecentWrites();

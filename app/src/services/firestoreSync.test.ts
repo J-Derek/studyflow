@@ -15,6 +15,7 @@ vi.mock('firebase/firestore', () => ({
   where: () => ({}),
   startAfter: () => ({}),
   serverTimestamp: () => 'SERVER_TS',
+  deleteField: () => 'DELETE_FIELD',
   setDoc: vi.fn(async () => undefined),
   deleteDoc: vi.fn(async () => undefined),
   getDocs: vi.fn(async () => ({ docs: [] })),
@@ -134,6 +135,28 @@ describe('stale echo of this device\'s own write', () => {
     asg.cb(snapshotOf([{ ...assignmentDoc('first'), pending: true }, { ...assignmentDoc('changed elsewhere'), id: 'x2' }]));
     const titles = Object.fromEntries(useStudyFlowStore.getState().assignments.map((a) => [a.id, a.title]));
     expect(titles).toEqual({ x1: 'second tick', x2: 'changed elsewhere' });
+  });
+
+  it('an echo of an earlier profile save does not undo semester dates just saved; confirmed and other snapshots still apply', async () => {
+    useStudyFlowStore.getState().setAuthUser('A', true, null, null);
+    initFirestoreSync('A');
+    const profile = listeners.find((l) => l.path === 'users/A')!;
+    const snap = (data: Record<string, unknown>, pending: boolean) => ({ data: () => data, metadata: { fromCache: false, hasPendingWrites: pending } });
+    const user = () => useStudyFlowStore.getState().user;
+
+    // with no save of its own just now, even a pending snapshot applies (a write made elsewhere in this app, like the name clean-up)
+    profile.cb(snap({ name: 'Student', university: 'My university' }, true));
+    expect(user().university).toBe('My university');
+
+    // the student saves dates; the echo of the account's first profile save (no dates) arrives after, still pending
+    useStudyFlowStore.getState().updateUser({ semesterStart: '2026-11-04', semesterEnd: '2027-03-04' });
+    await vi.waitFor(() => expect(vi.mocked(setDoc).mock.calls.some(([ref]) => (ref as { path: string }).path === 'users/A')).toBe(true));
+    profile.cb(snap({ name: 'Student' }, true));
+    expect(user().semesterStart).toBe('2026-11-04');
+
+    // the confirmed profile is applied, including a change from another device
+    profile.cb(snap({ name: 'Ann', semesterStart: '2026-11-04', semesterEnd: '2027-03-04' }, false));
+    expect(user()).toMatchObject({ name: 'Ann', semesterStart: '2026-11-04', semesterEnd: '2027-03-04' });
   });
 });
 
