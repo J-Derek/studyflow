@@ -54,6 +54,8 @@ export const CalendarPage: React.FC = () => {
   // Weekly classes show only inside the semester; with no dates set they show every week.
   const term = useMemo<Term>(() => ({ start: semesterStart, end: semesterEnd }), [semesterStart, semesterEnd]);
   const [semesterOpen, setSemesterOpen] = useState(false);
+  const [exportDeadlines, setExportDeadlines] = useState(true);
+  const [exportClasses, setExportClasses] = useState(true);
 
   // Week or month, which month is shown, the day whose list is open, and the deadline being added or edited from a day.
   // Kept on this device, so a student who prefers Month does not land back on Week every visit.
@@ -241,10 +243,25 @@ export const CalendarPage: React.FC = () => {
         <div>
           <h1 className="sr-only md:not-sr-only text-3xl md:text-4xl font-semibold text-zinc-900 dark:text-zinc-50 tracking-tight">Timetable</h1>
           <p className="hidden md:block text-xs text-zinc-600 dark:text-zinc-400 font-sans">Your weekly classes and study blocks.</p>
+          <details className="mt-1 text-xs text-zinc-700 dark:text-zinc-300" data-testid="export-options">
+            <summary className="cursor-pointer min-h-[44px] md:min-h-0 inline-flex items-center font-medium">Calendar export options</summary>
+            <div className="mt-1 space-y-1.5 max-w-md">
+              <label className="flex items-center gap-2 min-h-[44px] md:min-h-0">
+                <input type="checkbox" checked={exportDeadlines} onChange={(e) => setExportDeadlines(e.target.checked)} />
+                Deadlines (assignments, exams and tests, with reminders)
+              </label>
+              <label className="flex items-center gap-2 min-h-[44px] md:min-h-0">
+                <input type="checkbox" checked={exportClasses} onChange={(e) => setExportClasses(e.target.checked)} />
+                Classes (one repeating event per class)
+              </label>
+              <p>Google Calendar on the web: open Settings, then Import and export, choose the downloaded file and pick the StudyFlow calendar. On Android: open the downloaded file and choose Calendar.</p>
+              <p>Changed a deadline? Export again and re-import the file. Apps that match events by ID will update them instead of adding copies.</p>
+            </div>
+          </details>
         </div>
         <div className="flex items-center gap-2 flex-wrap sm:justify-end">
           <button
-            onClick={() => exportTimetable()}
+            onClick={() => exportTimetable({ classes: exportClasses, deadlines: exportDeadlines })}
             title="Download everything (all weekly classes and open deadlines) as an .ics file for Apple, Google or Outlook Calendar"
             className="min-h-[44px] min-w-[44px] md:min-h-0 md:min-w-0 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-surface-light dark:bg-surface-dark hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-700 dark:text-zinc-300 font-medium text-xs transition shadow-2xs active:scale-95"
           >

@@ -151,6 +151,22 @@ describe('deadline reminders', () => {
     expect(open).toContain('RRULE:FREQ=WEEKLY;COUNT=');
     expect(generateICalendarFeed([], { ...opts, assignments: [deadline()] })).not.toContain('RRULE');
   });
+  it('names the calendar StudyFlow, and skips archived work and reading or project kinds', () => {
+    const ics = generateICalendarFeed([], {
+      ...opts,
+      assignments: [deadline({ id: 'x1', kind: 'exam' }), deadline({ id: 'x2', kind: 'test' }), deadline({ id: 'x3', kind: 'reading' }), deadline({ id: 'x4', kind: 'project' }), deadline({ id: 'x5', archivedPeriod: 'p1' })]
+    });
+    expect(ics).toContain('X-WR-CALNAME:StudyFlow' + String.fromCharCode(13, 10));
+    expect(ics).toContain('UID:a-x1@studyflow.app');
+    expect(ics).toContain('UID:a-x2@studyflow.app');
+    for (const id of ['x3', 'x4', 'x5']) expect(ics).not.toContain(`UID:a-${id}@`);
+  });
+  it('keeps the same UID for the same assignment on every export', () => {
+    const a = generateICalendarFeed([], { ...opts, assignments: [deadline()] }).match(/UID:a-\w+@studyflow\.app/)?.[0];
+    const b = generateICalendarFeed([], { ...opts, assignments: [deadline()], sequence: 3 }).match(/UID:a-\w+@studyflow\.app/)?.[0];
+    expect(a).toBeDefined();
+    expect(a).toBe(b);
+  });
   it('skips completed and sample assignments', () => {
     const ics = generateICalendarFeed([], { ...opts, assignments: [deadline({ status: 'completed' }), deadline({ id: 'a2', sample: true })] });
     expect(ics).not.toContain('BEGIN:VEVENT');

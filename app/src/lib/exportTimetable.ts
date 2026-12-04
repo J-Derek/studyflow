@@ -2,15 +2,16 @@ import { useStudyFlowStore } from '../store/studyFlowStore';
 import { downloadICalendarFile, monthIcsOptions } from './icalExport';
 
 /** Exports the student's own timetable and open deadlines (never sample data) with term dates, zone and a rising SEQUENCE. */
-export function exportTimetable(): void {
+export function exportTimetable(include: { classes?: boolean; deadlines?: boolean } = {}): void {
+  const { classes = true, deadlines = true } = include;
   const s = useStudyFlowStore.getState();
   const sequence = s.icsExportCount;
   s.bumpIcsExport();
-  downloadICalendarFile(s.sessions, {
+  downloadICalendarFile(classes ? s.sessions : [], {
     timeZone: s.user.timeZone,
     semesterStart: s.user.semesterStart,
     semesterEnd: s.user.semesterEnd,
-    assignments: s.assignments,
+    assignments: deadlines ? s.assignments : [],
     sequence
   });
 }
