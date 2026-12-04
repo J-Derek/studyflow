@@ -42,6 +42,14 @@ describe('mergeById', () => {
     expect(mergeById<T>([r('c', 3)], [{ id: 'b', v: 2 }])).toEqual([{ id: 'c', v: 3 }]);
   });
 
+  it('an item archived here a moment ago is not brought back by an older snapshot, nor kept by the next one', () => {
+    const justNow = (ids: string[]) => (id: string) => ids.includes(id);
+    // the course was just moved to Past semesters: the list on screen no longer has it, but a snapshot from before the archive does
+    expect(mergeById<T>([r('g', 1), r('h', 2)], [{ id: 'h', v: 2 }], justNow(['g']))).toEqual([{ id: 'h', v: 2 }]);
+    // and the snapshot after it (without the course) leaves it gone
+    expect(mergeById<T>([r('h', 2)], [{ id: 'h', v: 2 }], justNow(['g']))).toEqual([{ id: 'h', v: 2 }]);
+  });
+
   it('remembers a write only for its short window', () => {
     let t = 1000;
     const recent = createRecentWrites(750, () => t);

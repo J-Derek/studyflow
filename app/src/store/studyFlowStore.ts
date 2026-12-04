@@ -57,6 +57,7 @@ import { MAX_DRAFT_BODY, type AssignmentFieldChanges } from '../services/firesto
 import { normalizeAssessments } from '../utils/assessments';
 import { notifyPathChange } from '../lib/route';
 import { stopAllSharing, stopSharing } from '../services/sharedNotes';
+import { recentWrites } from '../services/mergeById';
 
 export type NavigationTab = 'dashboard' | 'assignments' | 'calendar' | 'timer' | 'courses' | 'notes';
 
@@ -680,6 +681,8 @@ export const useStudyFlowStore = create<StudyFlowState>()(
         const plan = planArchive({ assignments: state.assignments, sessions: state.sessions, grades: state.grades, notes: state.notes }, carry, id);
         const tag = <T extends object>(list: T[]): (T & { archivedPeriod: string })[] => list.map((x) => ({ ...x, archivedPeriod: id }));
         const archivedNow = { assignments: tag(plan.archive.assignments), sessions: tag(plan.archive.sessions), grades: tag(plan.archive.grades), notes: tag(plan.archive.notes) };
+        // Noted now, as they leave the lists: commitArchive starts a moment later, and a snapshot in between must not put them back.
+        for (const x of [...plan.archive.assignments, ...plan.archive.sessions, ...plan.archive.grades, ...plan.archive.notes, ...plan.keep.grades]) recentWrites.note(x.id);
         const period: Period = {
           id,
           name: name.trim().slice(0, 100) || state.user.semester || 'Past semester',

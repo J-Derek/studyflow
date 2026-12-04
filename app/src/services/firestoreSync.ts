@@ -25,7 +25,7 @@ import { useStudyFlowStore } from '../store/studyFlowStore';
 import { focusSecondsToRecord, fromCloud, sameRun, type TimerState } from '../lib/timerEngine';
 import type { PendingMerge } from '../lib/pendingMerge';
 import { REMOVE_FIELD, assignmentChangesToUpdates, type AssignmentFieldChanges, ageToDoc, assignmentToDoc, docToAssignment, docToDraft, docToPeriod, draftToDoc, periodToDoc, docToGrade, docToNote, docToProfile, docToSession, gradeToDoc, noteToDoc, profileToDoc, sessionToDoc, docToTimerPrefs, timerPrefsToDoc } from './firestoreMappers';
-import { RECENT_WRITE_MS, createRecentWrites, mergeById } from './mergeById';
+import { RECENT_WRITE_MS, mergeById, recentDeletes, recentWrites } from './mergeById';
 import { isDefaultTimerPrefs, type TimerPrefs } from '../utils/devicePrefs';
 import { cleanUpProfile, isPlaceholderName } from '../utils/placeholderProfile';
 import { cleanAgeRecord, readDeviceAge } from '../utils/ageGate';
@@ -34,10 +34,6 @@ import { announceAccountLoaded } from '../lib/signInProgress';
 
 const LIST_CAP = 500;
 
-/** Items this device wrote a moment ago: a snapshot worked out just before such a write must not put the old version back (see mergeById). */
-const recentWrites = createRecentWrites();
-/** Items this device deleted a moment ago: a snapshot worked out just before such a delete must not bring them back (see mergeById). */
-const recentDeletes = createRecentWrites();
 
 let activeUnsubscribes: Unsubscribe[] = [];
 
@@ -287,10 +283,15 @@ export function initFirestoreSync(uid: string): () => void {
 
       if (data && typeof data.name === 'string') {
         const remote = docToProfile(data);
-        useStudyFlowStore.setState((st) => ({
-          user: { ...st.user, ...remote.user },
-          customPhotoUrl: remote.photo ?? st.customPhotoUrl
-        }));
+        // This device saved its profile a moment ago and the snapshot is still unconfirmed: it can be the echo of an EARLIER save (the
+        // account's first profile, say) arriving just after the student saved semester dates, and would put the old profile back. What is
+        // on screen is newer; the confirming snapshot (its server time differs, so it always fires) is applied.
+        if (!(snap.metadata.hasPendingWrites && recentWrites.wroteJustNow(userDocRef.path))) {
+          useStudyFlowStore.setState((st) => ({
+            user: { ...st.user, ...remote.user },
+            customPhotoUrl: remote.photo ?? st.customPhotoUrl
+          }));
+        }
         // This device has a picture the stored profile lacks: share it (once).
         if (remote.photo === null && useStudyFlowStore.getState().customPhotoUrl && !photoShared) {
           photoShared = true;
@@ -653,7 +654,9 @@ export async function syncProfile(uid: string): Promise<void> {
   for (const key of ['semesterStart', 'semesterEnd', 'timeZone', 'photo']) {
     if (data[key] === undefined) data[key] = deleteField();
   }
-  await setDoc(doc(db, 'users', uid), data, { merge: true });
+  const ref = doc(db, 'users', uid);
+  recentWrites.note(ref.path);
+  await setDoc(ref, data, { merge: true });
 }
 
 /** Stores the age answer from this device in the account (a merge, so nothing else in the profile moves). */
