@@ -50,7 +50,7 @@ export const Header: React.FC<HeaderProps> = ({
       case 'notes':
         return 'Notes';
       case 'shared':
-        return 'Shared note';
+        return 'Shared';
       case 'notfound':
         return 'Page not found';
       case 'privacy':
@@ -69,11 +69,11 @@ export const Header: React.FC<HeaderProps> = ({
   };
 
   return (
-    <header className="w-full bg-surface-light dark:bg-surface-dark border-b border-zinc-200/80 dark:border-zinc-800/80 sticky top-0 z-20 px-4 md:px-6 h-12 flex items-center transition-colors duration-150">
+    <header className="w-full bg-surface-light dark:bg-surface-dark border-b border-zinc-200/80 dark:border-zinc-800/80 sticky top-0 z-20 px-4 max-[359px]:px-3 md:px-6 h-12 flex items-center transition-colors duration-150">
       <div className="flex items-center justify-between gap-2 sm:gap-4 w-full min-w-0">
         {/* Left: the page name, then (wide screens) the search, so the bar is never an empty strip */}
         <div className="flex items-center gap-3 lg:gap-4 text-xs min-w-0 flex-1">
-          <span className="text-base md:text-xs font-semibold text-zinc-900 dark:text-zinc-100 truncate">{getPageTitle()}</span>
+          <span className="text-base max-[359px]:text-sm md:text-xs font-semibold text-zinc-900 dark:text-zinc-100 truncate">{getPageTitle()}</span>
           {onOpenSearch && (
             <button
               type="button"
@@ -90,7 +90,7 @@ export const Header: React.FC<HeaderProps> = ({
         </div>
 
         {/* Right: Search, Sync Pip, Theme & Actions */}
-        <div className="flex items-center gap-2 sm:gap-2.5 shrink-0 ml-auto">
+        <div className="flex items-center gap-2 max-[359px]:gap-1 sm:gap-2.5 shrink-0 ml-auto">
           {/* Theme Toggle Button for Mobile (signed-in students have it in the account menu) */}
           {isAnonymous && (
           <button

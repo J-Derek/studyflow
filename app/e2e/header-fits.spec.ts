@@ -50,3 +50,17 @@ test('on a phone, profile, theme and help are all reachable from the profile dia
   await expect(page.getByRole('dialog')).toContainText('A quick tour');
   await context.close();
 });
+
+// The guest shared-note page used to show its header title cut to "Shar…" on a phone.
+for (const width of [320, 360]) {
+  test(`the shared-note header title reads in full at ${width}px (guest)`, async ({ browser }) => {
+    const context = await browser.newContext({ viewport: { width, height: 760 } });
+    const page = await context.newPage();
+    await page.goto('/s/not-a-real-link-not-a-real-link');
+    const title = page.locator('header span.font-semibold').first();
+    await expect(title).toHaveText(/Shared/);
+    expect(await title.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);
+    expect(await page.locator('header').evaluate((h) => h.scrollWidth <= h.clientWidth + 1)).toBe(true);
+    await context.close();
+  });
+}
