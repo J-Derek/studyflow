@@ -1,14 +1,22 @@
-import React from 'react';
+import React, { useState } from 'react';
+import { hintDone, markHintDone, KEY_SEEN_KEY } from '../utils/calendarHints';
 import { ASSIGNMENT_KINDS, CLASS_TYPE_META, DONE_DOT, KIND_META } from '../utils/kinds';
 
 /**
  * The colour key: one plain style (a dot and its word) in two labelled groups. Classes are round dots, deadlines are square dots, and a
  * finished deadline is grey. Each item keeps its longer meaning as a tooltip. Which groups show depends on the view.
- * It starts folded behind a "Key" toggle, so the calendar grid is not pushed down by it.
+ * It is open for a new student, and stays folded behind its "Key" toggle once they have closed it.
  */
 export const Legend: React.FC<{ show: ('kinds' | 'classTypes' | 'month')[] }> = ({ show }) => {
+  const [open, setOpen] = useState(() => !hintDone(KEY_SEEN_KEY));
   return (
   <details
+    open={open}
+    onToggle={(e) => {
+      const isOpen = e.currentTarget.open;
+      setOpen(isOpen);
+      if (!isOpen) markHintDone(KEY_SEEN_KEY);
+    }}
     data-testid="legend"
     role="group"
     aria-label="Colour key"

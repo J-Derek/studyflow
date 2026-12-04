@@ -5,6 +5,7 @@ import { EmptyIllustration } from '../components/EmptyIllustration';
 import { useStudyFlowStore } from '../store/studyFlowStore';
 import { useDialog } from '../lib/useDialog';
 import { exportMonth, exportTimetable } from '../lib/exportTimetable';
+import { GCAL_PROMPT_KEY, hintDone, markHintDone } from '../utils/calendarHints';
 import { clashingIds, findClashes, isOneOff, toMinutes } from '../utils/timetable';
 import type { StudySession } from '../types';
 import { Legend } from '../components/Legend';
@@ -56,6 +57,8 @@ export const CalendarPage: React.FC = () => {
   const [semesterOpen, setSemesterOpen] = useState(false);
   const [exportDeadlines, setExportDeadlines] = useState(true);
   const [exportClasses, setExportClasses] = useState(true);
+  const [exportOpen, setExportOpen] = useState(false);
+  const [promptDone, setPromptDone] = useState(() => hintDone(GCAL_PROMPT_KEY));
 
   // Week or month, which month is shown, the day whose list is open, and the deadline being added or edited from a day.
   // Kept on this device, so a student who prefers Month does not land back on Week every visit.
@@ -243,7 +246,7 @@ export const CalendarPage: React.FC = () => {
         <div>
           <h1 className="sr-only md:not-sr-only text-3xl md:text-4xl font-semibold text-zinc-900 dark:text-zinc-50 tracking-tight">Timetable</h1>
           <p className="hidden md:block text-xs text-zinc-600 dark:text-zinc-400 font-sans">Your weekly classes and study blocks.</p>
-          <details className="mt-1 text-xs text-zinc-700 dark:text-zinc-300" data-testid="export-options">
+          <details open={exportOpen} onToggle={(e) => setExportOpen(e.currentTarget.open)} className="mt-1 text-xs text-zinc-700 dark:text-zinc-300" data-testid="export-options">
             <summary className="cursor-pointer min-h-[44px] md:min-h-0 inline-flex items-center font-medium">Calendar export options</summary>
             <div className="mt-1 space-y-1.5 max-w-md">
               <label className="flex items-center gap-2 min-h-[44px] md:min-h-0">
@@ -261,7 +264,10 @@ export const CalendarPage: React.FC = () => {
         </div>
         <div className="flex items-center gap-2 flex-wrap sm:justify-end">
           <button
-            onClick={() => exportTimetable({ classes: exportClasses, deadlines: exportDeadlines })}
+            onClick={() => {
+              exportTimetable({ classes: exportClasses, deadlines: exportDeadlines });
+              setPromptDone(true);
+            }}
             title="Download everything (all weekly classes and open deadlines) as an .ics file for Apple, Google or Outlook Calendar"
             className="min-h-[44px] min-w-[44px] md:min-h-0 md:min-w-0 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-surface-light dark:bg-surface-dark hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-700 dark:text-zinc-300 font-medium text-xs transition shadow-2xs active:scale-95"
           >
@@ -415,6 +421,21 @@ export const CalendarPage: React.FC = () => {
             </ul>
           )}
         </details>
+      )}
+
+      {!promptDone && (dueSoon.length > 0 || sessions.some((s) => !s.sample)) && (
+        <div data-testid="gcal-prompt" className="rounded-lg border border-zinc-200/80 dark:border-zinc-800/80 bg-surface-light dark:bg-surface-dark p-3 text-xs text-zinc-700 dark:text-zinc-300">
+          <p className="font-semibold text-zinc-900 dark:text-zinc-50">Add your schedule to Google Calendar?</p>
+          <p className="mt-0.5">This downloads a file you add to Google Calendar yourself. It is not a live sync, so download it again after you change a deadline.</p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            <button type="button" onClick={() => setExportOpen(true)} className="min-h-[44px] md:min-h-0 px-3 py-1.5 rounded-lg bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900 font-medium cursor-pointer">
+              Choose what to add
+            </button>
+            <button type="button" onClick={() => { markHintDone(GCAL_PROMPT_KEY); setPromptDone(true); }} className="min-h-[44px] md:min-h-0 px-3 py-1.5 rounded-lg border border-zinc-300 dark:border-zinc-600 font-medium cursor-pointer">
+              Not now
+            </button>
+          </div>
+        </div>
       )}
 
       {(view === 'month' || sessions.length > 0) && <Legend show={view === 'month' ? ['month', 'classTypes', 'kinds'] : ['classTypes', 'kinds']} />}

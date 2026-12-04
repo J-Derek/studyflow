@@ -12,6 +12,10 @@ const plus = (n: number) => {
 };
 
 async function setUp(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    localStorage.setItem('studyflow_key_seen', '1'); // a returning student: key folded, Google Calendar card already answered
+    localStorage.setItem('studyflow_gcal_prompt_done', '1');
+  });
   await page.goto('/calendar');
   await page.waitForFunction(() => !!(window as unknown as Partial<W>).__store?.getState().userId);
   await page.evaluate(
