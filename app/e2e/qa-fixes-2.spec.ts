@@ -111,6 +111,7 @@ test('Today points to Courses, the name of the tab', async ({ page }) => {
   await page.goto('/');
   await ready(page);
   await page.evaluate(([c]) => (window as unknown as W).__store.getState().addCourseGrade(c as object), [course('BIO 101', 'Biology')]);
+  await page.getByRole('button', { name: 'Stats' }).click();
   await expect(page.getByText('Add graded work in Courses')).toBeVisible();
   await expect(page.getByText('Add graded work in Grades')).toHaveCount(0);
 });
