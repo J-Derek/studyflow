@@ -68,6 +68,10 @@ test('a search that finds nothing offers to add it as an assignment, with the ti
 });
 
 test('the timetable folds the colour key behind a Key toggle: one row until it is opened', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('studyflow_key_seen', '1'); // a returning student: key folded, Google Calendar card already answered
+    localStorage.setItem('studyflow_gcal_prompt_done', '1');
+  });
   await ready(page, '/calendar');
   await page.evaluate(() =>
     (window as unknown as W).__store.getState().addSession({ title: 'Algorithms', course: 'CS 301', dayOfWeek: 1, startTime: '08:00', endTime: '09:00', type: 'lecture' })
