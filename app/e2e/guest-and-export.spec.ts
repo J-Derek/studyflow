@@ -70,6 +70,14 @@ test.describe('calendar export uses the profile settings', () => {
     expect(ics.endsWith('\r\n')).toBe(true);
   });
 
+  test('offers Deadlines and Classes checkboxes, both on, with the import how-to', async ({ page }) => {
+    await boot(page, '/calendar');
+    await page.getByText('Calendar export options').click();
+    await expect(page.getByRole('checkbox', { name: /^Deadlines/ })).toBeChecked();
+    await expect(page.getByRole('checkbox', { name: /^Classes/ })).toBeChecked();
+    await expect(page.getByText(/Settings, then Import and export/)).toBeVisible();
+  });
+
   test('a second export raises SEQUENCE', async ({ page }) => {
     await boot(page, '/calendar');
     await page.evaluate(() =>

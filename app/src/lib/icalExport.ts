@@ -13,7 +13,7 @@ export interface IcsOptions {
   datedTo?: string;
   /** Rises by one on every export so calendars treat re-imports as updates, not duplicates. */
   sequence?: number;
-  /** Deadlines to export as events with reminders. Completed and sample ones are skipped. */
+  /** Assignments, exams and tests to export as events with reminders. Completed, archived, sample and other kinds are skipped. */
   assignments?: Assignment[];
   now?: Date;
   /** Name of the downloaded file. */
@@ -195,7 +195,7 @@ export function generateICalendarFeed(allSessions: StudySession[], options: IcsO
   if (Date.UTC(end.y, end.m - 1, end.d) < Date.UTC(start.y, start.m - 1, start.d)) end = defaultEnd;
 
   const deadlines = (options.assignments ?? [])
-    .filter((a) => !a.sample && a.status !== 'completed')
+    .filter((a) => !a.sample && a.status !== 'completed' && !a.archivedPeriod && ['assignment', 'exam', 'test'].includes(a.kind ?? 'assignment'))
     .map((a) => ({ a, due: parseYmd(a.dueDate) }))
     .filter((x): x is { a: Assignment; due: { y: number; m: number; d: number } } => x.due !== null);
 
@@ -218,7 +218,7 @@ export function generateICalendarFeed(allSessions: StudySession[], options: IcsO
     'PRODID:-//StudyFlow//Timetable//EN',
     'CALSCALE:GREGORIAN',
     'METHOD:PUBLISH',
-    `X-WR-CALNAME:${escapeIcsText('StudyFlow timetable')}`,
+    `X-WR-CALNAME:${escapeIcsText('StudyFlow')}`,
     `X-WR-TIMEZONE:${escapeIcsText(zone)}`,
     ...buildVTimezone(zone, windowFrom, windowTo)
   ];
