@@ -42,6 +42,6 @@ test('after the first save the numbers and the lists come back', async ({ page }
   await page.getByLabel('What is due?').fill('CAT 1 revision');
   await page.getByRole('button', { name: /Save deadline/ }).click();
   await expect(page.getByRole('heading', { name: 'Next up' })).toBeVisible();
-  await expect(page.getByText('Focus sessions')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Stats' })).toHaveAttribute('aria-expanded', 'false'); // the numbers wait behind one row
   await expect(page.getByText('Upcoming deadlines')).toBeVisible();
 });

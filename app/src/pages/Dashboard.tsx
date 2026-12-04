@@ -7,12 +7,14 @@ import {
   Pencil,
   PenLine,
   Plus,
+  ChevronDown,
 } from 'lucide-react';
 import { EmptyIllustration } from '../components/EmptyIllustration';
 import { useStudyFlowStore } from '../store/studyFlowStore';
 import { useAccountView } from '../store/useAccountView';
 import { formatFocusTime, getDaysRemaining, plural } from '../utils/formatters';
 import { overallResult } from '../utils/gradingScale';
+import { readStatsOpen, saveStatsOpen } from '../utils/todayStats';
 import type { Assignment } from '../types';
 import { AssignmentModal } from '../components/AssignmentModal';
 import { FirstDeadlineCard } from '../components/FirstDeadlineCard';
@@ -88,6 +90,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
   const nowClock = new Date().toTimeString().slice(0, 5);
 
   // A brand-new student sees only the add form: no zero numbers and no empty lists until there is something to show.
+  const [statsOpen, setStatsOpen] = useState(readStatsOpen);
   const brandNew = assignments.length === 0 && grades.length === 0 && pomodorosCompleted === 0;
   const showLists = assignments.length > 0 || todaysSessions.length > 0;
 
@@ -199,7 +202,22 @@ export const Dashboard: React.FC<DashboardProps> = ({
         </section>
       )}
 
-      {!brandNew && <dl className="flex flex-wrap gap-x-10 gap-y-4 px-1">
+      {!brandNew && (
+        <button
+          type="button"
+          aria-expanded={statsOpen}
+          aria-controls="today-stats"
+          onClick={() => {
+            saveStatsOpen(!statsOpen);
+            setStatsOpen(!statsOpen);
+          }}
+          className="-mt-2 inline-flex items-center gap-1.5 min-h-[44px] px-1 text-sm font-medium text-zinc-700 dark:text-zinc-300 cursor-pointer"
+        >
+          <ChevronDown className={`h-4 w-4 transition-transform ${statsOpen ? 'rotate-180' : ''}`} aria-hidden="true" />
+          Stats
+        </button>
+      )}
+      {!brandNew && statsOpen && <dl id="today-stats" className="flex flex-wrap gap-x-10 gap-y-4 px-1">
         <div>
           <dt className="text-sm text-zinc-600 dark:text-zinc-400">To do</dt>
           <dd className="font-display tabular-nums text-3xl font-semibold text-zinc-900 dark:text-zinc-50">{pendingAssignments.length}</dd>
