@@ -22,6 +22,7 @@ import { exportTimetable } from '../lib/exportTimetable';
 import { filterCommands } from '../lib/commandSearch';
 import { localDateISO } from '../utils/limits';
 import { LEGAL_LINKS } from './LegalFooter';
+import { THEME_CHOICES } from './ThemePicker';
 
 interface CommandItem {
   id: string;
@@ -54,8 +55,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     notes,
     setActiveTab,
     requestOpen,
-    theme,
-    toggleTheme,
+    setThemeMode,
     setTimerMode,
     startTimer
   } = useStudyFlowStore();
@@ -98,7 +98,13 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   const actionItems: CommandItem[] = [
     { id: 'act-new', label: 'Add an assignment', category: 'Actions', icon: Plus, action: () => { onClose(); onOpenAddModal(); } },
     { id: 'act-focus', label: 'Start a focus session', category: 'Actions', icon: Sparkles, action: () => { setActiveTab('timer'); setTimerMode('focus'); startTimer(); onClose(); } },
-    { id: 'act-theme', label: `Switch to ${theme === 'light' ? 'Dark' : 'Light'} Mode`, category: 'Actions', icon: theme === 'light' ? Moon : Sun, action: () => { toggleTheme(); onClose(); } },
+    ...THEME_CHOICES.map(({ mode, name }): CommandItem => ({
+      id: `act-theme-${mode}`,
+      label: mode === 'system' ? 'Theme: match my device' : `Theme: ${name}`,
+      category: 'Actions',
+      icon: mode === 'dark' || mode === 'dusk' ? Moon : Sun,
+      action: () => { setThemeMode(mode); onClose(); }
+    })),
     { id: 'act-ics', label: 'Download timetable for your calendar (.ics)', category: 'Actions', icon: Download, action: () => { exportTimetable(); onClose(); } },
     {
       id: 'act-backup',

@@ -23,6 +23,8 @@ import { useStudyFlowStore, getTabFromPath } from './store/studyFlowStore';
 import { startAuthSessionLazy } from './lib/authActions';
 import { assignmentIdFromPath, usePath } from './lib/route';
 import { pageTitle } from './lib/pageTitle';
+import { applyLook } from './utils/themeColor';
+import { resolveLook } from './utils/themePreference';
 
 // Code-split pages for performance optimization
 import { Dashboard } from './pages/Dashboard';
@@ -115,18 +117,10 @@ export function App() {
   // Guest-first anonymous auth and live Firestore sync, rebound whenever the signed-in user changes
   useEffect(() => startAuthSessionLazy(), []);
 
-  // Synchronize dark mode class, colorScheme, and dynamic theme-color meta
+  // Synchronize the look: dark class, palette, colorScheme and the theme-color meta
   useEffect(() => {
-    const isDark = theme === 'dark';
-    document.documentElement.classList.toggle('dark', isDark);
-    document.documentElement.style.colorScheme = isDark ? 'dark' : 'light';
-
-    document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.remove());
-    const meta = document.createElement('meta');
-    meta.name = 'theme-color';
-    meta.content = isDark ? '#090A0C' : '#F8F9FA';
-    document.head.appendChild(meta);
-  }, [theme]);
+    applyLook(resolveLook(themeMode, theme === 'dark'));
+  }, [theme, themeMode]);
 
   // In "match my device" mode, follow the device when it switches between light and dark.
   useEffect(() => {

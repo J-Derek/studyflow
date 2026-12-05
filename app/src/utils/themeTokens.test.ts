@@ -16,8 +16,9 @@ describe('contrastRatio', () => {
   });
 });
 
+const root = css.match(/:root\s*{([^}]*)}/)?.[1] ?? '';
+
 describe('Light and Dark tokens match index.css', () => {
-  const root = css.match(/:root\s*{([^}]*)}/)?.[1] ?? '';
   const value = (name: string) => root.match(new RegExp(`--${name}:\\s*([0-9 ]+);`))?.[1].trim();
   it('canvas, surfaces and the zinc scale are the same as the variables', () => {
     expect(value('canvas-l')).toBe(channels(LOOKS.light.canvas));
@@ -27,6 +28,23 @@ describe('Light and Dark tokens match index.css', () => {
     expect(value('surface-d')).toBe(channels(LOOKS.dark.surface));
     expect(value('elev-d')).toBe(channels(LOOKS.dark.elevated));
     for (const [step, hex] of Object.entries(LOOKS.light.zinc)) expect(value(`z${step}`), `zinc-${step}`).toBe(channels(hex));
+  });
+});
+
+describe('Paper and Dusk tokens match their blocks in index.css', () => {
+  const block = (name: string) => css.match(new RegExp(String.raw`html\[data-theme='${name}'\]\s*{([^}]*)}`))?.[1] ?? '';
+  const value = (b: string, v: string) => b.match(new RegExp(String.raw`--${v}:\s*([0-9 ]+);`))?.[1].trim();
+  it.each([['paper', 'l'], ['dusk', 'd']] as const)('%s', (name, k) => {
+    const b = block(name);
+    const look = LOOKS[name];
+    expect(value(b, `canvas-${k}`)).toBe(channels(look.canvas));
+    expect(value(b, `surface-${k}`)).toBe(channels(look.surface));
+    expect(value(b, `elev-${k}`)).toBe(channels(look.elevated));
+    for (const [step, hex] of Object.entries(look.zinc)) expect(value(b, `z${step}`), `zinc-${step}`).toBe(channels(hex));
+  });
+  it("Paper's blue text step is the shade the tokens say; Dark and Light keep blue-600", () => {
+    expect(value(block('paper'), 'blue600')).toBe(channels(LOOKS.paper.status.blue[0]));
+    expect(value(root, 'blue600')).toBe(channels('#2563eb'));
   });
 });
 
