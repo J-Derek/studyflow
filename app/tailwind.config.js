@@ -1,4 +1,6 @@
 /** @type {import('tailwindcss').Config} */
+const v = (name) => `rgb(var(--${name}) / <alpha-value>)`;
+
 export default {
   darkMode: 'class',
   content: [
@@ -8,20 +10,19 @@ export default {
   theme: {
     extend: {
       colors: {
+        // Every surface and grey is a CSS variable holding space-separated RGB channels (see :root in src/index.css), so a theme only
+        // swaps the variables. The <alpha-value> form keeps opacity classes such as bg-zinc-800/80 working.
         canvas: {
-          light: '#F8F9FA',
-          dark: '#090A0C',
+          light: v('canvas-l'),
+          dark: v('canvas-d'),
         },
         surface: {
-          light: '#FBFCFE',
-          dark: '#111215',
-          elevatedLight: '#F1F3F5',
-          elevatedDark: '#18191E',
+          light: v('surface-l'),
+          dark: v('surface-d'),
+          elevatedLight: v('elev-l'),
+          elevatedDark: v('elev-d'),
         },
-        zinc: {
-          750: '#27282f',
-          850: '#14151a',
-        },
+        zinc: Object.fromEntries([50, 100, 200, 300, 400, 500, 600, 700, 750, 800, 850, 900, 950].map((n) => [n, v(`z${n}`)])),
         brand: {
           dark: '#1D4ED8',
           primary: '#2563EB',
