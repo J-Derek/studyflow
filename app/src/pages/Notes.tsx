@@ -339,7 +339,6 @@ export const NotesPage: React.FC = () => {
       {dialogOpen && (
         <NoteDialog
           key={open?.id ?? 'new'}
-          fullPage
           note={openNote}
           onClose={close}
           onSave={(data, keepOpen) => {

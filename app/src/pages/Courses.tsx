@@ -288,7 +288,6 @@ const CourseDetail: React.FC<{ course: CourseGrade; onBack: () => void }> = ({ c
         <NoteDialog
           key={`${noteOpen?.id ?? `new-${course.id}`}${noteOpen?.read ? '-read' : ''}`}
           note={openNote}
-          startReading={!!noteOpen?.read}
           defaultCourse={openNote ? undefined : course.courseCode}
           onClose={() => setNoteOpen(null)}
           onSave={(data, keepOpen) => {
