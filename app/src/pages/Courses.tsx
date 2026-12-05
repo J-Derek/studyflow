@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ArrowLeft, BookOpen, Clock, NotebookPen, Plus } from 'lucide-react';
+import { ArrowLeft, BookOpen, Clock, NotebookPen, Plus, Trash2 } from 'lucide-react';
 import { useStudyFlowStore } from '../store/studyFlowStore';
-import { courseSummary, knownCourseCodes, unlistedCourses } from '../utils/courses';
+import { courseSummary, newCourseFromCode, unlistedCourses } from '../utils/courses';
 import { gradeLabel, targetLabel } from '../utils/gradingScale';
 import { getDaysRemaining, plural } from '../utils/formatters';
 import { kindOf, CLASS_TYPE_META } from '../utils/kinds';
@@ -11,6 +11,11 @@ import { NoteDialog } from '../components/NoteDialog';
 import { deleteFilesForNote } from '../lib/localFiles';
 import type { CourseGrade } from '../types';
 import { AddCourseDialog, CourseGrades, GpaStrip } from './Grades';
+import { SelectCheck, SelectionBar, SelectToggle } from '../components/BulkSelect';
+import { DANGER_BUTTON } from '../utils/dangerStyles';
+
+/** Deleting a course never deletes its work or notes: they keep their course text and show under Other. */
+const KEEPS_ITEMS = 'Its grades go with it. Its work, classes and notes stay, under Other.';
 
 const DAY = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
@@ -22,16 +27,12 @@ function useSummaries(courses: CourseGrade[]) {
 /** Everything for one course on one screen: work to do, its grades, its classes and its notes. Empty classes and notes are one line each. */
 const CourseDetail: React.FC<{ course: CourseGrade; onBack: () => void }> = ({ course, onBack }) => {
   const summary = useSummaries([course]).get(course.id)!;
-  const { grades, assignments, notes, addNote, updateNote, deleteNote } = useStudyFlowStore();
+  const { notes, addNote, updateNote, deleteNote, deleteCourseGrade } = useStudyFlowStore();
   const scale = useStudyFlowStore((s) => s.user.gradingScale) ?? 'us4';
   // null: closed. { id: null }: new note for this course. { id }: reading or editing that note.
   const [noteOpen, setNoteOpen] = useState<{ id: string | null } | null>(null);
   const openNote = noteOpen?.id ? notes.find((n) => n.id === noteOpen.id) ?? null : null;
   const noteDialogOpen = noteOpen !== null && (noteOpen.id === null || openNote !== null);
-  const courseSuggestions = useMemo(
-    () => knownCourseCodes(grades, [...notes.map((n) => n.course), ...assignments.map((a) => a.course)]),
-    [grades, notes, assignments]
-  );
   return (
     <div data-testid="course-detail" className="space-y-5">
       <button
@@ -70,7 +71,7 @@ const CourseDetail: React.FC<{ course: CourseGrade; onBack: () => void }> = ({ c
 
       <section aria-label="Grades" className="space-y-2">
         <h3 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">Grades</h3>
-        <CourseGrades course={course} onDeleted={onBack} />
+        <CourseGrades course={course} />
       </section>
 
       {summary.classes.length === 0 ? (
@@ -121,12 +122,27 @@ const CourseDetail: React.FC<{ course: CourseGrade; onBack: () => void }> = ({ c
         )}
       </section>
 
+      <div className="pt-2 border-t border-zinc-200/80 dark:border-zinc-800/80">
+        <button
+          type="button"
+          onClick={async () => {
+            if (await confirmAction({ title: `Delete ${course.courseCode}?`, body: KEEPS_ITEMS, confirmLabel: 'Delete course' })) {
+              deleteCourseGrade(course.id);
+              onBack();
+            }
+          }}
+          aria-label={`Delete course ${course.courseCode}`}
+          className={`inline-flex items-center gap-1.5 min-h-[44px] px-3 rounded-lg text-sm font-medium cursor-pointer ${DANGER_BUTTON}`}
+        >
+          <Trash2 className="h-4 w-4" aria-hidden="true" /> Delete course
+        </button>
+      </div>
+
       {noteDialogOpen && (
         <NoteDialog
           key={noteOpen?.id ?? `new-${course.id}`}
           note={openNote}
           defaultCourse={openNote ? undefined : course.courseCode}
-          courses={courseSuggestions}
           onClose={() => setNoteOpen(null)}
           onSave={(data, keepOpen) => {
             if (openNote) updateNote(openNote.id, data);
@@ -155,7 +171,9 @@ const CourseDetail: React.FC<{ course: CourseGrade; onBack: () => void }> = ({ c
  * whole course, including its grades. Courses that need work are listed first when there is a mix.
  */
 export const CoursesPage: React.FC = () => {
-  const { grades, assignments, sessions, notes, addCourseGrade } = useStudyFlowStore();
+  const { grades, assignments, sessions, notes, addCourseGrade, deleteCourseGrade } = useStudyFlowStore();
+  // null: not selecting. Otherwise the ticked course ids.
+  const [selected, setSelected] = useState<Set<string> | null>(null);
   const scale = useStudyFlowStore((s) => s.user.gradingScale) ?? 'us4';
   const [openId, setOpenId] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
@@ -175,6 +193,15 @@ export const CoursesPage: React.FC = () => {
     [grades, assignments, sessions, notes]
   );
 
+  const chosen = selected ? grades.filter((c) => selected.has(c.id)) : [];
+  const deleteChosen = async () => {
+    const batch = chosen;
+    const what = batch.length === grades.length && batch.length > 1 ? `all ${plural(batch.length, 'course')}` : plural(batch.length, 'course');
+    if (!(await confirmAction({ title: `Delete ${what}?`, body: KEEPS_ITEMS, confirmLabel: `Delete ${plural(batch.length, 'course')}` }))) return;
+    batch.forEach((c) => deleteCourseGrade(c.id));
+    setSelected(null);
+  };
+
   if (open) return <div className="space-y-6 animate-fade-in pb-16"><CourseDetail course={open} onBack={() => setOpenId(null)} /></div>;
 
   const rows = grades.map((c) => ({ course: c, s: summaries.get(c.id)! }));
@@ -187,9 +214,10 @@ export const CoursesPage: React.FC = () => {
       {grouped && <h2 className="text-xs font-semibold uppercase tracking-wide text-zinc-600 dark:text-zinc-400">{heading}</h2>}
       <ul className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2.5">
         {items.map(({ course: c, s }) => (
-          <li key={c.id}>
+          <li key={c.id} className="relative rounded-xl">
             <button
               type="button"
+              inert={!!selected}
               onClick={() => setOpenId(c.id)}
               data-course={c.courseCode}
               className="w-full min-h-[44px] flex items-center gap-3 text-left p-3.5 rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-surface-light dark:bg-surface-dark hover:border-zinc-400 dark:hover:border-zinc-600 transition-colors cursor-pointer"
@@ -207,6 +235,21 @@ export const CoursesPage: React.FC = () => {
                 {s.gradePct === null ? 'No grades yet' : `${s.gradePct.toFixed(1)}%${scale === 'uk' || scale === 'ke' ? ` ${gradeLabel(scale, s.gradePct)}` : ''}`}
               </span>
             </button>
+            {selected && (
+              <SelectCheck
+                label={`Select course ${c.courseCode}`}
+                checked={selected.has(c.id)}
+                onChange={() =>
+                  setSelected((prev) => {
+                    const next = new Set(prev);
+                    if (next.has(c.id)) next.delete(c.id);
+                    else next.add(c.id);
+                    return next;
+                  })
+                }
+                corner="right"
+              />
+            )}
           </li>
         ))}
       </ul>
@@ -220,6 +263,8 @@ export const CoursesPage: React.FC = () => {
           <h1 className="sr-only md:not-sr-only text-3xl md:text-4xl font-semibold text-zinc-900 dark:text-zinc-50 tracking-tight">Courses</h1>
           <p className="hidden md:block text-sm text-zinc-600 dark:text-zinc-400">Each course with its work, its grades, classes and notes.</p>
         </div>
+        <div className="flex shrink-0 items-center gap-2">
+        {grades.length > 0 && !selected && <SelectToggle onClick={() => setSelected(new Set())} />}
         <button
           type="button"
           onClick={() => setAdding(true)}
@@ -228,7 +273,18 @@ export const CoursesPage: React.FC = () => {
           <Plus className="h-3 w-3" aria-hidden="true" />
           <span>Add course</span>
         </button>
+        </div>
       </div>
+
+      {selected && (
+        <SelectionBar
+          count={chosen.length}
+          total={grades.length}
+          onSelectAll={() => setSelected(new Set(grades.map((c) => c.id)))}
+          onCancel={() => setSelected(null)}
+          onDelete={deleteChosen}
+        />
+      )}
 
       {unlisted.length > 0 && (
         <div data-testid="unlisted-courses" className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-sm text-zinc-700 dark:text-zinc-300">
@@ -237,21 +293,7 @@ export const CoursesPage: React.FC = () => {
             type="button"
             onClick={() => {
               // Each one becomes a course named by its code, with the same starting set-up as Add course (rename it later in the course list).
-              for (const code of unlisted) {
-                const stamp = `${Date.now()}-${code}`;
-                addCourseGrade({
-                  courseCode: code.toUpperCase().slice(0, 20),
-                  courseName: code.slice(0, 80),
-                  credits: 3,
-                  targetLetter: 'A',
-                  color: '#4F46E5',
-                  assessments: [
-                    { id: `a-${stamp}-1`, name: 'Midterm exam', weight: 30, score: undefined },
-                    { id: `a-${stamp}-2`, name: 'Coursework', weight: 30, score: undefined },
-                    { id: `a-${stamp}-3`, name: 'Final exam', weight: 40, score: undefined }
-                  ]
-                });
-              }
+              for (const code of unlisted) addCourseGrade(newCourseFromCode(code));
             }}
             className="min-h-[44px] px-3 rounded-lg border border-zinc-300 dark:border-zinc-600 text-xs font-medium text-zinc-800 dark:text-zinc-100 cursor-pointer hover:bg-zinc-50 dark:hover:bg-zinc-800"
           >

@@ -46,7 +46,7 @@ test('tapping a note on Courses opens it, and New note for this course pre-fills
   // New note for this course pre-fills the course code and saves into the course.
   await notesSection.getByRole('button', { name: 'New note for this course' }).click();
   const newDialog = page.getByRole('dialog');
-  await expect(newDialog.getByLabel('Course (optional)')).toHaveValue('ACS 400');
+  await expect(newDialog.getByLabel('Course (optional)').locator('option:checked')).toHaveText(/^ACS 400/);
   await newDialog.getByLabel('Title').fill('Paxos summary');
   await newDialog.getByLabel('Note').fill('Two phases');
   await newDialog.getByRole('button', { name: 'Save' }).click();

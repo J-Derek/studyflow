@@ -72,3 +72,57 @@ export function unlistedCourses(courses: CourseGrade[], texts: string[]): string
   }
   return out;
 }
+
+/** The course an item's text belongs to, among the student's courses (first match), or null: the item is filed under Other. */
+export function courseOf(itemCourse: string, courses: CourseGrade[]): CourseGrade | null {
+  return courses.find((c) => belongsToCourse(itemCourse, c)) ?? null;
+}
+
+export interface CourseGroup<T> {
+  /** The course's id, or "other". */
+  key: string;
+  /** The heading: the course code (and its name when it has one of its own), or "Other". */
+  label: string;
+  items: T[];
+}
+
+/**
+ * Items under their course heading, in the order of the student's course list, with everything that has no course or one that is not in
+ * the list (typed before, or its course deleted) under "Other" at the end. Items keep their order within a group; empty groups are left out.
+ */
+export function groupByCourse<T extends { course: string }>(items: T[], courses: CourseGrade[]): CourseGroup<T>[] {
+  const byId = new Map<string, T[]>();
+  const other: T[] = [];
+  for (const item of items) {
+    const c = courseOf(item.course, courses);
+    if (!c) other.push(item);
+    else byId.set(c.id, [...(byId.get(c.id) ?? []), item]);
+  }
+  const groups: CourseGroup<T>[] = courses
+    .filter((c) => byId.has(c.id))
+    .map((c) => ({ key: c.id, label: courseLabel(c), items: byId.get(c.id)! }));
+  if (other.length > 0) groups.push({ key: 'other', label: 'Other', items: other });
+  return groups;
+}
+
+/** "CS 301 Algorithms", or just the code when the name repeats it. */
+export function courseLabel(c: Pick<CourseGrade, 'courseCode' | 'courseName'>): string {
+  return c.courseName && c.courseName.toUpperCase() !== c.courseCode.toUpperCase() ? `${c.courseCode} ${c.courseName}` : c.courseCode;
+}
+
+/** A course added from just its code (a course picker, or "Add these courses"), with the same starting set-up as Add course. */
+export function newCourseFromCode(code: string): Omit<CourseGrade, 'id'> {
+  const stamp = `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+  return {
+    courseCode: code.trim().toUpperCase().slice(0, 20),
+    courseName: code.trim().slice(0, 80),
+    credits: 3,
+    targetLetter: 'A',
+    color: '#4F46E5',
+    assessments: [
+      { id: `a-${stamp}-1`, name: 'Midterm exam', weight: 30, score: undefined },
+      { id: `a-${stamp}-2`, name: 'Coursework', weight: 30, score: undefined },
+      { id: `a-${stamp}-3`, name: 'Final exam', weight: 40, score: undefined }
+    ]
+  };
+}

@@ -1,4 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
+import { chooseNewCourse } from './coursePicker';
 import { expect, test, type Page } from '@playwright/test';
 import { settleTransitions } from './themeSettle';
 
@@ -93,7 +94,7 @@ test('tapping a day lists its classes and deadlines, and a deadline can be added
   const dialog = page.getByRole('dialog');
   await expect(dialog.locator('input[type=date]')).toHaveValue(iso(target));
   await dialog.getByPlaceholder('e.g. Problem Set 2').fill('CAT 2');
-  await dialog.getByPlaceholder('e.g. CS 101 or Physics').fill('ACS 443');
+  await chooseNewCourse(page, dialog, 'ACS 443');
   await dialog.locator('label').filter({ hasText: /^Test$/ }).click();
   await dialog.getByRole('button', { name: 'Add assignment' }).click();
   await expect(dialog).toHaveCount(0);

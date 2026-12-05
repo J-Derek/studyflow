@@ -1,8 +1,7 @@
 import React, { useId, useState } from 'react';
 import { useDialog } from '../lib/useDialog';
 import { courseKey } from '../utils/courses';
-import { confirmAction } from '../lib/confirm';
-import { Calculator, Trash2, Sliders } from 'lucide-react';
+import { Calculator, Sliders } from 'lucide-react';
 import { useStudyFlowStore } from '../store/studyFlowStore';
 import { GradingEditor } from '../components/GradingEditor';
 import { LIMITS } from '../utils/limits';
@@ -140,8 +139,8 @@ const WhatIf: React.FC<{ course: CourseGrade }> = ({ course }) => {
 };
 
 /** One course's grades: score boxes, weights, grading editor, what-if for this course, and delete. Shown on the course detail. */
-export const CourseGrades: React.FC<{ course: CourseGrade; onDeleted: () => void }> = ({ course, onDeleted }) => {
-  const { grades, updateAssessmentScore, setCourseAssessments, deleteCourseGrade } = useStudyFlowStore();
+export const CourseGrades: React.FC<{ course: CourseGrade }> = ({ course }) => {
+  const { updateAssessmentScore, setCourseAssessments } = useStudyFlowStore();
   const [editing, setEditing] = useState(false);
   // Which score box was just given a number outside 0 to 100 (it is held to the nearest end, and the student is told)
   const [outOfRange, setOutOfRange] = useState<{ id: string; to: number } | null>(null);
@@ -238,23 +237,6 @@ export const CourseGrades: React.FC<{ course: CourseGrade; onDeleted: () => void
           </button>
         ) : (
           <span />
-        )}
-        {grades.length > 1 && (
-          <button
-            type="button"
-            onClick={async () => {
-              const ok = await confirmAction({ title: `Delete ${course.courseCode}?`, body: 'Its assessments and scores are deleted too. This cannot be undone.', confirmLabel: 'Delete course' });
-              if (ok) {
-                deleteCourseGrade(course.id);
-                onDeleted();
-              }
-            }}
-            className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] text-zinc-600 dark:text-zinc-400 hover:text-rose-700 dark:hover:text-rose-300 transition-colors"
-            title={`Delete course ${course.courseCode}`}
-            aria-label={`Delete course ${course.courseCode}`}
-          >
-            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-          </button>
         )}
       </div>
     </div>

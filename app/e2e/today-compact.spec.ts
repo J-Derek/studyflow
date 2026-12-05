@@ -1,4 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
+import { chooseNewCourse } from './coursePicker';
 import { expect, test, type Page } from '@playwright/test';
 import { settleTransitions } from './themeSettle';
 
@@ -38,10 +39,10 @@ test('"More options" brings back course, kind and priority, and what is chosen i
   await toggle.click();
   await expect(card.getByRole('button', { name: 'Fewer options' })).toHaveAttribute('aria-expanded', 'true');
   const more = page.getByTestId('more-options');
-  await expect(more.getByPlaceholder(/CS 101/)).toBeVisible();
+  await expect(more.getByLabel('Course (optional)')).toBeVisible();
   await expect(more.getByText('What is it?')).toBeVisible();
   await card.getByPlaceholder(/Problem Set 2/).fill('Final exam');
-  await more.getByPlaceholder(/CS 101/).fill('ACS 443');
+  await chooseNewCourse(page, more, 'ACS 443');
   await more.locator('label').filter({ hasText: /^Exam$/ }).click();
   await more.getByRole('button', { name: 'low' }).click();
   await card.getByRole('button', { name: /Save deadline/ }).click();
