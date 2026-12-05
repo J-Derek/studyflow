@@ -13,6 +13,7 @@ import { readNotesView, saveNotesView, type NotesView } from '../utils/notesView
 import { plural } from '../utils/formatters';
 import { confirmAction } from '../lib/confirm';
 import { SelectCheck, SelectionBar, SelectToggle } from '../components/BulkSelect';
+import { groupByCourse } from '../utils/courses';
 
 const formatDate = (iso: string) => {
   const d = new Date(iso);
@@ -69,18 +70,6 @@ export const NotesPage: React.FC = () => {
     return () => window.clearTimeout(t);
   }, [justDeleted]);
 
-  // Courses the student already uses elsewhere, offered as suggestions when filing a note.
-  const suggestions = useMemo(() => {
-    const set = new Set<string>();
-    notes.forEach((n) => n.course && set.add(n.course));
-    grades.forEach((g) => g.courseCode && set.add(g.courseCode));
-    assignments.forEach((a) => {
-      const code = a.course.split('—')[0]?.trim();
-      if (code) set.add(code);
-    });
-    return [...set].sort((a, b) => a.localeCompare(b));
-  }, [notes, grades, assignments]);
-
   // Writing done for assignments is listed here too, so everything the student wrote can be found in one place.
   const allWritings = useMemo(() => assignmentWritings(drafts, assignments, { query: '', course: 'all' }), [drafts, assignments]);
   const writings = useMemo(() => assignmentWritings(drafts, assignments, { query, course: courseFilter }), [drafts, assignments, query, courseFilter]);
@@ -99,6 +88,11 @@ export const NotesPage: React.FC = () => {
       .filter((n) => !q || n.title.toLowerCase().includes(q) || n.body.toLowerCase().includes(q) || n.course.toLowerCase().includes(q))
       .sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.editedAt.localeCompare(a.editedAt));
   }, [notes, query, courseFilter]);
+
+  // Under their course, in the order of the course list; notes with no course (or one not in the list) under Other. Headings show once
+  // there is a course to tell apart.
+  const groups = useMemo(() => groupByCourse(visible, grades), [visible, grades]);
+  const showHeadings = groups.some((g) => g.key !== 'other');
 
   const openNote = open?.id ? notes.find((n) => n.id === open.id) ?? null : null;
   // If the note being read is deleted somewhere else, the dialog goes away instead of turning into a blank new note.
@@ -237,8 +231,12 @@ export const NotesPage: React.FC = () => {
       ) : visible.length === 0 ? (
         writings.length === 0 && <p className="text-sm text-zinc-600 dark:text-zinc-400 py-6 text-center">No notes match. Try a different word or course.</p>
       ) : (
-        <ul data-testid="notes-list" data-view={view} className={view === 'list' ? 'space-y-2' : 'grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3'}>
-          {visible.map((n) => (
+        <div data-testid="notes-list" data-view={view} className="space-y-5">
+          {groups.map((g) => (
+            <section key={g.key} aria-label={showHeadings ? g.label : undefined} data-course-group={g.label} className="space-y-2">
+              {showHeadings && <h2 className="text-xs font-semibold uppercase tracking-wide text-zinc-600 dark:text-zinc-400 [overflow-wrap:anywhere]">{g.label}</h2>}
+        <ul className={view === 'list' ? 'space-y-2' : 'grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3'}>
+          {g.items.map((n) => (
             <li key={n.id} className="relative">
               <button
                 type="button"
@@ -283,6 +281,9 @@ export const NotesPage: React.FC = () => {
             </li>
           ))}
         </ul>
+            </section>
+          ))}
+        </div>
       )}
 
       {writings.length > 0 && (
@@ -329,7 +330,6 @@ export const NotesPage: React.FC = () => {
         <NoteDialog
           key={open?.id ?? 'new'}
           note={openNote}
-          courses={suggestions}
           onClose={close}
           onSave={(data, keepOpen) => {
             if (openNote) updateNote(openNote.id, data);

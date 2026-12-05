@@ -1,4 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
+import { chooseNewCourse } from './coursePicker';
 import { expect, test, type Page } from '@playwright/test';
 import { settleTransitions } from './themeSettle';
 
@@ -36,7 +37,7 @@ test('the add dialog asks what it is; the kind shows as a badge, survives a relo
   await expect(dialog.getByText('What is it?')).toBeVisible();
   await expect(dialog).toContainText('Exams, tests and readings are easy to forget');
   await dialog.getByPlaceholder('e.g. Problem Set 2').fill('Final exam: Algorithms');
-  await dialog.getByPlaceholder('e.g. CS 101 or Physics').fill('CS 301');
+  await chooseNewCourse(page, dialog, 'CS 301');
   await dialog.locator('label').filter({ hasText: /^Exam$/ }).click(); // the chip itself, as a finger would
   await expect(dialog.locator('input[type=radio][value="exam"]')).toBeChecked();
   await expect(dialog).toContainText('End-of-semester or final exam');
@@ -61,7 +62,7 @@ test('the first-deadline card on an empty Today asks what it is too', async ({ p
   const card = page.getByTestId('first-screen');
   await card.getByPlaceholder(/Problem Set 2/).fill('CAT 1');
   await card.getByRole('button', { name: 'More options' }).click();
-  await card.getByPlaceholder('e.g. CS 101 or Physics').fill('ACS 443');
+  await chooseNewCourse(page, card, 'ACS 443');
   await card.locator('label').filter({ hasText: /^Test$/ }).click();
   await expect(card.locator('input[type=radio][value="test"]')).toBeChecked();
   await card.getByRole('button', { name: /Add|Save|deadline/i }).last().click();

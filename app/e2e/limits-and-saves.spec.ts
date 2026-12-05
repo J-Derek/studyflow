@@ -32,7 +32,8 @@ test.describe('limits on what can be typed', () => {
     await page.getByRole('button', { name: 'Add assignment' }).first().click();
     const dialog = page.getByRole('dialog');
     await expect(dialog.getByPlaceholder('e.g. Problem Set 2')).toHaveAttribute('maxlength', '250');
-    await expect(dialog.getByPlaceholder('e.g. CS 101 or Physics')).toHaveAttribute('maxlength', '200');
+    await dialog.getByLabel('Course (optional)').selectOption({ label: '+ Add a course…' });
+    await expect(dialog.getByLabel('New course')).toHaveAttribute('maxlength', '200');
     await expect(dialog.locator('textarea')).toHaveCount(0);
     await expect(dialog.getByLabel('Due date')).toHaveAttribute('min', '2000-01-01');
     await expect(dialog.getByLabel('Due date')).toHaveAttribute('max', '2100-12-31');
@@ -43,7 +44,8 @@ test.describe('limits on what can be typed', () => {
     await open(page, '/');
     await expect(page.getByPlaceholder(/Problem Set 2 or Chapter 4/)).toHaveAttribute('maxlength', '250');
     await page.getByRole('button', { name: 'More options' }).click();
-    await expect(page.getByPlaceholder(/CS 101 or Physics/).first()).toHaveAttribute('maxlength', '200');
+    await page.getByTestId('first-screen').getByLabel('Course (optional)').selectOption({ label: '+ Add a course…' });
+    await expect(page.getByTestId('first-screen').getByLabel('New course')).toHaveAttribute('maxlength', '200');
     await expect(page.getByLabel('Due date').first()).toHaveAttribute('max', '2100-12-31');
   });
 

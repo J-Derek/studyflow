@@ -105,7 +105,8 @@ test('course fields suggest the courses already in use', async ({ page }) => {
   expect(options).toEqual(expect.arrayContaining(['CS 301', 'LAW 101']));
   expect(options.filter((o) => o.toLowerCase() === 'cs 301')).toHaveLength(1);
   await page.getByRole('button', { name: 'Add assignment' }).first().click();
-  await expect(page.getByRole('dialog').getByPlaceholder('e.g. CS 101 or Physics')).toHaveAttribute('list', 'course-suggestions');
+  // the assignment dialog picks from the courses, with Other and Add a course
+  await expect(page.getByRole('dialog').getByLabel('Course (optional)').locator('option')).toHaveText(['Other (no course)', 'CS 301 Algorithms', 'LAW 101 Contracts', '+ Add a course…']);
 });
 
 test('work typed with just the course name counts for the course, and courses with no entry are listed', async ({ page }) => {

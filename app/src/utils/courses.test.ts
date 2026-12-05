@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Assignment, CourseGrade, Note, StudySession } from '../types';
-import { belongsToCourse, courseKey, courseSummary, knownCourseCodes, unlistedCourses } from './courses';
+import { belongsToCourse, courseKey, courseLabel, courseSummary, groupByCourse, knownCourseCodes, newCourseFromCode, unlistedCourses } from './courses';
 
 const course = (over: Partial<CourseGrade> = {}): CourseGrade => ({
   id: 'g1', courseCode: 'CS 301', courseName: 'Algorithms', credits: 3, targetLetter: 'A', color: '#4F46E5',
@@ -81,5 +81,41 @@ describe('unlistedCourses', () => {
     const items = ['Physics', 'Chemistry', 'chemistry', 'General', '', 'BIO 200 — Cells', 'PHY 101'];
     expect(unlistedCourses([c], items)).toEqual(['Chemistry', 'BIO 200']);
     expect(unlistedCourses([], [])).toEqual([]);
+  });
+});
+
+describe('grouping by course', () => {
+  const cs = course();
+  const law = course({ id: 'g2', courseCode: 'LAW 101', courseName: 'LAW 101' });
+  const titles = (groups: ReturnType<typeof groupByCourse<Note>>) => groups.map((g) => [g.label, g.items.map((n) => n.title)]);
+
+  it('puts items under their course in the course list order, keeps their order inside, and the rest under Other at the end', () => {
+    const notes = [
+      note({ id: '1', title: 'law first', course: 'law 101' }),
+      note({ id: '2', title: 'no course', course: '' }),
+      note({ id: '3', title: 'typed long ago', course: 'CS 301 — Algorithms' }),
+      note({ id: '4', title: 'not a course', course: 'Physics' }),
+      note({ id: '5', title: 'law second', course: 'LAW101' })
+    ];
+    expect(titles(groupByCourse(notes, [cs, law]))).toEqual([
+      ['CS 301 Algorithms', ['typed long ago']],
+      ['LAW 101', ['law first', 'law second']],
+      ['Other', ['no course', 'not a course']]
+    ]);
+  });
+
+  it('leaves out empty groups, and a deleted course sends its items to Other (nothing is lost)', () => {
+    const notes = [note({ id: '1', title: 'a', course: 'CS 301' }), note({ id: '2', title: 'b', course: 'LAW 101' })];
+    expect(titles(groupByCourse(notes, [cs, law]))).toEqual([['CS 301 Algorithms', ['a']], ['LAW 101', ['b']]]);
+    expect(titles(groupByCourse(notes, [law]))).toEqual([['LAW 101', ['b']], ['Other', ['a']]]);
+    expect(groupByCourse([], [cs])).toEqual([]);
+  });
+
+  it('a course added from a typed code gets the usual set-up and is found again by that text', () => {
+    const added = { ...newCourseFromCode(' cs 450 '), id: 'n1' };
+    expect(added).toMatchObject({ courseCode: 'CS 450', credits: 3, targetLetter: 'A' });
+    expect(added.assessments.reduce((t, a) => t + a.weight, 0)).toBe(100);
+    expect(belongsToCourse('cs 450', added)).toBe(true);
+    expect(courseLabel(added)).toBe('CS 450');
   });
 });

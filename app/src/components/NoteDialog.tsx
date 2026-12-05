@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { CoursePicker } from './CoursePicker';
 import { BookOpen, Maximize2, Minimize2, Pencil, Pin, PinOff, Trash2, X } from 'lucide-react';
 import type { Note } from '../types';
 import { useDialog } from '../lib/useDialog';
@@ -19,8 +20,6 @@ interface NoteDialogProps {
   note: Note | null;
   /** Pre-filled course when creating a new note from a course page. */
   defaultCourse?: string;
-  /** Course names the student already uses, offered as suggestions. */
-  courses: string[];
   /** `keepOpen` is true when the note was edited from the full-screen reader: the note stays open and goes back to the reader. */
   onSave: (data: { title: string; body: string; course: string; pinned: boolean }, keepOpen?: boolean) => void;
   onDelete: (note: Note) => void;
@@ -37,7 +36,7 @@ const formatDate = (iso: string) => {
 };
 
 /** Reads a note (with clickable links) or edits one. A new note opens straight in the editor. */
-export const NoteDialog: React.FC<NoteDialogProps> = ({ note, defaultCourse, courses, onSave, onDelete, onTogglePin, onClose }) => {
+export const NoteDialog: React.FC<NoteDialogProps> = ({ note, defaultCourse, onSave, onDelete, onTogglePin, onClose }) => {
   const [mode, setMode] = useState<'view' | 'edit'>(note ? 'view' : 'edit');
   const [title, setTitle] = useState(note?.title ?? '');
   const [body, setBody] = useState(note?.body ?? '');
@@ -252,20 +251,7 @@ export const NoteDialog: React.FC<NoteDialogProps> = ({ note, defaultCourse, cou
               <label htmlFor="note-course" className="block text-xs font-medium text-zinc-700 dark:text-zinc-300">
                 Course (optional)
               </label>
-              <input
-                id="note-course"
-                value={course}
-                maxLength={COURSE_MAX}
-                list="note-course-suggestions"
-                placeholder="e.g. LAW 101"
-                onChange={(e) => setCourse(e.target.value)}
-                className={field}
-              />
-              <datalist id="note-course-suggestions">
-                {courses.map((c) => (
-                  <option key={c} value={c} />
-                ))}
-              </datalist>
+              <CoursePicker id="note-course" value={course} onChange={setCourse} maxLength={COURSE_MAX} className={field} />
             </div>
             )}
 
@@ -278,20 +264,7 @@ export const NoteDialog: React.FC<NoteDialogProps> = ({ note, defaultCourse, cou
               <label htmlFor="note-course" className="block text-xs font-medium text-zinc-700 dark:text-zinc-300">
                 Course (optional)
               </label>
-              <input
-                id="note-course"
-                value={course}
-                maxLength={COURSE_MAX}
-                list="note-course-suggestions"
-                placeholder="e.g. LAW 101"
-                onChange={(e) => setCourse(e.target.value)}
-                className={field}
-              />
-              <datalist id="note-course-suggestions">
-                {courses.map((c) => (
-                  <option key={c} value={c} />
-                ))}
-              </datalist>
+              <CoursePicker id="note-course" value={course} onChange={setCourse} maxLength={COURSE_MAX} className={field} />
             </div>
 
             <label className={`flex items-center gap-2 min-h-[44px] text-sm text-zinc-800 dark:text-zinc-200 cursor-pointer`}>

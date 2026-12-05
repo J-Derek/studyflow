@@ -25,12 +25,13 @@ import { orderAssignmentsList } from '../utils/assignmentOrder';
 import { DANGER_ICON } from '../utils/dangerStyles';
 import { confirmAction } from '../lib/confirm';
 import { SelectCheck, SelectionBar, SelectToggle } from '../components/BulkSelect';
+import { groupByCourse } from '../utils/courses';
 
 /** Anything on a card that does its own job when clicked; a click there must not also open the card's details. */
 const OWN_CONTROLS = 'button, a, input, label, select, textarea, details';
 
 export const AssignmentsPage: React.FC = () => {
-  const { assignments, drafts, toggleAssignmentComplete, deleteAssignment, restoreAssignment, toggleSubtask, addSubtask } = useStudyFlowStore();
+  const { assignments, drafts, grades, toggleAssignmentComplete, deleteAssignment, restoreAssignment, toggleSubtask, addSubtask } = useStudyFlowStore();
   // /assignments/<id> shows that assignment's own page; the list keeps its search and filters for the way back.
   const openId = assignmentIdFromPath(usePath());
   // The last deleted assignment (or the last batch deleted together) stays recoverable for a few seconds, with one Undo.
@@ -94,11 +95,21 @@ export const AssignmentsPage: React.FC = () => {
     }));
   }, [assignments, notesById, searchQuery, selectedCourse, selectedPriority, selectedStatus]);
 
-  const totalPages = Math.max(1, Math.ceil(filteredAssignments.length / ITEMS_PER_PAGE));
+  // Under their course, in the order of the course list (most urgent first within each); no course, or one not in the list, under Other.
+  // Headings show once there is a course to tell apart, and again at the top of each page.
+  const { listed, groupOf, showHeadings } = useMemo(() => {
+    const groups = groupByCourse(filteredAssignments, grades);
+    return {
+      listed: groups.flatMap((g) => g.items),
+      groupOf: new Map(groups.flatMap((g) => g.items.map((a) => [a.id, g.label] as const))),
+      showHeadings: groups.some((g) => g.key !== 'other')
+    };
+  }, [filteredAssignments, grades]);
+  const totalPages = Math.max(1, Math.ceil(listed.length / ITEMS_PER_PAGE));
   const paginatedAssignments = useMemo(() => {
     const start = (currentPage - 1) * ITEMS_PER_PAGE;
-    return filteredAssignments.slice(start, start + ITEMS_PER_PAGE);
-  }, [filteredAssignments, currentPage]);
+    return listed.slice(start, start + ITEMS_PER_PAGE);
+  }, [listed, currentPage]);
 
   const handleEdit = (asg: Assignment) => {
     setEditingAssignment(asg);
@@ -282,7 +293,7 @@ export const AssignmentsPage: React.FC = () => {
             )}
           </div>
         ) : (
-          paginatedAssignments.map((asg) => {
+          paginatedAssignments.map((asg, i) => {
             const isCompleted = asg.status === 'completed';
             const { label, isUrgent } = getDaysRemaining(asg.dueDate);
             const effectiveSubtasks: Subtask[] = asg.subtasks ?? [];
@@ -290,8 +301,15 @@ export const AssignmentsPage: React.FC = () => {
             // One kind of note: the notes on the assignment's page (an older short note shows until the page folds it in).
             const preview = notesPreview(notesById.get(asg.id) || asg.notes || '');
 
+            const group = groupOf.get(asg.id)!;
             return (
-              <div key={asg.id} className="relative">
+              <React.Fragment key={asg.id}>
+              {showHeadings && (i === 0 || groupOf.get(paginatedAssignments[i - 1]!.id) !== group) && (
+                <h2 data-course-group={group} className="px-4 py-2 text-xs font-semibold uppercase tracking-wide text-zinc-600 dark:text-zinc-400 bg-zinc-50 dark:bg-zinc-900/40 [overflow-wrap:anywhere]">
+                  {group}
+                </h2>
+              )}
+              <div className="relative">
               <div
                 inert={!!selected}
                 role="group"
@@ -507,6 +525,7 @@ export const AssignmentsPage: React.FC = () => {
               </div>
               {selected && <SelectCheck label={`Select assignment ${asg.title}`} checked={selected.has(asg.id)} onChange={() => toggleSelected(asg.id)} corner="left" />}
               </div>
+              </React.Fragment>
             );
           })
         )}

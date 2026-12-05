@@ -1,4 +1,5 @@
 import { useDialog } from '../lib/useDialog';
+import { CoursePicker } from './CoursePicker';
 import { KindPicker } from './KindPicker';
 import { kindOf } from '../utils/kinds';
 import { RepeatToggle } from './RepeatToggle';
@@ -163,18 +164,10 @@ export const AssignmentModal: React.FC<AssignmentModalProps> = ({ isOpen, onClos
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1 flex items-center gap-1.5">
+            <label htmlFor="assignment-course" className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1 flex items-center gap-1.5">
               <BookOpen className="h-3 w-3 text-zinc-600 dark:text-zinc-400" /> Course (optional)
             </label>
-            <input
-              type="text"
-              maxLength={LIMITS.assignmentCourse}
-              list="course-suggestions"
-              placeholder="e.g. CS 101 or Physics"
-              value={course}
-              onChange={(e) => setCourse(e.target.value)}
-              className="w-full px-3 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50/50 dark:bg-zinc-850 text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-500 dark:placeholder:text-zinc-400 text-xs tabular-nums focus:outline-none focus:ring-1 focus:ring-blue-500 transition-colors"
-            />
+            <CoursePicker id="assignment-course" value={course} onChange={setCourse} maxLength={LIMITS.assignmentCourse} className="w-full px-3 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50/50 dark:bg-zinc-850 text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-500 dark:placeholder:text-zinc-400 text-xs tabular-nums focus:outline-none focus:ring-1 focus:ring-blue-500 transition-colors" />
           </div>
 
           <div className="grid grid-cols-2 gap-3">
