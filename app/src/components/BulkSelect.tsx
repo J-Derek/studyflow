@@ -35,12 +35,13 @@ export const SelectCheck: React.FC<{ label: string; checked: boolean; onChange: 
 );
 
 /** Shown only while selecting: Select all, Cancel, and "Delete N" once something is ticked. It sits in the page, so it never covers a card. */
-export const SelectionBar: React.FC<{ count: number; total: number; onSelectAll: () => void; onCancel: () => void; onDelete: () => void }> = ({
+export const SelectionBar: React.FC<{ count: number; total: number; onSelectAll: () => void; onCancel: () => void; onDelete: () => void; onMarkDone?: () => void }> = ({
   count,
   total,
   onSelectAll,
   onCancel,
-  onDelete
+  onDelete,
+  onMarkDone
 }) => (
   <div
     role="toolbar"
@@ -65,6 +66,15 @@ export const SelectionBar: React.FC<{ count: number; total: number; onSelectAll:
     >
       Cancel
     </button>
+    {count >= 1 && onMarkDone && (
+      <button
+        type="button"
+        onClick={onMarkDone}
+        className="min-h-[44px] px-4 rounded-lg border border-zinc-300 dark:border-zinc-600 text-sm font-medium text-zinc-800 dark:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer"
+      >
+        Mark done
+      </button>
+    )}
     {count >= 1 && (
       <button type="button" onClick={onDelete} className={`min-h-[44px] px-4 rounded-lg ${DANGER_SOLID} text-sm font-medium cursor-pointer`}>
         Delete {count}
