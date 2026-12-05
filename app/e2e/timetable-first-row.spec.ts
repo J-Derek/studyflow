@@ -53,6 +53,7 @@ test('at 1280x800 the first calendar row is inside the viewport with semester da
 test('at 360x640 the day strip and first row are on screen without scrolling', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 640 });
   await setUp(page);
+  await page.getByRole('group', { name: 'Calendar view' }).getByRole('button', { name: 'week' }).click();
   const strip = await page.getByTestId('day-strip').boundingBox();
   expect(strip).not.toBeNull();
   expect(strip!.y + strip!.height).toBeLessThanOrEqual(640);

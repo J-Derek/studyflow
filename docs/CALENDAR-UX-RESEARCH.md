@@ -293,3 +293,52 @@ Order: PR 1 changes the phone default and lands first. PR 2 and PR 3 are indepen
 - Whether Month stays at all. Kept here as a read-only overview; removing it is a fair alternative if student use shows no need.
 - Whether Agenda should also be the desktop default. Week is proposed because desktop has room for seven columns.
 - Any data-model change (exams as one-offs already exist from #58).
+
+## 9. Follow-up research
+
+Added to close the gaps listed in sections 3.2 and 3.3: Apple, Material, Outlook, Notion Calendar, Fantastical, Structured, Timepage, Google Classroom, and the engineering write-ups. Section 9.2 says, for each finding, whether it confirms or changes section 5.
+
+Several pages were read in part because the page-text tool caps its output. Each row says so, and no claim below goes beyond the part that was read.
+
+### 9.1 Sources
+
+| # | Source | URL | Status | What I took from it |
+|---|---|---|---|---|
+| 17 | Apple HIG: Segmented controls | https://developer.apple.com/design/human-interface-guidelines/segmented-controls | Read in part (first 2,000 characters) | A segmented control offers a single choice among closely related options that affect the same view. Segments are usually equal in width. |
+| 18 | Apple HIG: Sheets | https://developer.apple.com/design/human-interface-guidelines/sheets | Read in part (first 2,000 characters) | A sheet is for a scoped task closely related to the current view. Cancel or Close discards; Done saves; Back does not dismiss. |
+| 19 | Apple Support: change how you view events | URL not kept | Read in an earlier round; no quotable note kept | No claim is made from this source in this section. |
+| 20 | Material Design 3: Date pickers | https://m3.material.io/components/date-pickers/guidelines | Read in part (first 3,000 characters) | Three variants: docked, modal, modal input. Typed entry and the calendar are both available. On compact screens the picker sits in a dialog. |
+| 21 | Material Design 3: Bottom sheets | https://m3.material.io/components/bottom-sheets/guidelines | Read in part (first 3,000 characters) | A modal bottom sheet sits in front of the app and stays until it is confirmed or dismissed. A standard sheet sits beside the main content. |
+| 22 | LinkedIn Engineering: Open-sourcing the Day View UI library (2019) | https://www.linkedin.com/blog/engineering/open-source/open-sourcing-our-day-view-ui-library-for-making-meetings-easier | Read in part (first 5,000 characters) | Existing libraries either stacked overlapping events or listed them. LinkedIn wrote its own layout so that overlapping events sit in equal side-by-side columns. |
+| 23 | Google Classroom help, answer 6272985 | support.google.com, answer 6272985 | Read in an earlier round | Due dates appear in Classroom's own calendar on a computer. Google Calendar sync carries them to phones. |
+| 24 | Fantastical: calendar views (iPhone) | Fantastical help, calendar views | Read in an earlier round | Opens on a day with a date ticker strip. A pull-down reveals the month. Day, Week and Month open full screen. |
+| 25 | Outlook: Month view and mobile calendar views | Microsoft support, Outlook calendar | Read in an earlier round | Mobile offers Agenda, Day, 3-Day and Month. What a tap on an event does is not documented. |
+| 26 | Notion Calendar help | Notion help, calendar pages | Read in an earlier round | Week and Month views. A gap in the mobile month view is reported by users; the docs do not confirm it. |
+| 27 | Structured (iPhone) | Structured app help | Read in an earlier round | A timeline day view puts tasks, routines and Apple Calendar events in one list per day. |
+| 28 | Timepage (iPhone widgets) | Timepage support, widgets | Read in an earlier round | Widgets come in several sizes, including Month, Today and Week. The support pages do not show day previews in the Month widget; the earlier round reported none. |
+
+Search results only (not opened): Todoist, Canvas, Sunsama and My Study Life (already listed in 3.2). Engineering search returned Mantine's mobile month view, SAP Fiori, CoreUI and Canonical pages; none was opened. No Notion, Linear or Cron calendar engineering write-up was found, so that gap in 3.3 is closed as "not found".
+
+### 9.2 What each finding means for section 5
+
+| Finding | Confirms or changes | Note |
+|---|---|---|
+| Apple segmented control: closely related views | Confirms 5.1 | The Agenda / Week / Month switch is a choice among views of the same content. |
+| Apple sheets: scoped task, one clear close action | Confirms 5.3 | The day sheet is a scoped task. Add to PR 5 acceptance: the sheet has one labelled close control (Done or Close). |
+| Material date picker: typed entry plus calendar; dialog on compact screens | Changes 5.1 | Agenda shows today plus 13 days with no way to reach a later date except Week or Month. Add a date jump to the Agenda header in PR 1. |
+| Material modal bottom sheet | Confirms 5.2 and 5.3 | Supports the export menu and the day sheet as modal sheets on phones. Choice of sheet over dialog is optional. |
+| LinkedIn: overlapping events in side-by-side columns | Changes 6 and 7 | Section 5 does not cover overlapping blocks. Add an open point, and add to PR 6 acceptance: overlapping blocks sit side by side. I did not check the current week-grid code for overlap handling in this round. |
+| Google Classroom: a computer calendar; phones get it through Google Calendar sync | Confirms 5.5 | The Google card is an export prompt, not a view. |
+| Fantastical: a date ticker strip above the day view, pull-down for the month | Changes 5.1 and 5.8 | Keeping a one-line date ticker above Agenda would keep the "where am I" cue without the seven buttons. An open choice for PR 1. |
+| Outlook: Agenda, Day, 3-Day and Month on mobile | Confirms 5.1 | Supports Agenda as the phone view. Event-tap behaviour is not documented, so 5.3 stays our decision and is not sourced. |
+| Structured: tasks and classes in one day list | Confirms 5.4 | Supports one list with different markers for classes and deadlines. |
+| Notion: Week and Month; mobile month gap reported by users | Confirms 5.1 | Supports a read-only Month that is not the phone default. The gap is user-reported, not confirmed in the docs. |
+| Timepage: no day previews in the Month widget | Confirms 5.1 | Supports no chips in phone Month cells. |
+| Engineering search: no Notion, Linear or Cron write-up | No change | Closes the gap in 3.3 as "not found". |
+
+### 9.3 Effects on sections 6 and 7
+
+- New open point (section 6): overlapping classes and deadlines in one day are not covered. Source: LinkedIn (22). Add to PR 6.
+- New open point (section 6): a way to reach dates beyond 13 days on Agenda. Source: Material (20). Add to PR 1.
+- New open choice (section 8): keep a one-line date ticker above Agenda on phones. Source: Fantastical (24). Not decided here.
+- Unchanged: the tap results in 5.3 for Agenda items and Outlook-style event taps. No source documents them, so they remain our decision.

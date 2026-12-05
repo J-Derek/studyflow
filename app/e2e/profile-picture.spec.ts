@@ -35,5 +35,6 @@ test('a student can choose, change back and remove a profile picture', async ({ 
   await expect(page.getByRole('alert')).toContainText('picture');
 
   await page.getByRole('dialog').getByRole('button', { name: 'Remove' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Remove picture' }).click();
   await expect(page.getByRole('dialog').locator('img')).toHaveCount(0);
 });

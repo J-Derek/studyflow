@@ -4,6 +4,16 @@
 @tailwind utilities;
 
 @layer base {
+  /* Colour tokens: space-separated RGB channels, read by tailwind.config.js as rgb(var(--x) / <alpha-value>). These are Tailwind's
+     zinc scale plus the app's own canvas and surfaces, unchanged. A theme overrides them; the values are mirrored in
+     utils/themeTokens.ts, which a unit test keeps in step with this block. */
+  :root {
+    --canvas-l: 248 249 250; --canvas-d: 9 10 12;
+    --surface-l: 251 252 254; --surface-d: 17 18 21; --elev-l: 241 243 245; --elev-d: 24 25 30;
+    --z50: 250 250 250; --z100: 244 244 245; --z200: 228 228 231; --z300: 212 212 216; --z400: 161 161 170;
+    --z500: 113 113 122; --z600: 82 82 91; --z700: 63 63 70; --z750: 39 40 47; --z800: 39 39 42;
+    --z850: 20 21 26; --z900: 24 24 27; --z950: 9 9 11;
+  }
   h1,
   h2 {
     @apply font-display;

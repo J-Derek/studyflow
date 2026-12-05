@@ -73,7 +73,7 @@ test('timer at 360x640: Start is above the bottom nav and the length dialog fits
   await context.close();
 });
 
-test('timetable at 360x640: the day strip is in view and Add block sits above the bottom nav', async ({ browser }) => {
+test('timetable at 360x640: the Agenda is in view and Add block sits above the bottom nav', async ({ browser }) => {
   const { context, page } = await phone(browser);
   await page.goto('/calendar');
   await ready(page);
@@ -81,7 +81,7 @@ test('timetable at 360x640: the day strip is in view and Add block sits above th
   const navTop = (await page.getByRole('navigation', { name: 'Mobile Navigation' }).boundingBox())!.y;
   const add = await page.getByRole('button', { name: 'Add block' }).first().boundingBox();
   expect(add!.y + add!.height).toBeLessThanOrEqual(navTop);
-  await expect(page.getByTestId('day-strip')).toBeVisible();
+  await expect(page.getByTestId('agenda')).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await context.close();
 });

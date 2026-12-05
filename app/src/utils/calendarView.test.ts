@@ -18,9 +18,15 @@ const throwing = {
   }
 };
 
-describe('the Week or Month choice is kept on this device', () => {
-  it('starts on Week when nothing was chosen', () => {
+describe('the Agenda, Week or Month choice is kept on this device', () => {
+  it('starts on Week on a laptop and on Agenda on a phone when nothing was chosen', () => {
     expect(readCalendarView(memory())).toBe('week');
+    expect(readCalendarView(memory(), true)).toBe('agenda');
+  });
+  it('a saved choice wins over the phone default', () => {
+    const s = memory();
+    saveCalendarView('week', s);
+    expect(readCalendarView(s, true)).toBe('week');
   });
   it('remembers Month, and Week again after switching back', () => {
     const s = memory();
@@ -34,9 +40,11 @@ describe('the Week or Month choice is kept on this device', () => {
     const s = memory();
     s.data.set(CALENDAR_VIEW_KEY, 'year');
     expect(readCalendarView(s)).toBe('week');
+    expect(readCalendarView(s, true)).toBe('agenda');
   });
   it('never throws when storage is blocked, full or missing', () => {
     expect(readCalendarView(throwing)).toBe('week');
+    expect(readCalendarView(throwing, true)).toBe('agenda');
     expect(() => saveCalendarView('month', throwing)).not.toThrow();
     expect(readCalendarView(null)).toBe('week');
     expect(() => saveCalendarView('month', null)).not.toThrow();

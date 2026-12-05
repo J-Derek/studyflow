@@ -93,3 +93,26 @@ test('Notes has a grid/list switch saved on the device, with no horizontal overf
   await ready(page, '/courses');
   await expect(page.getByRole('group', { name: 'Notes view' })).toHaveCount(0);
 });
+
+test('a course page opens its notes in the reader with Start reading (pinned first), and with no notes offers to write one', async ({ page }) => {
+  await ready(page, '/courses');
+  await page.evaluate(() => {
+    const s = (window as unknown as W).__store.getState();
+    s.addCourseGrade({ courseCode: 'BIO 110', courseName: 'Cell Biology', credits: 3, targetLetter: 'A', color: '#16A34A', assessments: [] });
+    s.addCourseGrade({ courseCode: 'HIS 120', courseName: 'History', credits: 3, targetLetter: 'A', color: '#0EA5E9', assessments: [] });
+    s.addNote({ title: 'Mitosis', body: 'Prophase first', course: 'BIO 110', pinned: true });
+    s.addNote({ title: 'Osmosis', body: 'Water moves', course: 'BIO 110', pinned: false });
+  });
+  await page.locator('[data-course="BIO 110"]').click();
+  await page.getByRole('button', { name: 'Start reading' }).click();
+  const reader = page.getByRole('dialog', { name: 'Mitosis' });
+  await expect(reader).toContainText('Prophase first');
+  await reader.getByRole('button', { name: 'Close reader' }).click();
+  await expect(page.getByTestId('course-detail')).toBeVisible();
+
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'All courses' }).click();
+  await page.locator('[data-course="HIS 120"]').click();
+  await page.getByRole('button', { name: 'Write the first note' }).click();
+  await expect(page.getByRole('dialog').getByLabel('Course (optional)').locator('option:checked')).toHaveText(/^HIS 120/);
+});

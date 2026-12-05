@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useMemo } from 'react';
 import { confirmAction } from '../lib/confirm';
-import { Clock, CalendarClock, ChevronLeft, ChevronRight, Plus, X, Download, CalendarDays, CalendarRange } from 'lucide-react';
+import { Clock, CalendarClock, ChevronLeft, ChevronRight, Plus, X, Download, CalendarDays, CalendarRange, List } from 'lucide-react';
 import { EmptyIllustration } from '../components/EmptyIllustration';
 import { useStudyFlowStore } from '../store/studyFlowStore';
 import { useDialog } from '../lib/useDialog';
@@ -20,7 +20,7 @@ import { AssignmentModal } from '../components/AssignmentModal';
 import { KindBadge } from '../components/KindBadge';
 import { SemesterPrompt } from '../components/SemesterPrompt';
 import { useIsPhone } from '../lib/useIsPhone';
-import { classesOn, dayOfWeekOf, deadlinesByDate, findBusyWeek, inTerm, meetsOn, monthLabel, monthSummary, selectPendingDeadlines, type Term } from '../utils/calendarMonth';
+import { addDays, classesOn, dayOfWeekOf, deadlinesByDate, findBusyWeek, inTerm, meetsOn, monthLabel, monthSummary, selectPendingDeadlines, type Term } from '../utils/calendarMonth';
 import { SemesterDatesDialog } from '../components/SemesterDatesDialog';
 import { kindOf } from '../utils/kinds';
 import { readCalendarView, saveCalendarView, type CalendarView } from '../utils/calendarView';
@@ -60,9 +60,11 @@ export const CalendarPage: React.FC = () => {
   const [exportOpen, setExportOpen] = useState(false);
   const [promptDone, setPromptDone] = useState(() => hintDone(GCAL_PROMPT_KEY));
 
-  // Week or month, which month is shown, the day whose list is open, and the deadline being added or edited from a day.
+  // On a phone the week shows one day at a time (a strip of day buttons picks it), so there is no seven-screen scroll.
+  const isPhone = useIsPhone();
+  // Agenda, week or month, which month is shown, the day whose list is open, and the deadline being added or edited from a day.
   // Kept on this device, so a student who prefers Month does not land back on Week every visit.
-  const [view, setViewState] = useState<CalendarView>(readCalendarView);
+  const [view, setViewState] = useState<CalendarView>(() => readCalendarView(undefined, isPhone));
   const setView = (v: CalendarView) => {
     setViewState(v);
     saveCalendarView(v);
@@ -89,8 +91,6 @@ export const CalendarPage: React.FC = () => {
   // The block being edited, or null when adding a new one.
   const [editingId, setEditingId] = useState<string | null>(null);
   const [weekOffset, setWeekOffset] = useState(0);
-  // On a phone the week shows one day at a time (a strip of day buttons picks it), so there is no seven-screen scroll.
-  const isPhone = useIsPhone();
   const [phoneDate, setPhoneDate] = useState<string | null>(null);
   const [title, setTitle] = useState('');
   const [course, setCourse] = useState('');
@@ -124,6 +124,9 @@ export const CalendarPage: React.FC = () => {
       };
     });
   }, [weekOffset]);
+
+  // The Agenda lists today and the next 13 days; days with nothing on them are skipped.
+  const agendaDays = useMemo(() => Array.from({ length: 14 }, (_, i) => addDays(todayISO, i)), [todayISO]);
 
   const shownDays = useMemo(() => {
     if (!isPhone) return weekDays;
@@ -245,9 +248,17 @@ export const CalendarPage: React.FC = () => {
         <div>
           <h1 className="sr-only md:not-sr-only text-3xl md:text-4xl font-semibold text-zinc-900 dark:text-zinc-50 tracking-tight">Timetable</h1>
           <p className="hidden md:block text-xs text-zinc-600 dark:text-zinc-400 font-sans">Your weekly classes and study blocks.</p>
-          <details open={exportOpen} onToggle={(e) => setExportOpen(e.currentTarget.open)} className="mt-1 text-xs text-zinc-700 dark:text-zinc-300" data-testid="export-options">
-            <summary className="cursor-pointer min-h-[44px] md:min-h-0 inline-flex items-center font-medium">Calendar export options</summary>
-            <div className="mt-1 space-y-1.5 max-w-md">
+        </div>
+        <div className="flex items-center gap-2 flex-wrap sm:justify-end">
+          <details open={exportOpen} onToggle={(e) => setExportOpen(e.currentTarget.open)} data-testid="export-menu" className="relative">
+            <summary
+              title="Download your timetable as an .ics file for Apple, Google or Outlook Calendar"
+              className="min-h-[44px] md:min-h-0 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-surface-light dark:bg-surface-dark hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-700 dark:text-zinc-300 font-medium text-xs transition shadow-2xs cursor-pointer list-none [&::-webkit-details-marker]:hidden"
+            >
+              <Download className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" aria-hidden="true" />
+              <span>Export</span>
+            </summary>
+            <div className="absolute right-0 z-20 mt-1 w-72 max-w-[calc(100vw-2rem)] space-y-2 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-surface-light dark:bg-surface-dark p-3 shadow-lg text-xs text-zinc-700 dark:text-zinc-300">
               <label className="flex items-center gap-2 min-h-[44px] md:min-h-0">
                 <input type="checkbox" checked={exportDeadlines} onChange={(e) => setExportDeadlines(e.target.checked)} />
                 Deadlines (assignments, exams and tests, with reminders)
@@ -256,26 +267,30 @@ export const CalendarPage: React.FC = () => {
                 <input type="checkbox" checked={exportClasses} onChange={(e) => setExportClasses(e.target.checked)} />
                 Classes (one repeating event per class)
               </label>
+              <button
+                type="button"
+                onClick={() => {
+                  exportTimetable({ classes: exportClasses, deadlines: exportDeadlines });
+                  setPromptDone(true);
+                }}
+                className="w-full min-h-[44px] md:min-h-0 px-3 py-1.5 rounded-lg bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900 font-medium cursor-pointer"
+              >
+                Download all (.ics)
+              </button>
+              <button
+                type="button"
+                onClick={() => exportMonth(monthCursor.year, monthCursor.month)}
+                className="w-full min-h-[44px] md:min-h-0 px-3 py-1.5 rounded-lg border border-zinc-300 dark:border-zinc-600 font-medium cursor-pointer"
+              >
+                Download this month (.ics)
+              </button>
               <p>Google Calendar on the web: open Settings, then Import and export, choose the downloaded file and pick the StudyFlow calendar. On Android: open the downloaded file and choose Calendar.</p>
               <p>Changed a deadline? Export again and re-import the file. Apps that match events by ID will update them instead of adding copies.</p>
             </div>
           </details>
-        </div>
-        <div className="flex items-center gap-2 flex-wrap sm:justify-end">
-          <button
-            onClick={() => {
-              exportTimetable({ classes: exportClasses, deadlines: exportDeadlines });
-              setPromptDone(true);
-            }}
-            title="Download everything (all weekly classes and open deadlines) as an .ics file for Apple, Google or Outlook Calendar"
-            className="min-h-[44px] min-w-[44px] md:min-h-0 md:min-w-0 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-surface-light dark:bg-surface-dark hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-700 dark:text-zinc-300 font-medium text-xs transition shadow-2xs active:scale-95"
-          >
-            <Download className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
-            <span className="hidden sm:inline tabular-nums">Export to calendar</span>
-          </button>
 
           <div role="group" aria-label="Calendar view" className="flex items-center gap-1 bg-surface-light dark:bg-surface-dark border border-zinc-200/80 dark:border-zinc-800/80 rounded-lg p-0.5 shadow-2xs">
-            {(['week', 'month'] as const).map((v) => (
+            {(['agenda', 'week', 'month'] as const).map((v) => (
               <button
                 key={v}
                 type="button"
@@ -285,7 +300,7 @@ export const CalendarPage: React.FC = () => {
                   view === v ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900' : 'text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800'
                 }`}
               >
-                {v === 'week' ? <CalendarRange className="h-3.5 w-3.5" aria-hidden="true" /> : <CalendarDays className="h-3.5 w-3.5" aria-hidden="true" />}
+                {v === 'agenda' ? <List className="h-3.5 w-3.5" aria-hidden="true" /> : v === 'week' ? <CalendarRange className="h-3.5 w-3.5" aria-hidden="true" /> : <CalendarDays className="h-3.5 w-3.5" aria-hidden="true" />}
                 {v}
               </button>
             ))}
@@ -357,7 +372,7 @@ export const CalendarPage: React.FC = () => {
 
       {/* Empty State Onboarding Guidance */}
       {sessions.length === 0 && (
-        <div className="p-4 rounded-xl border border-dashed border-zinc-300 dark:border-zinc-700 bg-zinc-50/50 dark:bg-zinc-850/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="p-4 rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-surface-light dark:bg-surface-dark shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-4">
             <EmptyIllustration kind="timetable" className="hidden sm:block h-20 w-28 mx-0 shrink-0" />
             <div>
@@ -365,7 +380,7 @@ export const CalendarPage: React.FC = () => {
                 Your weekly class schedule is empty
               </h3>
               <p className="text-xs text-zinc-600 dark:text-zinc-400 mt-0.5">
-                Add your lectures, labs and study blocks to organize your week.
+                Set your semester dates when you are ready. Until then, classes show every week.
               </p>
             </div>
           </div>
@@ -485,6 +500,65 @@ export const CalendarPage: React.FC = () => {
             );
           })}
         </div>
+      )}
+
+      {/* The Agenda: today and the next 13 days, one card per day with items. Tapping a day opens its day sheet. */}
+      {view === 'agenda' && (
+        <ol data-testid="agenda" aria-label="Upcoming days" className="space-y-3">
+          {agendaDays.map((date) => {
+            const isToday = date === todayISO;
+            const items = sessions.filter((s) => meetsOn(s, date, term)).sort((a, b) => toMinutes(a.startTime) - toMinutes(b.startTime));
+            const due = deadlines.get(date) ?? [];
+            if (!isToday && items.length === 0 && due.length === 0) return null;
+            const label = new Date(`${date}T00:00:00`).toLocaleDateString('en-US', { weekday: 'short', day: 'numeric', month: 'short' });
+            const holiday = holidayOn(date);
+            return (
+              <li key={date} data-testid="agenda-day" className="rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-surface-light dark:bg-surface-dark p-3">
+                <h3 className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                  <button type="button" onClick={() => setSelectedDate(date)} className="min-h-[44px] inline-flex items-center text-left text-sm font-semibold text-zinc-900 dark:text-zinc-100 cursor-pointer hover:underline underline-offset-2">
+                    {label}
+                  </button>
+                  {isToday && <span className="text-xs tabular-nums px-1.5 py-0.5 rounded bg-blue-100 dark:bg-blue-900/60 text-blue-800 dark:text-blue-300 font-semibold">Today</span>}
+                  {holiday && <span className="text-xs text-zinc-600 dark:text-zinc-400">{holiday}</span>}
+                </h3>
+                <ul className="mt-2 space-y-1.5">
+                  {items.map((session) => (
+                    <li key={session.id} data-class-type={session.type}>
+                      <button
+                        type="button"
+                        onClick={() => openEdit(session)}
+                        className={`w-full min-h-[44px] flex items-center gap-2 rounded-md border border-l-4 bg-zinc-50/70 dark:bg-zinc-850/60 px-2.5 py-1.5 text-left text-xs cursor-pointer hover:bg-zinc-100 dark:hover:bg-zinc-800/60 border-zinc-200/80 dark:border-zinc-800/80 ${CLASS_TYPE_META[session.type]?.edge ?? 'border-l-zinc-400'}`}
+                      >
+                        <span className="w-24 shrink-0 tabular-nums font-medium text-zinc-600 dark:text-zinc-400">
+                          {session.startTime} - {session.endTime}
+                        </span>
+                        <span className="flex-1 min-w-0 font-medium text-zinc-900 dark:text-zinc-100 [overflow-wrap:anywhere]">{session.title}</span>
+                        <span className="shrink-0 text-zinc-600 dark:text-zinc-400">{CLASS_TYPE_META[session.type]?.label ?? session.type}</span>
+                      </button>
+                    </li>
+                  ))}
+                  {due.map((a) => (
+                    <li key={a.id}>
+                      <button
+                        type="button"
+                        onClick={() => setDeadlineDialog({ edit: a })}
+                        className="w-full min-h-[44px] flex items-center gap-2 rounded-md border border-zinc-200 dark:border-zinc-700 px-2.5 py-1.5 text-left text-xs cursor-pointer hover:bg-zinc-100/70 dark:hover:bg-zinc-800/60"
+                      >
+                        <span aria-hidden="true" className={`h-2.5 w-2.5 rounded-[3px] shrink-0 ${a.status === 'completed' ? DONE_DOT : KIND_META[kindOf(a)].dot}`} />
+                        <span className={`flex-1 min-w-0 [overflow-wrap:anywhere] ${a.status === 'completed' ? 'line-through text-zinc-600 dark:text-zinc-400' : 'text-zinc-900 dark:text-zinc-100'}`}>
+                          <span className="sr-only">Deadline: </span>
+                          {a.title}
+                        </span>
+                        {kindOf(a) !== 'assignment' && a.status !== 'completed' && <KindBadge kind={kindOf(a)} />}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+                {isToday && items.length === 0 && due.length === 0 && <p className="mt-2 text-xs text-zinc-600 dark:text-zinc-400">Nothing scheduled today.</p>}
+              </li>
+            );
+          })}
+        </ol>
       )}
 
       {/* The week: one column per day */}

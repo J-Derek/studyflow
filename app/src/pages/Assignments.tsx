@@ -31,11 +31,13 @@ import { groupByCourse } from '../utils/courses';
 const OWN_CONTROLS = 'button, a, input, label, select, textarea, details';
 
 export const AssignmentsPage: React.FC = () => {
-  const { assignments, drafts, grades, toggleAssignmentComplete, deleteAssignment, restoreAssignment, toggleSubtask, addSubtask } = useStudyFlowStore();
+  const { assignments, drafts, grades, toggleAssignmentComplete, updateAssignment, deleteAssignment, restoreAssignment, toggleSubtask, addSubtask } = useStudyFlowStore();
   // /assignments/<id> shows that assignment's own page; the list keeps its search and filters for the way back.
   const openId = assignmentIdFromPath(usePath());
   // The last deleted assignment (or the last batch deleted together) stays recoverable for a few seconds, with one Undo.
   const [justDeleted, setJustDeleted] = useState<Assignment[]>([]);
+  // The last batch marked done together, as it was before, for the same one Undo.
+  const [justDone, setJustDone] = useState<Assignment[]>([]);
   // null: not selecting. Otherwise the ids ticked for deleting together.
   const [selected, setSelected] = useState<Set<string> | null>(null);
   useEffect(() => {
@@ -43,6 +45,11 @@ export const AssignmentsPage: React.FC = () => {
     const t = window.setTimeout(() => setJustDeleted([]), 8000);
     return () => window.clearTimeout(t);
   }, [justDeleted]);
+  useEffect(() => {
+    if (justDone.length === 0) return;
+    const t = window.setTimeout(() => setJustDone([]), 8000);
+    return () => window.clearTimeout(t);
+  }, [justDone]);
   const [newSubtaskInputs, setNewSubtaskInputs] = useState<Record<string, string>>({});
   const [addingFor, setAddingFor] = useState<string | null>(null);
 
@@ -132,7 +139,17 @@ export const AssignmentsPage: React.FC = () => {
     const many = plural(batch.length, 'assignment');
     if (!(await confirmAction({ title: `Delete ${many}?`, body: 'Their notes and checklists go too. You can undo this for a few seconds.', confirmLabel: `Delete ${many}` }))) return;
     batch.forEach((a) => deleteAssignment(a.id));
+    setJustDone([]);
     setJustDeleted(batch);
+    setSelected(null);
+  };
+  // Marking done is undone in one tap (no question first); ones already done are left as they are. The Undo bar says what happened
+  // (no celebration on top of it, which would cover it).
+  const markChosenDone = () => {
+    const batch = chosen.filter((a) => a.status !== 'completed');
+    batch.forEach((a) => toggleAssignmentComplete(a.id));
+    setJustDeleted([]);
+    setJustDone(batch);
     setSelected(null);
   };
 
@@ -167,6 +184,7 @@ export const AssignmentsPage: React.FC = () => {
           onSelectAll={() => setSelected(new Set(filteredAssignments.map((a) => a.id)))}
           onCancel={() => setSelected(null)}
           onDelete={deleteChosen}
+          onMarkDone={markChosenDone}
         />
       )}
 
@@ -560,6 +578,31 @@ export const AssignmentsPage: React.FC = () => {
           </div>
         )}
       </div>
+
+      {justDone.length > 0 && (
+        <div
+          role="status"
+          className="sf-enter fixed left-1/2 -translate-x-1/2 bottom-20 md:bottom-6 z-40 flex items-center gap-4 rounded-lg bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 px-4 py-2.5 text-sm shadow-lg max-w-[calc(100vw-2rem)]"
+        >
+          <span className="truncate">Marked {plural(justDone.length, 'assignment')} done</span>
+          <button
+            type="button"
+            onClick={() => {
+              // Only ones still done are put back (a student may have un-ticked one in the meantime). Without a checklist the status
+              // decides progress, so the old status is exact; with one, un-ticking recalculates from the checklist, as it always does.
+              const done = new Set(assignments.filter((a) => a.status === 'completed').map((a) => a.id));
+              for (const a of justDone.filter((x) => done.has(x.id))) {
+                if (a.subtasks?.length) toggleAssignmentComplete(a.id);
+                else updateAssignment(a.id, { status: a.status });
+              }
+              setJustDone([]);
+            }}
+            className="min-h-[44px] px-2 font-semibold underline underline-offset-2 cursor-pointer shrink-0"
+          >
+            Undo
+          </button>
+        </div>
+      )}
 
       {justDeleted.length > 0 && (
         <div
