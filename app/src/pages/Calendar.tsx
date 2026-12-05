@@ -357,7 +357,7 @@ export const CalendarPage: React.FC = () => {
 
       {/* Empty State Onboarding Guidance */}
       {sessions.length === 0 && (
-        <div className="p-4 rounded-xl border border-dashed border-zinc-300 dark:border-zinc-700 bg-zinc-50/50 dark:bg-zinc-850/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="p-4 rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-surface-light dark:bg-surface-dark shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-4">
             <EmptyIllustration kind="timetable" className="hidden sm:block h-20 w-28 mx-0 shrink-0" />
             <div>
@@ -365,7 +365,7 @@ export const CalendarPage: React.FC = () => {
                 Your weekly class schedule is empty
               </h3>
               <p className="text-xs text-zinc-600 dark:text-zinc-400 mt-0.5">
-                Add your lectures, labs and study blocks to organize your week.
+                Set your semester dates when you are ready. Until then, classes show every week.
               </p>
             </div>
           </div>
