@@ -21,7 +21,11 @@ interface AccountMenuProps {
 }
 
 const itemClass =
-  'w-full flex items-center gap-2.5 px-3 min-h-[44px] rounded-lg text-xs font-medium text-zinc-800 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer text-left disabled:opacity-50';
+  'group w-full flex items-center gap-3 px-2 min-h-[44px] rounded-lg text-sm font-medium text-zinc-800 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 transition-colors cursor-pointer text-left disabled:opacity-50';
+const tileBtn =
+  'flex flex-col items-start gap-2 p-3 min-h-[44px] rounded-2xl bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200/70 dark:hover:bg-zinc-700/70 text-sm font-medium text-zinc-900 dark:text-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 transition-colors cursor-pointer text-left';
+/** The small rounded tile behind every row icon, so the icons line up and weigh the same. */
+const tileClass = 'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-zinc-100 dark:bg-zinc-800 group-hover:bg-white dark:group-hover:bg-zinc-700 text-zinc-600 dark:text-zinc-300 transition-colors';
 
 /**
  * The signed-in student's picture. Clicking it opens a small panel with their details and quick
@@ -109,14 +113,14 @@ export const AccountMenu: React.FC<AccountMenuProps> = ({ onOpenProfile, onOpenB
           role="dialog"
           aria-label="Account"
           className={cn(
-            'absolute z-50 w-64 p-2 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-surface-light dark:bg-surface-dark shadow-xl',
-            placement === 'up' ? 'bottom-full left-0 mb-2' : 'top-full right-0 mt-2'
+            'sf-menu absolute z-50 w-72 max-w-[calc(100vw-1rem)] overflow-hidden rounded-2xl border border-zinc-200 dark:border-zinc-700 bg-surface-light dark:bg-surface-dark shadow-2xl shadow-zinc-900/10 dark:shadow-black/50',
+            placement === 'up' ? 'bottom-full left-0 mb-2 origin-bottom-left' : 'top-full right-0 mt-2 origin-top-right'
           )}
         >
-          <div className="flex items-center gap-2.5 px-3 py-2.5 border-b border-zinc-100 dark:border-zinc-800 mb-1">
-            <Avatar name={name} photoUrl={customPhotoUrl || userPhotoUrl} isGuest={false} className="h-10 w-10" />
+          <div className="flex items-center gap-3 p-4 bg-zinc-50 dark:bg-zinc-900/60 border-b border-zinc-200/80 dark:border-zinc-800">
+            <Avatar name={name} photoUrl={customPhotoUrl || userPhotoUrl} isGuest={false} className="h-[52px] w-[52px] ring-2 ring-white dark:ring-zinc-800" />
             <div className="min-w-0">
-              <p className="text-xs font-semibold text-zinc-900 dark:text-zinc-100 truncate">{name}</p>
+              <p className="text-sm font-semibold text-zinc-900 dark:text-zinc-100 truncate">{name}</p>
               <p className="text-xs text-zinc-600 dark:text-zinc-400 truncate">{userEmail || 'Signed in'}</p>
               {details && (
                 <p className="text-xs text-zinc-600 dark:text-zinc-400 truncate">{details}</p>
@@ -124,62 +128,69 @@ export const AccountMenu: React.FC<AccountMenuProps> = ({ onOpenProfile, onOpenB
             </div>
           </div>
 
-          <button type="button" className={itemClass} onClick={run(onOpenProfile)}>
-            <UserRound className="h-4 w-4 text-zinc-600 dark:text-zinc-400" />
-            Edit profile
-          </button>
-          <button type="button" className={itemClass} onClick={run(onOpenBackup)}>
-            <Cloud className="h-4 w-4 text-blue-600 dark:text-blue-400" />
-            Your account
-          </button>
+          <div className="grid grid-cols-2 gap-2 p-3">
+            <button type="button" aria-label="Edit profile" className={tileBtn} onClick={run(onOpenProfile)}>
+              <UserRound className="h-4 w-4 text-zinc-600 dark:text-zinc-300" aria-hidden="true" />
+              Profile
+            </button>
+            <button type="button" aria-label="Your account" className={tileBtn} onClick={run(onOpenBackup)}>
+              <Cloud className="h-4 w-4 text-blue-600 dark:text-blue-400" aria-hidden="true" />
+              Account
+            </button>
+          </div>
 
-          <div className="flex items-center gap-1 p-0.5 my-1 rounded-lg bg-zinc-100 dark:bg-zinc-800/90 border border-zinc-200/80 dark:border-zinc-700/80" role="group" aria-label="Theme">
-            {(['light', 'dark', 'system'] as const).map((t) => (
-              <button
-                key={t}
-                type="button"
-                aria-pressed={themeMode === t}
-                title={t === 'system' ? "Match this device's light or dark setting" : undefined}
-                onClick={() => setThemeMode(t)}
-                className={cn(
-                  'flex-1 flex items-center justify-center gap-1.5 min-h-[36px] rounded-md text-xs font-medium transition-colors cursor-pointer',
-                  themeMode === t
-                    ? 'bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 shadow-2xs border border-zinc-200/60 dark:border-zinc-700/80'
-                    : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-800 dark:hover:text-zinc-200'
-                )}
-              >
-                {t === 'light' ? <Sun className="h-3.5 w-3.5" /> : t === 'dark' ? <Moon className="h-3.5 w-3.5" /> : <Monitor className="h-3.5 w-3.5" />}
-                {t === 'light' ? 'Light' : t === 'dark' ? 'Dark' : 'Device'}
+          {/* SLOT: ThemePicker. The themes session replaces this Light/Dark/Device switch with the five-choice ThemePicker, and adds a "Settings" row as the first row of the group below. */}
+          <div className="px-3 pb-3">
+            <div className="flex items-center gap-1 p-1 rounded-xl bg-zinc-100 dark:bg-zinc-800/90 border border-zinc-200/80 dark:border-zinc-700/80" role="group" aria-label="Theme">
+              {(['light', 'dark', 'system'] as const).map((t) => (
+                <button
+                  key={t}
+                  type="button"
+                  aria-pressed={themeMode === t}
+                  title={t === 'system' ? "Match this device's light or dark setting" : undefined}
+                  onClick={() => setThemeMode(t)}
+                  className={cn(
+                    'flex-1 flex items-center justify-center gap-1.5 min-h-[36px] rounded-lg text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 transition-colors cursor-pointer',
+                    themeMode === t
+                      ? 'bg-white dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100 shadow-sm border border-zinc-200/60 dark:border-zinc-700/80'
+                      : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-800 dark:hover:text-zinc-200'
+                  )}
+                >
+                  {t === 'light' ? <Sun className="h-3.5 w-3.5" /> : t === 'dark' ? <Moon className="h-3.5 w-3.5" /> : <Monitor className="h-3.5 w-3.5" />}
+                  {t === 'light' ? 'Light' : t === 'dark' ? 'Dark' : 'Device'}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="p-2 border-t border-zinc-200/80 dark:border-zinc-800">
+            {canInstall && (
+              <button type="button" className={itemClass} onClick={() => { setOpen(false); void install(); }}>
+                <span className={tileClass}><Download className="h-4 w-4" /></span>
+                Install app
               </button>
-            ))}
+            )}
+            {onOpenHelp && (
+              <button type="button" className={itemClass} onClick={run(onOpenHelp)}>
+                <span className={tileClass}><HelpCircle className="h-4 w-4" /></span>
+                Help
+              </button>
+            )}
+            <button
+              type="button"
+              className={cn(itemClass, DANGER_TEXT)}
+              onClick={handleSignOut}
+              disabled={signingOut}
+            >
+              <span className={cn(tileClass, DANGER_TEXT)}><LogOut className="h-4 w-4" /></span>
+              Sign out
+            </button>
           </div>
 
-          {canInstall && (
-            <button type="button" className={itemClass} onClick={() => { setOpen(false); void install(); }}>
-              <Download className="h-4 w-4 text-zinc-600 dark:text-zinc-400" />
-              Install app
-            </button>
-          )}
-          {onOpenHelp && (
-            <button type="button" className={itemClass} onClick={run(onOpenHelp)}>
-              <HelpCircle className="h-4 w-4 text-zinc-600 dark:text-zinc-400" />
-              Help
-            </button>
-          )}
-          <button
-            type="button"
-            className={cn(itemClass, DANGER_TEXT)}
-            onClick={handleSignOut}
-            disabled={signingOut}
-          >
-            <LogOut className="h-4 w-4" />
-            Sign out
-          </button>
-          <div className="mt-1 rounded-lg bg-zinc-50 dark:bg-zinc-850 p-1">
-            <p className="px-2 pt-1 text-xs text-zinc-600 dark:text-zinc-400">Legal</p>
-            <LegalLinks onNavigate={() => setOpen(false)} />
+          <div className="px-4 py-3 bg-zinc-50 dark:bg-zinc-900/60 border-t border-zinc-200/80 dark:border-zinc-800">
+            <p className="mb-2 text-xs font-medium text-zinc-600 dark:text-zinc-400">Legal</p>
+            <LegalLinks variant="chips" onNavigate={() => setOpen(false)} />
           </div>
-
         </div>
       )}
     </div>
