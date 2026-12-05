@@ -5,7 +5,7 @@
 
 @layer base {
   /* Colour tokens: space-separated RGB channels, read by tailwind.config.js as rgb(var(--x) / <alpha-value>). These are Tailwind's
-     zinc scale plus the app's own canvas and surfaces, unchanged. A theme overrides them; the values are mirrored in
+     zinc scale plus the app's own canvas and surfaces, unchanged. A look (html[data-theme]) overrides them; the values are mirrored in
      utils/themeTokens.ts, which a unit test keeps in step with this block. */
   :root {
     --canvas-l: 248 249 250; --canvas-d: 9 10 12;
@@ -13,6 +13,18 @@
     --z50: 250 250 250; --z100: 244 244 245; --z200: 228 228 231; --z300: 212 212 216; --z400: 161 161 170;
     --z500: 113 113 122; --z600: 82 82 91; --z700: 63 63 70; --z750: 39 40 47; --z800: 39 39 42;
     --z850: 20 21 26; --z900: 24 24 27; --z950: 9 9 11;
+    --blue600: 37 99 235;
+  }
+  /* Paper: warm cream light look; Paper darkens blue-600 one step so blue text passes AA on its surfaces. */
+  html[data-theme='paper'] {
+    --canvas-l: 244 238 225; --surface-l: 251 247 238; --elev-l: 241 235 221;
+    --z50: 251 248 240; --z100: 243 236 221; --z200: 229 219 198; --z300: 208 196 171; --z400: 156 143 122; --z500: 117 105 90; --z600: 90 80 67; --z700: 69 61 50; --z750: 58 51 41; --z800: 48 42 34; --z850: 42 37 29; --z900: 31 27 21; --z950: 20 17 13;
+    --blue600: 29 78 216;
+  }
+  /* Dusk: soft blue-slate dark look; Paper darkens blue-600 one step so blue text passes AA on its surfaces. */
+  html[data-theme='dusk'] {
+    --canvas-d: 14 20 32; --surface-d: 21 28 43; --elev-d: 28 37 56;
+    --z50: 241 244 249; --z100: 227 232 241; --z200: 201 209 223; --z300: 170 181 200; --z400: 139 151 173; --z500: 107 120 144; --z600: 75 86 107; --z700: 53 64 87; --z750: 45 54 75; --z800: 37 46 66; --z850: 27 35 53; --z900: 21 28 43; --z950: 10 15 24;
   }
   h1,
   h2 {
