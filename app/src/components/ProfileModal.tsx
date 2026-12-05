@@ -1,4 +1,5 @@
 import { useDialog } from '../lib/useDialog';
+import { confirmAction } from '../lib/confirm';
 import React, { useState, useEffect, useRef } from 'react';
 import { X, User, Building2, BookOpen, Calendar, Check, Camera, Sun, Moon, Monitor, HelpCircle } from 'lucide-react';
 import { useStudyFlowStore } from '../store/studyFlowStore';
@@ -145,7 +146,11 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ isOpen, onClose, onO
               {customPhotoUrl && (
                 <button
                   type="button"
-                  onClick={() => setCustomPhoto(null)}
+                  onClick={async () => {
+                    // Going back to the Google photo loses nothing; removing the only picture does, so that one asks first.
+                    if (!userPhotoUrl && !(await confirmAction({ title: 'Remove your picture?', body: 'It is removed from this device.', confirmLabel: 'Remove picture' }))) return;
+                    setCustomPhoto(null);
+                  }}
                   className={`min-h-[44px] px-2 text-sm font-medium ${userPhotoUrl ? 'text-zinc-700 dark:text-zinc-300' : 'text-rose-700 dark:text-rose-300'} hover:underline cursor-pointer`}
                 >
                   {userPhotoUrl ? 'Use my Google photo' : 'Remove'}

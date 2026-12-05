@@ -1,4 +1,5 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
+import { confirmAction } from '../lib/confirm';
 import { ArrowLeft, CheckCircle2, Circle, Edit3, Maximize2, X } from 'lucide-react';
 import { useStudyFlowStore } from '../store/studyFlowStore';
 import type { Assignment } from '../types';
@@ -161,7 +162,9 @@ export const AssignmentDetail: React.FC<{ id: string }> = ({ id }) => {
                 </label>
                 <button
                   type="button"
-                  onClick={() => deleteSubtask(asg.id, st.id)}
+                  onClick={async () => {
+                    if (await confirmAction({ title: `Remove "${st.title}"?`, body: 'It is taken off this checklist.', confirmLabel: 'Remove' })) deleteSubtask(asg.id, st.id);
+                  }}
                   aria-label={`Remove "${st.title}"`}
                   className={`shrink-0 flex items-center justify-center min-h-[44px] min-w-[44px] rounded-md text-zinc-600 dark:text-zinc-400 ${DANGER_ICON} cursor-pointer`}
                 >

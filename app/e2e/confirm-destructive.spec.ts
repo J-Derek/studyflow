@@ -105,3 +105,34 @@ test('signing out asks first; Cancel keeps you signed in', async ({ page }) => {
     return !!s?.userId && s.isAnonymous === true;
   }, undefined, { timeout: 30_000 });
 });
+
+test('removing a checklist item asks first; Cancel keeps it', async ({ page }) => {
+  await ready(page, '/assignments');
+  const id = await page.evaluate(() => {
+    const s = (window as unknown as { __store: { getState: () => { addAssignment: (a: object) => void; addSubtask: (id: string, t: string) => void; assignments: { id: string; title: string }[] } } }).__store.getState();
+    s.addAssignment({ title: 'Essay', course: 'CS 101', dueDate: '2030-01-15', priority: 'medium', status: 'pending', progress: 0 });
+    const a = (window as unknown as { __store: { getState: () => { assignments: { id: string; title: string }[] } } }).__store.getState().assignments.find((x) => x.title === 'Essay')!;
+    s.addSubtask(a.id, 'Find sources');
+    return a.id;
+  });
+  await page.goto(`/assignments/${id}`);
+  const remove = page.getByRole('button', { name: 'Remove "Find sources"' });
+  await remove.click();
+  await expect(confirmDialog(page)).toHaveAccessibleName('Remove "Find sources"?');
+  await confirmDialog(page).getByRole('button', { name: 'Cancel' }).click();
+  await expect(page.getByText('Find sources')).toBeVisible();
+  await remove.click();
+  await confirmDialog(page).getByRole('button', { name: 'Remove', exact: true }).click();
+  await expect(page.getByText('Find sources')).toHaveCount(0);
+});
+
+test('removing the sample data asks first', async ({ page }) => {
+  await ready(page, '/');
+  await page.getByRole('button', { name: 'Help', exact: true }).click();
+  const help = page.getByRole('dialog');
+  await help.getByRole('button', { name: 'Sample data', exact: true }).click();
+  await help.getByRole('button', { name: 'Remove sample data' }).click();
+  await expect(confirmDialog(page)).toHaveAccessibleName('Remove the sample data?');
+  await confirmDialog(page).getByRole('button', { name: 'Cancel' }).click();
+  await expect(confirmDialog(page)).toHaveCount(0);
+});
