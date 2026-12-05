@@ -25,9 +25,11 @@ interface AssignmentModalProps {
   initialDueDate?: string;
   /** For a new item: the title to start with (for example what the student searched for and did not find). */
   initialTitle?: string;
+  /** For a new item: the course to start with (for example the course page it was added from). */
+  initialCourse?: string;
 }
 
-export const AssignmentModal: React.FC<AssignmentModalProps> = ({ isOpen, onClose, assignmentToEdit, initialDueDate, initialTitle }) => {
+export const AssignmentModal: React.FC<AssignmentModalProps> = ({ isOpen, onClose, assignmentToEdit, initialDueDate, initialTitle, initialCourse }) => {
   const { addAssignment, updateAssignment } = useStudyFlowStore();
 
   const [title, setTitle] = useState('');
@@ -54,7 +56,7 @@ export const AssignmentModal: React.FC<AssignmentModalProps> = ({ isOpen, onClos
       setRepeat(assignmentToEdit.repeat);
     } else {
       setTitle(initialTitle ?? '');
-      setCourse('');
+      setCourse(initialCourse ?? '');
       setDueDate(initialDueDate && isDateInRange(initialDueDate) ? initialDueDate : localDateISO());
       setDueTime('23:59');
       setPriority('medium');
@@ -62,7 +64,7 @@ export const AssignmentModal: React.FC<AssignmentModalProps> = ({ isOpen, onClos
       setKind('assignment');
       setRepeat(undefined);
     }
-  }, [assignmentToEdit, isOpen, initialDueDate, initialTitle]);
+  }, [assignmentToEdit, isOpen, initialDueDate, initialTitle, initialCourse]);
 
   const dialogRef = useDialog(isOpen, onClose);
 

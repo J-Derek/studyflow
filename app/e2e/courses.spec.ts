@@ -43,14 +43,14 @@ test('the Courses page lists each course with what is still to do, and tapping o
   await expect(card).toContainText('2 to do · next: Problem set 2');
   await expect(card).toContainText('80.0%');
   await expect(page.locator('[data-course="LAW 101"]')).toContainText('1 to do');
-  await expect(page.locator('[data-course="LAW 101"]')).toContainText('No grades yet');
+  await expect(page.locator('[data-course="LAW 101"]')).not.toContainText('%'); // no grade shown until something is graded
 
   await card.click();
   const detail = page.getByTestId('course-detail');
   await expect(detail).toContainText('CS 301');
-  await expect(detail.getByRole('region', { name: 'Work still to do' })).toContainText('Problem set 2');
-  await expect(detail.getByRole('region', { name: 'Work still to do' })).toContainText('Final exam');
-  await expect(detail.getByRole('region', { name: 'Work still to do' })).not.toContainText('Contracts essay');
+  await expect(detail.getByRole('region', { name: 'Deadlines' })).toContainText('Problem set 2');
+  await expect(detail.getByRole('region', { name: 'Deadlines' })).toContainText('Final exam');
+  await expect(detail.getByRole('region', { name: 'Deadlines' })).not.toContainText('Contracts essay');
   await expect(detail.getByRole('region', { name: 'Classes' })).toContainText('Tuesday 10:00 - 11:30');
   await expect(detail.getByRole('region', { name: 'Notes' })).toContainText('Big-O cheat sheet');
   await expect(detail.getByRole('region', { name: 'Grades' }).getByLabel('Marks for Midterm, out of 40')).toHaveValue('32');
@@ -160,9 +160,38 @@ test('with three courses, each code appears once on the list, and a score entere
   const listText = await list.innerText();
   for (const code of ['CS 301', 'LAW 101', 'PHY 101']) expect(listText.split(code).length - 1, code).toBe(1);
 
-  await expect(page.locator('[data-course="PHY 101"]')).toContainText('No grades yet');
+  await expect(page.locator('[data-course="PHY 101"]')).not.toContainText('%');
   await page.locator('[data-course="PHY 101"]').click();
   await page.getByLabel('Marks for Midterm, out of 50').fill('45');
   await page.getByRole('button', { name: 'All courses' }).click();
   await expect(page.locator('[data-course="PHY 101"]')).toContainText('90.0%');
+});
+
+test('List or Grid: List on a phone, Grid on a wide screen, and the choice is kept on this device after a reload', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await ready(page, '/courses');
+  await seed(page);
+  const list = page.getByTestId('course-list');
+  await expect(list).toHaveAttribute('data-view', 'list');
+  const view = page.getByRole('group', { name: 'Courses view' });
+  for (const name of ['List', 'Grid']) expect((await view.getByRole('button', { name }).boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await view.getByRole('button', { name: 'Grid' }).click();
+  await expect(view.getByRole('button', { name: 'Grid' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(list).toHaveAttribute('data-view', 'grid');
+  // at 360px two cards do not fit side by side: one column
+  const [a, b] = await Promise.all(['CS 301', 'LAW 101'].map((c) => page.locator(`[data-course="${c}"]`).boundingBox()));
+  expect(a!.x).toBe(b!.x);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await page.reload();
+  await expect(page.getByTestId('course-list')).toHaveAttribute('data-view', 'grid');
+
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.getByRole('group', { name: 'Courses view' }).getByRole('button', { name: 'List' }).click();
+  await page.reload();
+  await expect(page.getByTestId('course-list')).toHaveAttribute('data-view', 'list');
+
+  // Add deadline on a course starts with that course
+  await page.locator('[data-course="LAW 101"]').click();
+  await page.getByRole('button', { name: 'Add deadline for this course' }).click();
+  await expect(page.getByRole('dialog').getByLabel('Course (optional)').locator('option:checked')).toHaveText(/^LAW 101/);
 });

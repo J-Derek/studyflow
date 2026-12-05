@@ -78,7 +78,6 @@ const WhatIf: React.FC<{ course: CourseGrade }> = ({ course }) => {
         <Calculator className="h-4 w-4 text-zinc-700 dark:text-zinc-300" aria-hidden="true" />
         What-if calculator
       </summary>
-      <p className="mb-3 text-xs text-zinc-600 dark:text-zinc-400">Try a score on your next assessment and see the grade it would give you.</p>
       <div className="grid grid-cols-1 md:grid-cols-3 gap-5 items-center">
         <div className="md:col-span-2 space-y-3">
           <div className="flex items-center justify-between gap-3 text-xs">
@@ -161,7 +160,7 @@ export const CourseGrades: React.FC<{ course: CourseGrade }> = ({ course }) => {
         />
       ) : (
         <div className="space-y-1.5">
-          <p className="text-xs tabular-nums text-zinc-600 dark:text-zinc-400">Weights ({gradedWeight}% Graded)</p>
+          <p className="text-xs tabular-nums text-zinc-600 dark:text-zinc-400">{gradedWeight}% graded</p>
           <div className="space-y-1">
             {course.assessments.map((a) => {
               const noWeight = a.weight <= 0;
