@@ -6,9 +6,7 @@ import {
   Calendar as CalendarIcon,
   Timer,
   Cloud,
-  Sun,
-  Moon,
-  Monitor,
+  Settings,
   Award,
   NotebookPen,
   PanelLeftClose,
@@ -39,11 +37,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ onOpenBackup, onOpenProfile, o
     setActiveTab,
     user,
     assignments,
-    customPhotoUrl,
-    theme,
-    themeMode,
-    setTheme,
-    setThemeMode
+    customPhotoUrl
   } = useStudyFlowStore();
   const account = useAccountView();
   const { t } = useI18n();
@@ -114,59 +108,22 @@ export const Sidebar: React.FC<SidebarProps> = ({ onOpenBackup, onOpenProfile, o
           {toggle}
         </div>
 
-        {/* Theme: one switcher. Signed-in students have it in their account menu; guests (no menu) get it here. */}
-        {isAnonymous && (collapsed ? (
+        {/* Settings (theme, term, account). Signed-in students have it in their account menu; guests (no menu) get it here. */}
+        {isAnonymous && (
           <button
             type="button"
-            onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
-            aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
-            title={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
-            className="h-9 w-9 flex items-center justify-center rounded-lg text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer"
+            onClick={() => setActiveTab('settings')}
+            aria-label="Settings"
+            title="Settings"
+            className={cn(
+              'flex items-center gap-2 rounded-lg text-xs font-medium text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer',
+              collapsed ? 'h-9 w-9 justify-center' : 'mx-2 min-h-[44px] px-2 self-start'
+            )}
           >
-            {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+            <Settings className="h-4 w-4" aria-hidden="true" />
+            {!collapsed && <span>Settings</span>}
           </button>
-        ) : (
-          <div className="p-0.5 rounded-lg bg-zinc-100 dark:bg-zinc-800/90 border border-zinc-200/80 dark:border-zinc-700/80 flex items-center">
-            <button
-              onClick={() => setTheme('light')}
-              className={cn(
-                'flex-1 flex items-center justify-center gap-1.5 py-1 px-2 rounded-md text-xs font-medium transition-colors duration-150',
-                themeMode === 'light'
-                  ? 'bg-surface-light text-zinc-900 shadow-2xs border border-zinc-200/60'
-                  : 'text-zinc-600 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200'
-              )}
-            >
-              <Sun className={cn('h-3 w-3', themeMode === 'light' ? 'text-amber-500 fill-amber-500' : 'text-zinc-600 dark:text-zinc-400')} />
-              <span>Light</span>
-            </button>
-            <button
-              onClick={() => setTheme('dark')}
-              className={cn(
-                'flex-1 flex items-center justify-center gap-1.5 py-1 px-2 rounded-md text-xs font-medium transition-colors duration-150',
-                themeMode === 'dark'
-                  ? 'bg-zinc-900 text-zinc-100 shadow-2xs border border-zinc-700/80'
-                  : 'text-zinc-600 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200'
-              )}
-            >
-              <Moon className={cn('h-3 w-3', themeMode === 'dark' ? 'text-blue-400 fill-blue-400' : 'text-zinc-600 dark:text-zinc-400')} />
-              <span>Dark</span>
-            </button>
-            <button
-              onClick={() => setThemeMode('system')}
-              aria-pressed={themeMode === 'system'}
-              title="Match this device's light or dark setting"
-              className={cn(
-                'flex-1 flex items-center justify-center gap-1.5 py-1 px-2 rounded-md text-xs font-medium transition-colors duration-150',
-                themeMode === 'system'
-                  ? 'bg-surface-light dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 shadow-2xs border border-zinc-200/60 dark:border-zinc-700/80'
-                  : 'text-zinc-600 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200'
-              )}
-            >
-              <Monitor className="h-3 w-3" />
-              <span>Device</span>
-            </button>
-          </div>
-        ))}
+        )}
 
         {!collapsed && <LanguageToggle className="mx-2 self-start" />}
 

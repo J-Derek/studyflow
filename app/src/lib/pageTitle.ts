@@ -9,6 +9,7 @@ const NAMES: Record<string, string> = {
   timer: 'Focus timer',
   courses: 'Courses',
   notes: 'Notes',
+  settings: 'Settings',
   privacy: 'Privacy',
   terms: 'Terms',
   children: 'Children and privacy',

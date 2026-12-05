@@ -56,12 +56,9 @@ test('F4: an update to the profile while Edit profile is open does not wipe what
   await ready(page);
   await page.getByRole('button', { name: 'Edit profile' }).first().click();
   const dialog = page.getByRole('dialog', { name: 'Profile' });
-  await dialog.getByLabel('Your school calls it a').selectOption('trimester');
   await dialog.getByPlaceholder('e.g. Amina Wanjiru').fill('Typed but not saved');
   // what a profile snapshot from the cloud does: a new profile object with the same values
   await page.evaluate(() => (window as unknown as W).__store.setState((st) => ({ user: { ...st.user } })));
   await page.waitForTimeout(300);
-  await expect(dialog.getByLabel('Your school calls it a')).toHaveValue('trimester');
   await expect(dialog.getByPlaceholder('e.g. Amina Wanjiru')).toHaveValue('Typed but not saved');
-  await expect(dialog).toContainText('Trimester ends');
 });

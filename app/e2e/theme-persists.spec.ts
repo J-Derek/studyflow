@@ -90,15 +90,15 @@ test('"Device" follows the phone or laptop setting, live, and is remembered', as
   await context.close();
 });
 
-test('on a phone, "Match my device" is in the profile dialog', async ({ browser }) => {
+test('on a phone, Settings is in the profile dialog and has "Device"', async ({ browser }) => {
   const context = await browser.newContext({ viewport: { width: 375, height: 800 }, colorScheme: 'dark' });
   const page = await context.newPage();
   await page.goto('/');
   await ready(page);
   await page.getByRole('button', { name: 'Edit profile' }).first().click();
-  const dialog = page.getByRole('dialog');
-  await dialog.getByRole('button', { name: 'Match my device' }).click();
-  await expect(dialog.getByRole('button', { name: 'Matching my device' })).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('dialog').getByRole('button', { name: 'Settings' }).click();
+  await page.getByRole('button', { name: 'Device', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Device', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('html')).toHaveClass(/dark/);
   await context.close();
 });

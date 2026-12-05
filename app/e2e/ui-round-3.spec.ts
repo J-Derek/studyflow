@@ -27,10 +27,9 @@ test('Timetable asks for semester dates with a card, can put it away for the wee
 
   // setting the dates leaves only "Semester: ... Change"
   await page.getByTestId('semester-line').getByRole('button', { name: 'Set semester dates' }).click();
-  const form = page.getByRole('dialog', { name: 'Semester dates' });
-  await form.getByLabel('First day').fill(plus(-30));
-  await form.getByLabel('Last day').fill(plus(60));
-  await form.getByRole('button', { name: 'Save' }).click();
+  await page.getByLabel('Semester starts').fill(plus(-30));
+  await page.getByLabel('Semester ends').fill(plus(60));
+  await page.goBack();
   await expect(page.getByTestId('semester-card')).toHaveCount(0);
   await expect(page.getByTestId('semester-line')).toContainText('Semester:');
   await expect(page.getByTestId('semester-line').getByRole('button', { name: 'Change semester dates' })).toBeVisible();
