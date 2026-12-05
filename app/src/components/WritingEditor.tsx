@@ -1,0 +1,106 @@
+import React, { useState } from 'react';
+import { FormatButtons } from './FormatToolbar';
+import { ExportButtons } from './ExportButtons';
+import { MiniMarkdown } from './MiniMarkdown';
+import { useFormatting } from '../lib/useFormatting';
+import type { ParseOptions } from '../utils/miniMarkdown';
+
+interface WritingEditorProps {
+  /** The text box's id. */
+  id: string;
+  /** The text box's accessible name. */
+  label: string;
+  /** Keep the label for screen readers only (the surrounding page already names the box). */
+  hideLabel?: boolean;
+  text: string;
+  /** Receives the new text; the caller clips it to its own limit and stores it. */
+  onChange: (next: string) => void;
+  maxLength: number;
+  placeholder: string;
+  textRef: React.RefObject<HTMLTextAreaElement | null>;
+  /** Markdown options for the preview and the exports (notes keep line breaks and link bare addresses). */
+  format?: ParseOptions;
+  exportTitle: string;
+  /** Runs before an export, so a pending autosave lands first. */
+  onBeforeExport?: () => void;
+  /** Shown under the text box: word count, limits, saving state. */
+  footer?: React.ReactNode;
+  /** Extra buttons at the end of the toolbar (for example Full screen). */
+  toolbarExtra?: React.ReactNode;
+  className?: string;
+}
+
+/**
+ * The one writing box for notes and assignments: formatting buttons, the text box, a live preview (tabs on a phone, side by side from
+ * tablet width) and export to Word or PDF. It does not save anything itself: assignments autosave through useDraftText, and notes save
+ * with their own Save button. Nothing the student types is ever treated as HTML.
+ */
+export const WritingEditor: React.FC<WritingEditorProps> = ({
+  id,
+  label,
+  hideLabel,
+  text,
+  onChange,
+  maxLength,
+  placeholder,
+  textRef,
+  format,
+  exportTitle,
+  onBeforeExport,
+  footer,
+  toolbarExtra,
+  className
+}) => {
+  const [mobileTab, setMobileTab] = useState<'write' | 'preview'>('write');
+  const applyFormat = useFormatting(textRef, text, onChange);
+
+  return (
+    <div className={className ?? 'flex flex-col min-h-0'}>
+      <div role="toolbar" aria-label="Formatting" className="flex flex-wrap items-center gap-1 pb-1.5">
+        <FormatButtons onFormat={applyFormat} />
+        <span className="flex-1" />
+        <ExportButtons title={exportTitle} text={text} format={format} onBeforeExport={onBeforeExport} />
+        {toolbarExtra}
+      </div>
+
+      {/* On a phone the two halves are tabs; from tablet width they sit side by side */}
+      <div className="md:hidden flex gap-1 pt-2" role="group" aria-label="Show">
+        {(['write', 'preview'] as const).map((t) => (
+          <button
+            key={t}
+            type="button"
+            aria-pressed={mobileTab === t}
+            onClick={() => setMobileTab(t)}
+            className={`flex-1 min-h-[44px] rounded-md text-sm font-medium capitalize cursor-pointer ${
+              mobileTab === t ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900' : 'text-zinc-700 dark:text-zinc-300 bg-zinc-100 dark:bg-zinc-800'
+            }`}
+          >
+            {t}
+          </button>
+        ))}
+      </div>
+
+      <div className="flex-1 min-h-0 grid md:grid-cols-2 gap-0 md:divide-x divide-zinc-200 dark:divide-zinc-800">
+        <div className={`${mobileTab === 'write' ? 'flex' : 'hidden'} md:flex flex-col min-h-0 pt-3 md:py-3 md:pr-3`}>
+          <label htmlFor={id} className={hideLabel ? 'sr-only' : 'block pb-1 text-xs font-medium text-zinc-700 dark:text-zinc-300'}>
+            {label}
+          </label>
+          <textarea
+            id={id}
+            ref={textRef}
+            value={text}
+            onChange={(e) => onChange(e.target.value)}
+            maxLength={maxLength}
+            spellCheck
+            placeholder={placeholder}
+            className="flex-1 min-h-[320px] w-full resize-y rounded-lg border border-zinc-200 dark:border-zinc-700 bg-surface-light dark:bg-zinc-900 p-3 text-sm leading-relaxed text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-500 dark:placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-blue-500"
+          />
+          {footer}
+        </div>
+        <div className={`${mobileTab === 'preview' ? 'block' : 'hidden'} md:block overflow-y-auto min-h-0 pt-3 md:py-3 md:pl-3`} data-testid="draft-preview">
+          {text.trim() === '' ? <p className="text-sm text-zinc-600 dark:text-zinc-400">The preview shows here as you write.</p> : <MiniMarkdown text={text} format={format} />}
+        </div>
+      </div>
+    </div>
+  );
+};

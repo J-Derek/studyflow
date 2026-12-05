@@ -8,14 +8,12 @@ import { LIMITS } from '../utils/limits';
 import { kindOf } from '../utils/kinds';
 import { MAX_DRAFT_BODY } from '../services/firestoreMappers';
 import { useDraftText } from '../lib/useDraftText';
-import { useFormatting } from '../lib/useFormatting';
 import { navigate } from '../lib/route';
 import { useAccountDataReady } from '../lib/useAccountDataReady';
 import { AssignmentModal } from './AssignmentModal';
 import { WritingSpace } from './WritingSpace';
+import { WritingEditor } from './WritingEditor';
 import { KindBadge } from './KindBadge';
-import { FormatButtons } from './FormatToolbar';
-import { ExportButtons } from './ExportButtons';
 import { celebrate } from './CelebrateBurst';
 import { DANGER_ICON } from '../utils/dangerStyles';
 
@@ -227,7 +225,6 @@ const NotesEditor: React.FC<{ assignment: Assignment; registerFlush: (f: () => v
 }) => {
   const { text, change, flush, status, wordCount } = useDraftText(assignment.id);
   const areaRef = useRef<HTMLTextAreaElement>(null);
-  const format = useFormatting(areaRef, text, change);
   const boxId = useId();
   useEffect(() => registerFlush(flush), [flush, registerFlush]);
   // The notes box grows with the text, so the page is the only thing that scrolls (a box with its own scroll inside a scrolling page is hard to use on a phone).
@@ -242,31 +239,29 @@ const NotesEditor: React.FC<{ assignment: Assignment; registerFlush: (f: () => v
     <section aria-labelledby={`${boxId}-h`} className="space-y-2">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 id={`${boxId}-h`} className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
-          <label htmlFor={boxId}>Notes</label>
+          Notes
         </h2>
         <p aria-live="polite" data-testid="notes-status" className="text-xs text-zinc-600 dark:text-zinc-400 tabular-nums">
           {status === 'saving' ? 'Saving…' : 'Saved'} · {wordCount} {wordCount === 1 ? 'word' : 'words'}
         </p>
       </div>
-      <div role="toolbar" aria-label="Formatting and export" className="flex flex-wrap items-center gap-1">
-        <FormatButtons onFormat={format} />
-        <span className="flex-1" />
-        <ExportButtons title={assignment.title} text={text} onBeforeExport={flush} />
-        <button type="button" ref={fullScreenButton} onClick={onFullScreen} className={button}>
-          <Maximize2 className="h-4 w-4" aria-hidden="true" />
-          Full screen
-        </button>
-      </div>
-      <textarea
+      <WritingEditor
         id={boxId}
-        ref={areaRef}
-        value={text}
-        onChange={(e) => change(e.target.value)}
+        label="Notes"
+        hideLabel
+        text={text}
+        onChange={change}
         maxLength={MAX_DRAFT_BODY}
-        spellCheck
-        rows={14}
         placeholder="What the lecturer said, page numbers, your draft. Use the buttons above for headings, bold, italic and lists."
-        className="w-full min-h-[280px] resize-y rounded-lg border border-zinc-200 dark:border-zinc-700 bg-surface-light dark:bg-zinc-900 p-3 text-sm leading-relaxed text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-500 dark:placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-blue-500"
+        textRef={areaRef}
+        exportTitle={assignment.title}
+        onBeforeExport={flush}
+        toolbarExtra={
+          <button type="button" ref={fullScreenButton} onClick={onFullScreen} className={button}>
+            <Maximize2 className="h-4 w-4" aria-hidden="true" />
+            Full screen
+          </button>
+        }
       />
     </section>
   );

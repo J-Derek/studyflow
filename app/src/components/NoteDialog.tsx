@@ -6,9 +6,9 @@ import type { Note } from '../types';
 import { useDialog } from '../lib/useDialog';
 import { NOTE_FORMAT } from '../utils/miniMarkdown';
 import { ExportButtons } from './ExportButtons';
-import { FormatButtons } from './FormatToolbar';
-import { useFormatting } from '../lib/useFormatting';
 import { MiniMarkdown } from './MiniMarkdown';
+import { WritingEditor } from './WritingEditor';
+import { wordCountOf } from '../utils/wordCount';
 import { NoteAttachments } from './NoteAttachments';
 import { NotePdfs } from './NotePdfs';
 
@@ -50,8 +50,6 @@ export const NoteDialog: React.FC<NoteDialogProps> = ({ note, defaultCourse, onS
   const [pinned, setPinned] = useState(note?.pinned ?? false);
   const [askDiscard, setAskDiscard] = useState(false);
   const bodyRef = useRef<HTMLTextAreaElement>(null);
-  // The same formatting buttons as the writing space for assignments.
-  const format = useFormatting(bodyRef, body, (next) => setBody(next.slice(0, NOTE_BODY_MAX)));
 
   const dirty =
     mode === 'edit' && (title !== (note?.title ?? '') || body !== (note?.body ?? '') || course !== (note?.course ?? defaultCourse ?? '') || pinned !== (note?.pinned ?? false));
@@ -182,29 +180,23 @@ export const NoteDialog: React.FC<NoteDialogProps> = ({ note, defaultCourse, onS
                 <span>Pin to the top</span>
               </label>
 
-              <div className="space-y-1">
-                <label htmlFor="note-body" className="block text-xs font-medium text-zinc-700 dark:text-zinc-300">
-                  Note
-                </label>
-                <div role="toolbar" aria-label="Formatting" className="flex flex-wrap items-center gap-1 -ml-1">
-                  <FormatButtons onFormat={format} />
-                </div>
-                <textarea
-                  id="note-body"
-                  ref={bodyRef}
-                  rows={12}
-                  value={body}
-                  maxLength={NOTE_BODY_MAX}
-                  placeholder="Write here. Use the buttons for headings, bold, italic and lists. A link to slides or a reading becomes clickable when you view the note."
-                  onChange={(e) => setBody(e.target.value)}
-                  className={`${field} py-2 min-h-[50dvh] resize-y`}
-                />
-                {body.length > NOTE_BODY_MAX * 0.8 && (
-                  <p className="text-xs text-zinc-600 dark:text-zinc-400 tabular-nums">
-                    {body.length.toLocaleString()} of {NOTE_BODY_MAX.toLocaleString()} characters
+              <WritingEditor
+                id="note-body"
+                label="Note"
+                text={body}
+                onChange={(next) => setBody(next.slice(0, NOTE_BODY_MAX))}
+                maxLength={NOTE_BODY_MAX}
+                placeholder="Write here. Use the buttons for headings, bold, italic and lists. A link to slides or a reading becomes clickable when you view the note."
+                textRef={bodyRef}
+                format={NOTE_FORMAT}
+                exportTitle={title || 'Note'}
+                footer={
+                  <p className="pt-1 text-xs text-zinc-600 dark:text-zinc-400 tabular-nums">
+                    {wordCountOf(body)} {wordCountOf(body) === 1 ? 'word' : 'words'}
+                    {body.length > NOTE_BODY_MAX * 0.8 ? ` · ${body.length.toLocaleString()} of ${NOTE_BODY_MAX.toLocaleString()} characters` : ''}
                   </p>
-                )}
-              </div>
+                }
+              />
 
               {askDiscard && (
                 <div role="alert" className="rounded-lg border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/30 p-3 space-y-2">
