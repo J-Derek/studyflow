@@ -49,16 +49,16 @@ for (const [label, width, height] of [['desktop', 1280, 800], ['phone', 375, 800
 
     // a real PDF is kept and listed
     await note.locator('input[type=file][aria-label="Choose PDF files"]').setInputFiles({ name: 'week3-slides.pdf', mimeType: 'application/pdf', buffer: PDF });
-    await expect(note.getByRole('button', { name: /week3-slides\.pdf/ })).toBeVisible();
+    await expect(note.getByTitle('Open week3-slides.pdf')).toBeVisible();
 
     // still there after a reload (it is stored on the device)
     await page.reload();
-    await expect(page.getByRole('dialog').getByRole('button', { name: /week3-slides\.pdf/ })).toBeVisible();
+    await expect(page.getByRole('dialog').getByTitle('Open week3-slides.pdf')).toBeVisible();
 
     // removing it asks first, and leaves the note alone
     await page.getByRole('button', { name: /Remove week3-slides\.pdf/ }).click();
     await page.getByRole('alertdialog').getByRole('button', { name: 'Remove PDF' }).click();
-    await expect(page.getByRole('button', { name: /week3-slides\.pdf/ })).toHaveCount(0);
+    await expect(page.getByTitle('Open week3-slides.pdf')).toHaveCount(0);
     await expect(page.getByRole('heading', { name: 'Week 3: contract law' })).toBeVisible();
     await context.close();
   });
