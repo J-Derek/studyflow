@@ -77,7 +77,8 @@ export function getTabFromPath(path: string): AppTab {
   if (clean === '/timer') return 'timer';
   // "Grades" became "Courses"; the old address (bookmarks, links, the sitemap) still lands on the right page.
   if (clean === '/courses' || clean === '/grades') return 'courses';
-  if (clean === '/notes') return 'notes';
+  // A note's own page (/notes/<id>, or /notes/new) belongs to the Notes tab.
+  if (clean === '/notes' || /^\/notes\/[^/]+$/.test(clean)) return 'notes';
   if (/^\/s\/[^/]+$/.test(clean)) return 'shared';
   const legal = LEGAL_TABS.find((t) => clean === `/${t}`);
   if (legal) return legal;

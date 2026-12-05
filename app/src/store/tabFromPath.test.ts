@@ -13,6 +13,12 @@ describe('getTabFromPath', () => {
     expect(getTabFromPath('/notes')).toBe('notes');
   });
 
+  it("gives a note's own page (/notes/<id> and /notes/new) to the Notes tab", () => {
+    expect(getTabFromPath('/notes/new')).toBe('notes');
+    expect(getTabFromPath('/notes/abc123')).toBe('notes');
+    expect(getTabFromPath('/notes/abc/more')).toBe('notfound');
+  });
+
   it('says "notfound" for any other address instead of quietly showing Today', () => {
     expect(getTabFromPath('/nope')).toBe('notfound');
     expect(getTabFromPath('/assignments/123/more')).toBe('notfound');

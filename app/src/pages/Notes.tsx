@@ -14,6 +14,7 @@ import { plural } from '../utils/formatters';
 import { confirmAction } from '../lib/confirm';
 import { SelectCheck, SelectionBar, SelectToggle } from '../components/BulkSelect';
 import { groupByCourse } from '../utils/courses';
+import { navigate, NEW_NOTE, noteIdFromPath, notePath, usePath } from '../lib/route';
 
 const formatDate = (iso: string) => {
   const d = new Date(iso);
@@ -22,6 +23,9 @@ const formatDate = (iso: string) => {
 
 /** A deleted note's PDFs (kept on this device only) go once Undo is no longer offered. */
 const dropFiles = (gone: Note[]) => gone.forEach((n) => deleteFilesForNote(n.id).catch(() => undefined));
+
+/** Opens a note (or a new one, with null) as its own page. The list is remembered so Back returns to it. */
+const openPage = (id: string | null) => navigate(notePath(id), { state: { fromNotesList: true } });
 
 /** About four lines of a note, fading out when there is more, so a long note never runs down the page. */
 const Preview: React.FC<{ text: string }> = ({ text }) => {
@@ -48,8 +52,10 @@ export const NotesPage: React.FC = () => {
     setViewState(v);
     saveNotesView(v);
   };
-  // null: closed. { id: null }: writing a new note. { id }: reading or editing that note.
-  const [open, setOpen] = useState<{ id: string | null } | null>(null);
+  // A note is its own full-screen page: /notes/<id> to read or edit it, /notes/new to write one. Back and a refresh both work.
+  // null: the list. { id: null }: writing a new note. { id }: reading or editing that note.
+  const routeNote = noteIdFromPath(usePath());
+  const open: { id: string | null } | null = routeNote === null ? null : routeNote === NEW_NOTE ? { id: null } : { id: routeNote };
   // The last deleted note (or the last batch deleted together) stays recoverable for a few seconds, with one Undo.
   const [justDeleted, setJustDeleted] = useState<Note[]>([]);
   // null: not selecting. Otherwise the ids ticked for deleting together.
@@ -98,7 +104,11 @@ export const NotesPage: React.FC = () => {
   // If the note being read is deleted somewhere else, the dialog goes away instead of turning into a blank new note.
   const dialogOpen = open !== null && (open.id === null || openNote !== null);
 
-  const close = () => setOpen(null);
+  // Back to the list: the browser's Back when the note was opened from the list, otherwise the list replaces this address.
+  const close = () => {
+    if (window.history.state?.fromNotesList) window.history.back();
+    else navigate('/notes', { replace: true });
+  };
 
   // Only ticked notes still in the list count (a search may have hidden some, another device may have deleted some).
   const chosen = selected ? visible.filter((n) => selected.has(n.id)) : [];
@@ -124,7 +134,7 @@ export const NotesPage: React.FC = () => {
   const requestOpen = useStudyFlowStore((s) => s.requestOpen);
   useEffect(() => {
     if (pendingOpen?.kind !== 'note') return;
-    setOpen({ id: pendingOpen.id });
+    openPage(pendingOpen.id);
     requestOpen(null);
   }, [pendingOpen, requestOpen]);
 
@@ -161,7 +171,7 @@ export const NotesPage: React.FC = () => {
           </div>
           <button
             type="button"
-            onClick={() => setOpen({ id: null })}
+            onClick={() => openPage(null)}
             className="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 rounded-lg bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 text-sm font-medium cursor-pointer"
           >
             <Plus className="h-4 w-4" aria-hidden="true" />
@@ -221,7 +231,7 @@ export const NotesPage: React.FC = () => {
           </p>
           <button
             type="button"
-            onClick={() => setOpen({ id: null })}
+            onClick={() => openPage(null)}
             className="inline-flex items-center gap-2 min-h-[44px] px-4 rounded-lg bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 text-sm font-medium cursor-pointer"
           >
             <Plus className="h-4 w-4" aria-hidden="true" />
@@ -241,7 +251,7 @@ export const NotesPage: React.FC = () => {
               <button
                 type="button"
                 inert={!!selected}
-                onClick={() => setOpen({ id: n.id })}
+                onClick={() => openPage(n.id)}
                 className={`w-full h-full flex flex-col items-start justify-start text-left pr-24 rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-surface-light dark:bg-surface-dark hover:border-zinc-400 dark:hover:border-zinc-600 transition-colors cursor-pointer ${
                   view === 'list' ? 'px-4 py-3' : 'p-4'
                 }`}
@@ -329,6 +339,7 @@ export const NotesPage: React.FC = () => {
       {dialogOpen && (
         <NoteDialog
           key={open?.id ?? 'new'}
+          fullPage
           note={openNote}
           onClose={close}
           onSave={(data, keepOpen) => {

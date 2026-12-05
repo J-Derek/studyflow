@@ -1,15 +1,24 @@
 import { useCallback, useEffect, useState } from 'react';
+import { Paperclip } from 'lucide-react';
 import { auth } from '../lib/firebase';
 
 // Files are stored by the Worker (see docs/R2-UPLOADS.md). Only signed-in students can use them.
 const FILES_URL = (import.meta.env.VITE_FILES_API_URL as string | undefined) ?? '';
 const MAX_MB = 10;
 const MAX_FILES = 40;
+// The full list lives in the attach button's title and aria-label, so the screen stays short.
+const ACCEPTED_LIST =
+  'PDF, Word (.docx, .doc), PowerPoint (.pptx, .ppt), Excel (.xlsx, .xls), OpenDocument (.odt, .odp, .ods), text (.txt, .md, .csv), RTF, and PNG, JPG, WebP or GIF images';
+const ATTACH_NOTE = `${ACCEPTED_LIST}. Each file can be up to ${MAX_MB} MB, and you can keep up to ${MAX_FILES} files. Files with macros, programs, scripts, HTML, ZIP archives and password-protected files are refused. Attachments are private to you and are not included in shared links.`;
+// Types the browser can show in a new tab. Other types (Word, PowerPoint, Excel, OpenDocument, RTF) are downloaded instead.
+const OPENS_IN_TAB = new Set(['application/pdf', 'image/png', 'image/jpeg', 'image/webp', 'image/gif', 'text/plain']);
+const canOpenInTab = (type: string) => OPENS_IN_TAB.has(type.split(';')[0]!.trim());
 
 interface Attachment {
   id: string;
   name: string;
   size: number;
+  type: string;
 }
 
 const kb = (bytes: number) => (bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`);
@@ -67,10 +76,11 @@ export const NoteAttachments: React.FC<{ noteId: string }> = ({ noteId }) => {
     }
   };
 
+  const fetchFile = async (f: Attachment) => (await request(`/files/${f.id}`)).blob();
+
   const download = async (f: Attachment) => {
     try {
-      const res = await request(`/files/${f.id}`);
-      const url = URL.createObjectURL(await res.blob());
+      const url = URL.createObjectURL(await fetchFile(f));
       const a = document.createElement('a');
       a.href = url;
       a.download = f.name;
@@ -79,6 +89,33 @@ export const NoteAttachments: React.FC<{ noteId: string }> = ({ noteId }) => {
     } catch (err) {
       setError((err as Error).message);
     }
+  };
+
+  // The tab is opened on the click itself (a tab opened later is blocked), then pointed at the file once it has loaded.
+  // Word, PowerPoint, Excel and other types cannot be shown by the browser, so they download as before.
+  const open = (f: Attachment) => {
+    if (!canOpenInTab(f.type)) {
+      void download(f);
+      return;
+    }
+    setError('');
+    const tab = window.open('', '_blank');
+    fetchFile(f)
+      .then((blob) => {
+        const url = URL.createObjectURL(new Blob([blob], { type: f.type.split(';')[0] }));
+        if (!tab) {
+          URL.revokeObjectURL(url);
+          setError('Your browser blocked the new tab. Allow pop-ups for this site, or use Download.');
+          return;
+        }
+        tab.location.href = url;
+        // Let the new tab load the file before the address is released.
+        window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+      })
+      .catch((err: Error) => {
+        tab?.close();
+        setError(err.message);
+      });
   };
 
   const remove = async (f: Attachment) => {
@@ -92,15 +129,20 @@ export const NoteAttachments: React.FC<{ noteId: string }> = ({ noteId }) => {
 
   return (
     <section aria-label="Attachments" className="space-y-2">
-      <p className="text-xs text-zinc-600 dark:text-zinc-400">
-        You can attach PDF, Word (.docx, .doc), PowerPoint (.pptx, .ppt), Excel (.xlsx, .xls), OpenDocument (.odt, .odp, .ods), text (.txt, .md, .csv), RTF, and PNG, JPG, WebP or GIF images. Each file can be up to {MAX_MB} MB, and you can keep up to {MAX_FILES} files. Files with macros, programs, scripts, HTML, ZIP archives and password-protected files are refused, because they can run code or cannot be checked. Attachments are private to you and are not included in shared links.
-      </p>
       {files.length > 0 && (
         <ul className="space-y-1">
           {files.map((f) => (
             <li key={f.id} className="flex flex-wrap items-center gap-2 text-sm">
               <span className="min-w-0 break-all">{f.name}</span>
               <span className="text-xs text-zinc-600 dark:text-zinc-400">{kb(f.size)}</span>
+              <button
+                type="button"
+                onClick={() => open(f)}
+                title={canOpenInTab(f.type) ? `Open ${f.name} in a new tab` : `Word, PowerPoint, Excel and similar files download instead of opening`}
+                className="min-h-[44px] px-2 text-blue-700 dark:text-blue-300 underline cursor-pointer"
+              >
+                Open
+              </button>
               <button type="button" onClick={() => void download(f)} className="min-h-[44px] px-2 text-blue-700 dark:text-blue-300 underline cursor-pointer">
                 Download
               </button>
@@ -111,10 +153,16 @@ export const NoteAttachments: React.FC<{ noteId: string }> = ({ noteId }) => {
           ))}
         </ul>
       )}
-      <label className="inline-flex min-h-[44px] items-center px-3 rounded-lg border border-zinc-300 dark:border-zinc-600 text-sm font-medium cursor-pointer">
+      <p className="text-xs text-zinc-600 dark:text-zinc-400">PDF, Word, PowerPoint, Excel, images. Max {MAX_MB} MB each.</p>
+      <label
+        title={ATTACH_NOTE}
+        className="inline-flex min-h-[44px] items-center gap-2 px-3 rounded-lg border border-zinc-300 dark:border-zinc-600 text-sm font-medium cursor-pointer"
+      >
+        <Paperclip className="h-4 w-4" aria-hidden="true" />
         {busy ? 'Uploading…' : 'Attach file'}
         <input
           type="file"
+          aria-label={`Attach file. ${ATTACH_NOTE}`}
           accept=".pdf,.docx,.doc,.pptx,.ppt,.xlsx,.xls,.odt,.odp,.ods,.txt,.md,.csv,.rtf,.png,.jpg,.jpeg,.webp,.gif"
           className="sr-only"
           disabled={busy || files.length >= MAX_FILES}

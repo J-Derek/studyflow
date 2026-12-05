@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { CoursePicker } from './CoursePicker';
-import { BookOpen, Maximize2, Minimize2, Pencil, Pin, PinOff, Trash2, X } from 'lucide-react';
+import { ArrowLeft, BookOpen, Maximize2, Minimize2, Pencil, Pin, PinOff, Trash2, X } from 'lucide-react';
 import type { Note } from '../types';
 import { useDialog } from '../lib/useDialog';
 import { NOTE_FORMAT } from '../utils/miniMarkdown';
@@ -26,6 +27,8 @@ interface NoteDialogProps {
   onDelete: (note: Note) => void;
   onTogglePin: (note: Note) => void;
   onClose: () => void;
+  /** Shown as its own full-screen page (the Notes page uses this), not as a pop-up. */
+  fullPage?: boolean;
 }
 
 const field =
@@ -37,7 +40,7 @@ const formatDate = (iso: string) => {
 };
 
 /** Reads a note (with clickable links) or edits one. A new note opens straight in the editor. */
-export const NoteDialog: React.FC<NoteDialogProps> = ({ note, defaultCourse, onSave, onDelete, onTogglePin, onClose }) => {
+export const NoteDialog: React.FC<NoteDialogProps> = ({ note, defaultCourse, onSave, onDelete, onTogglePin, onClose, fullPage = false }) => {
   const [mode, setMode] = useState<'view' | 'edit'>(note ? 'view' : 'edit');
   const [title, setTitle] = useState(note?.title ?? '');
   const [body, setBody] = useState(note?.body ?? '');
@@ -127,10 +130,14 @@ export const NoteDialog: React.FC<NoteDialogProps> = ({ note, defaultCourse, onS
     );
   }
 
-  return (
+  const node = (
     <div
-      className={`fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center ${isFull ? 'p-0' : 'p-4'}`}
-      onClick={isFull ? undefined : requestClose}
+      className={
+        fullPage
+          ? 'fixed inset-0 z-50 bg-surface-light dark:bg-surface-dark overflow-y-auto'
+          : `fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center ${isFull ? 'p-0' : 'p-4'}`
+      }
+      onClick={isFull || fullPage ? undefined : requestClose}
     >
       <div
         ref={dialogRef}
@@ -139,10 +146,13 @@ export const NoteDialog: React.FC<NoteDialogProps> = ({ note, defaultCourse, onS
         aria-labelledby="note-dialog-title"
         onClick={(e) => e.stopPropagation()}
         data-fullscreen={isFull || undefined}
+        data-fullpage={fullPage || undefined}
         className={`bg-surface-light dark:bg-surface-dark overflow-y-auto ${
-          isFull
-            ? `w-full h-[100dvh] flex flex-col ${sheet ? 'gap-2 p-3 overflow-hidden' : 'gap-4 p-4 md:p-8'}`
-            : 'w-full max-w-xl max-h-[calc(100dvh-2rem)] border border-zinc-200 dark:border-zinc-800 rounded-xl shadow-2xl p-5 space-y-4'
+          fullPage && !isFull
+            ? 'w-full min-h-[100dvh] max-w-3xl mx-auto space-y-4 p-4 sm:p-6 md:p-8'
+            : isFull
+              ? `w-full h-[100dvh] flex flex-col ${sheet ? 'gap-2 p-3 overflow-hidden' : 'gap-4 p-4 md:p-8'}`
+              : 'w-full max-w-xl max-h-[calc(100dvh-2rem)] border border-zinc-200 dark:border-zinc-800 rounded-xl shadow-2xl p-5 space-y-4'
         }`}
       >
         {sheet ? (
@@ -168,17 +178,29 @@ export const NoteDialog: React.FC<NoteDialogProps> = ({ note, defaultCourse, onS
           </div>
         ) : (
         <div className="flex items-start justify-between gap-3">
+          {fullPage && (
+            <button
+              type="button"
+              onClick={requestClose}
+              className="min-h-[44px] px-2 -ml-2 -mt-1 inline-flex items-center gap-1.5 rounded-lg text-sm font-medium text-zinc-800 dark:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer shrink-0"
+            >
+              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+              <span>Back to notes</span>
+            </button>
+          )}
           <h2 id="note-dialog-title" className="text-base font-semibold text-zinc-900 dark:text-zinc-50 break-words min-w-0">
             {mode === 'edit' ? (note ? 'Edit note' : 'New note') : note?.title}
           </h2>
-          <button
-            type="button"
-            onClick={requestClose}
-            aria-label="Close"
-            className="min-h-[44px] min-w-[44px] -mt-2 -mr-2 flex items-center justify-center rounded-md text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer"
-          >
-            <X className="h-4 w-4" aria-hidden="true" />
-          </button>
+          {!fullPage && (
+            <button
+              type="button"
+              onClick={requestClose}
+              aria-label="Close"
+              className="min-h-[44px] min-w-[44px] -mt-2 -mr-2 flex items-center justify-center rounded-md text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer"
+            >
+              <X className="h-4 w-4" aria-hidden="true" />
+            </button>
+          )}
         </div>
         )}
 
@@ -370,4 +392,6 @@ export const NoteDialog: React.FC<NoteDialogProps> = ({ note, defaultCourse, onS
       </div>
     </div>
   );
+  // A full page is drawn on the document body, so no animated parent can shift or clip it.
+  return fullPage ? createPortal(node, document.body) : node;
 };
