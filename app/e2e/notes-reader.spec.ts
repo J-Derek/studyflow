@@ -56,8 +56,9 @@ for (const [label, width, height] of [['desktop', 1280, 800], ['phone', 375, 800
     await expect(reader.getByRole('alert')).toHaveCount(0);
 
     // still there after a reload (it is stored on the device)
+    // the note page is still open after a reload: its address is /notes/<id>, and the list is behind it
     await page.reload();
-    await page.getByRole('button', { name: /Week 3: contract law/ }).first().click();
+    await expect(page.getByRole('dialog').getByRole('button', { name: 'Read full screen' })).toBeVisible();
     await page.getByRole('dialog').getByRole('button', { name: 'Read full screen' }).click();
     await page.getByRole('dialog').getByRole('button', { name: /week3-slides\.pdf.*tap to read/ }).click();
     await expect(page.locator('iframe[title="week3-slides.pdf"]')).toBeVisible();
