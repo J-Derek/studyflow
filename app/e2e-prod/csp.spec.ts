@@ -77,18 +77,20 @@ test('the production build runs with the policy enforced: theme script, boot, no
   await page.waitForFunction(() => !!(window as unknown as Partial<W>).__store?.getState().userId);
   await expect(page.locator('html')).toHaveClass(/dark/);
 
-  // A note with a PDF: the reader shows it in a frame on a blob: address.
+  // A note with a PDF: opening it shows it in a new tab on a blob: address.
   await page.evaluate(() =>
     (window as unknown as W).__store.getState().addNote({ title: 'CSP note', body: 'Slides: https://example.com/a.pdf.', course: '', pinned: false })
   );
   await page.goto(`${base}/notes`);
   await page.waitForFunction(() => !!(window as unknown as Partial<W>).__store?.getState().userId);
   await page.getByRole('button', { name: /CSP note/ }).first().click();
-  await page.getByRole('button', { name: 'Read full screen' }).click();
-  await page.locator('input[type=file]').setInputFiles({ name: 'slides.pdf', mimeType: 'application/pdf', buffer: PDF });
-  await page.getByRole('button', { name: /slides\.pdf.*tap to read/ }).click();
-  await expect(page.locator('iframe[title="slides.pdf"]')).toBeVisible({ timeout: 15_000 });
-  expect(await page.locator('iframe[title="slides.pdf"]').getAttribute('src')).toMatch(/^blob:/);
+  await page.locator('input[type=file][aria-label="Choose PDF files"]').setInputFiles({ name: 'slides.pdf', mimeType: 'application/pdf', buffer: PDF });
+  await expect(page.getByTitle('Open slides.pdf')).toBeVisible({ timeout: 15_000 });
+  const tabPromise = page.waitForEvent('popup');
+  await page.getByTitle('Open slides.pdf').click();
+  const tab = await tabPromise;
+  await expect.poll(() => tab.url(), { timeout: 15_000 }).toMatch(/^blob:/);
+  await tab.close();
 
   // Sign in through the emulator's pop-up, then open the account dialog.
   await page.goto(`${base}/`);
