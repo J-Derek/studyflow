@@ -91,6 +91,7 @@ test('the course comes from a dropdown, work and notes group under it, and delet
 
   // Delete the other from inside the course
   await page.locator('[data-course="CS 301"]').click();
+  await page.getByRole('button', { name: 'Course options' }).click();
   await page.getByRole('button', { name: 'Delete course' }).click();
   await expect(confirm).toContainText('Delete CS 301?');
   await confirm.getByRole('button', { name: 'Delete course' }).click();

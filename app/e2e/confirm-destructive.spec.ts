@@ -30,6 +30,7 @@ test('deleting a course asks first: Cancel and Escape keep it, the dialog is acc
   await page.locator('[data-course="CS 301"]').click();
   const del = page.getByRole('button', { name: 'Delete course CS 301' });
 
+  await page.getByRole('button', { name: 'Course options' }).click();
   await del.click();
   await expect(confirmDialog(page)).toHaveAccessibleName('Delete CS 301?');
   await expect(confirmDialog(page).getByRole('button', { name: 'Cancel' })).toBeFocused();
@@ -42,11 +43,13 @@ test('deleting a course asks first: Cancel and Escape keep it, the dialog is acc
   await expect(confirmDialog(page)).toHaveCount(0);
   expect((await state(page)).grades.map((g) => g.courseCode)).toContain('CS 301');
 
+  await page.getByRole('button', { name: 'Course options' }).click();
   await del.click();
   await page.keyboard.press('Escape');
   await expect(confirmDialog(page)).toHaveCount(0);
   expect((await state(page)).grades.map((g) => g.courseCode)).toContain('CS 301');
 
+  await page.getByRole('button', { name: 'Course options' }).click();
   await del.click();
   await confirmDialog(page).getByRole('button', { name: 'Delete course' }).click();
   await expect.poll(async () => (await state(page)).grades.map((g) => g.courseCode)).toEqual(['LAW 101']);

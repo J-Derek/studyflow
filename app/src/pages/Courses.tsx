@@ -1,143 +1,232 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ArrowLeft, BookOpen, Clock, NotebookPen, Plus, Trash2 } from 'lucide-react';
+import { ArrowLeft, BookOpen, ChevronRight, LayoutGrid, List, MoreHorizontal, NotebookPen, Plus, Trash2 } from 'lucide-react';
 import { useStudyFlowStore } from '../store/studyFlowStore';
 import { courseSummary, newCourseFromCode, unlistedCourses } from '../utils/courses';
-import { gradeLabel, targetLabel } from '../utils/gradingScale';
+import { gradeLabel, targetLabel, type GradingScale } from '../utils/gradingScale';
 import { getDaysRemaining, plural } from '../utils/formatters';
 import { kindOf, CLASS_TYPE_META } from '../utils/kinds';
+import { readCoursesView, saveCoursesView, type CoursesView } from '../utils/coursesView';
+import { useIsPhone } from '../lib/useIsPhone';
 import { KindBadge } from '../components/KindBadge';
 import { confirmAction } from '../lib/confirm';
 import { NoteDialog } from '../components/NoteDialog';
+import { AssignmentModal } from '../components/AssignmentModal';
 import { deleteFilesForNote } from '../lib/localFiles';
 import type { CourseGrade } from '../types';
+import type { CourseSummary } from '../utils/courses';
 import { AddCourseDialog, CourseGrades, GpaStrip } from './Grades';
 import { SelectCheck, SelectionBar, SelectToggle } from '../components/BulkSelect';
-import { DANGER_BUTTON } from '../utils/dangerStyles';
 
 /** Deleting a course never deletes its work or notes: they keep their course text and show under Other. */
 const KEEPS_ITEMS = 'Its grades go with it. Its work, classes and notes stay, under Other.';
 
 const DAY = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const SURFACE = 'rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-surface-light dark:bg-surface-dark';
+const MUTED = 'text-zinc-600 dark:text-zinc-400';
+const SECONDARY_BUTTON =
+  'inline-flex items-center gap-1.5 min-h-[44px] px-3 rounded-lg border border-zinc-300 dark:border-zinc-600 text-xs font-medium text-zinc-800 dark:text-zinc-100 cursor-pointer hover:bg-zinc-50 dark:hover:bg-zinc-800';
 
 function useSummaries(courses: CourseGrade[]) {
   const { assignments, sessions, notes } = useStudyFlowStore();
   return useMemo(() => new Map(courses.map((c) => [c.id, courseSummary(c, { assignments, sessions, notes })])), [courses, assignments, sessions, notes]);
 }
 
-/** Everything for one course on one screen: work to do, its grades, its classes and its notes. Empty classes and notes are one line each. */
+/** The grade so far, with its letter or class where the scale names one; null before anything is graded. */
+function standingOf(pct: number | null, scale: GradingScale): string | null {
+  if (pct === null) return null;
+  return `${pct.toFixed(1)}%${scale === 'uk' || scale === 'ke' ? ` ${gradeLabel(scale, pct)}` : ''}`;
+}
+
+/** What is due, in one line: the count and the next deadline. */
+const dueLine = (s: CourseSummary) =>
+  s.pending.length === 0 ? 'Nothing due' : `${s.pending.length} to do${s.nextDeadline ? ` · next: ${s.nextDeadline.title}, ${getDaysRemaining(s.nextDeadline.dueDate).label}` : ''}`;
+
+const ColorDot: React.FC<{ color: string; className?: string }> = ({ color, className = 'h-2.5 w-2.5' }) => (
+  <span aria-hidden="true" className={`shrink-0 rounded-full ${className}`} style={{ backgroundColor: color }} />
+);
+
+const Standing: React.FC<{ text: string }> = ({ text }) => (
+  <span className="shrink-0 px-2 py-0.5 rounded-md text-xs tabular-nums font-semibold bg-zinc-100 dark:bg-zinc-800 text-zinc-800 dark:text-zinc-200">{text}</span>
+);
+
+/** One part of a course: a heading with its count and one action, then its content or a short empty line. */
+const Section: React.FC<{ title: string; count?: number; action?: React.ReactNode; empty: string | false; children?: React.ReactNode }> = ({
+  title,
+  count,
+  action,
+  empty,
+  children
+}) => (
+  <section aria-label={title} className={`${SURFACE} px-4 pb-4`}>
+    <div className="flex items-center justify-between gap-2 min-h-[56px]">
+      <h3 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+        {title}
+        {count !== undefined && count > 0 && <span className={`ml-1.5 font-normal tabular-nums ${MUTED}`}>{count}</span>}
+      </h3>
+      {action}
+    </div>
+    {empty ? <p className={`text-sm ${MUTED}`}>{empty}</p> : children}
+  </section>
+);
+
+/** The rare course actions sit behind one button (Delete today; grading is edited under Grades), so the page stays calm. */
+const CourseMenu: React.FC<{ course: CourseGrade; onDeleted: () => void }> = ({ course, onDeleted }) => {
+  const deleteCourseGrade = useStudyFlowStore((s) => s.deleteCourseGrade);
+  const [open, setOpen] = useState(false);
+  return (
+    <div
+      className="relative"
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOpen(false);
+      }}
+      onKeyDown={(e) => {
+        if (e.key === 'Escape' && open) {
+          e.stopPropagation();
+          setOpen(false);
+        }
+      }}
+    >
+      <button
+        type="button"
+        aria-label="Course options"
+        aria-expanded={open}
+        onClick={() => setOpen((o) => !o)}
+        className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] rounded-lg text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer"
+      >
+        <MoreHorizontal className="h-5 w-5" aria-hidden="true" />
+      </button>
+      {open && (
+        <div className={`absolute right-0 top-full mt-1 z-20 min-w-[12rem] p-1 shadow-lg ${SURFACE}`}>
+          <button
+            type="button"
+            aria-label={`Delete course ${course.courseCode}`}
+            onClick={async () => {
+              setOpen(false); // closed whatever the answer, so the next tap on the options button always opens it
+              if (await confirmAction({ title: `Delete ${course.courseCode}?`, body: KEEPS_ITEMS, confirmLabel: 'Delete course' })) {
+                deleteCourseGrade(course.id);
+                onDeleted();
+              }
+            }}
+            className="w-full flex items-center gap-2 min-h-[44px] px-3 rounded-md text-sm text-zinc-800 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer"
+          >
+            <Trash2 className="h-4 w-4" aria-hidden="true" /> Delete course
+          </button>
+        </div>
+      )}
+    </div>
+  );
+};
+
+/** One course on one screen: its standing at the top, then deadlines, notes, grades and classes, each with one action. */
 const CourseDetail: React.FC<{ course: CourseGrade; onBack: () => void }> = ({ course, onBack }) => {
   const summary = useSummaries([course]).get(course.id)!;
-  const { notes, addNote, updateNote, deleteNote, deleteCourseGrade } = useStudyFlowStore();
+  const { notes, addNote, updateNote, deleteNote } = useStudyFlowStore();
   const scale = useStudyFlowStore((s) => s.user.gradingScale) ?? 'us4';
+  const [adding, setAdding] = useState(false);
   // null: closed. { id: null }: new note for this course. { id }: reading or editing that note.
   const [noteOpen, setNoteOpen] = useState<{ id: string | null } | null>(null);
   const openNote = noteOpen?.id ? notes.find((n) => n.id === noteOpen.id) ?? null : null;
   const noteDialogOpen = noteOpen !== null && (noteOpen.id === null || openNote !== null);
+  const standing = standingOf(summary.gradePct, scale);
   return (
-    <div data-testid="course-detail" className="space-y-5">
-      <button
-        type="button"
-        onClick={onBack}
-        className="inline-flex items-center gap-1.5 min-h-[44px] -ml-2 px-2 text-sm text-zinc-700 dark:text-zinc-300 hover:text-zinc-900 dark:hover:text-zinc-100 cursor-pointer"
-      >
-        <ArrowLeft className="h-4 w-4" aria-hidden="true" /> All courses
-      </button>
-      <div>
-        <h2 className="font-display text-2xl font-semibold text-zinc-900 dark:text-zinc-50 [overflow-wrap:anywhere]">
-          {course.courseCode} {course.courseName.toUpperCase() !== course.courseCode && <span className="font-normal text-zinc-700 dark:text-zinc-300">{course.courseName}</span>}
-        </h2>
-        <p className="text-sm text-zinc-600 dark:text-zinc-400 tabular-nums">
-          {plural(course.credits, 'credit')} · target {targetLabel(scale, course.targetLetter)} · {summary.gradePct === null ? 'no grades yet' : `${summary.gradePct.toFixed(1)}% so far${scale === 'uk' || scale === 'ke' ? `, ${gradeLabel(scale, summary.gradePct)}` : ''}`}
-        </p>
-      </div>
-
-      <section aria-label="Work still to do" className="space-y-2">
-        <h3 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">To do ({summary.pending.length})</h3>
-        {summary.pending.length === 0 ? (
-          <p className="text-sm text-zinc-600 dark:text-zinc-400">Nothing to do for this course. Add exams, tests and readings from Today or Assignments.</p>
-        ) : (
-          <ul className="divide-y divide-zinc-200/70 dark:divide-zinc-800/70 rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-surface-light dark:bg-surface-dark">
-            {summary.pending.map((a) => (
-              <li key={a.id} className="flex items-center gap-2 px-3 py-2.5 min-h-[44px] text-sm">
-                <span className="flex-1 min-w-0 text-zinc-900 dark:text-zinc-100 [overflow-wrap:anywhere]">{a.title}</span>
-                {kindOf(a) !== 'assignment' && <KindBadge kind={kindOf(a)} />}
-                <span className="tabular-nums text-xs text-zinc-600 dark:text-zinc-400 shrink-0">{getDaysRemaining(a.dueDate).label}</span>
-              </li>
-            ))}
-          </ul>
-        )}
-        {summary.done.length > 0 && <p className="text-xs text-zinc-600 dark:text-zinc-400">{summary.done.length} finished.</p>}
-      </section>
-
-      <section aria-label="Grades" className="space-y-2">
-        <h3 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">Grades</h3>
-        <CourseGrades course={course} />
-      </section>
-
-      {summary.classes.length === 0 ? (
-        <p className="text-sm text-zinc-600 dark:text-zinc-400">Classes: none in the timetable for this course.</p>
-      ) : (
-        <section aria-label="Classes" className="space-y-2">
-          <h3 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">Classes ({summary.classes.length})</h3>
-          <ul className="space-y-1">
-            {summary.classes.map((s) => (
-              <li key={s.id} className="flex items-center gap-2 text-sm text-zinc-800 dark:text-zinc-200">
-                <Clock className="h-3.5 w-3.5 text-zinc-600 dark:text-zinc-400" aria-hidden="true" />
-                <span className="tabular-nums">{DAY[s.dayOfWeek]}{s.date ? ` ${s.date}` : ''} {s.startTime} - {s.endTime}</span>
-                <span className="text-zinc-600 dark:text-zinc-400">· {CLASS_TYPE_META[s.type]?.label ?? s.type}</span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-
-      <section aria-label="Notes" className="space-y-2">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">Notes ({summary.notes.length})</h3>
-          <button
-            type="button"
-            onClick={() => setNoteOpen({ id: null })}
-            className="inline-flex items-center gap-1.5 min-h-[44px] px-3 rounded-lg border border-zinc-300 dark:border-zinc-600 text-xs font-medium text-zinc-800 dark:text-zinc-100 cursor-pointer hover:bg-zinc-50 dark:hover:bg-zinc-800"
-          >
-            <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>New note for this course</span>
-          </button>
-        </div>
-        {summary.notes.length === 0 ? (
-          <p className="text-sm text-zinc-600 dark:text-zinc-400">No notes filed under this course yet.</p>
-        ) : (
-          <ul className="space-y-1">
-            {summary.notes.map((n) => (
-              <li key={n.id}>
-                <button
-                  type="button"
-                  onClick={() => setNoteOpen({ id: n.id })}
-                  className="inline-flex items-center gap-2 min-h-[44px] text-sm text-blue-700 dark:text-blue-300 underline underline-offset-2 cursor-pointer text-left [overflow-wrap:anywhere]"
-                >
-                  <NotebookPen className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /> {n.title}
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-
-      <div className="pt-2 border-t border-zinc-200/80 dark:border-zinc-800/80">
+    <div data-testid="course-detail" className="space-y-4">
+      <div className="flex items-center justify-between gap-2">
         <button
           type="button"
-          onClick={async () => {
-            if (await confirmAction({ title: `Delete ${course.courseCode}?`, body: KEEPS_ITEMS, confirmLabel: 'Delete course' })) {
-              deleteCourseGrade(course.id);
-              onBack();
-            }
-          }}
-          aria-label={`Delete course ${course.courseCode}`}
-          className={`inline-flex items-center gap-1.5 min-h-[44px] px-3 rounded-lg text-sm font-medium cursor-pointer ${DANGER_BUTTON}`}
+          onClick={onBack}
+          className="inline-flex items-center gap-1.5 min-h-[44px] -ml-2 px-2 text-sm text-zinc-700 dark:text-zinc-300 hover:text-zinc-900 dark:hover:text-zinc-100 cursor-pointer"
         >
-          <Trash2 className="h-4 w-4" aria-hidden="true" /> Delete course
+          <ArrowLeft className="h-4 w-4" aria-hidden="true" /> All courses
         </button>
+        <CourseMenu course={course} onDeleted={onBack} />
       </div>
 
+      <div className={`${SURFACE} p-4 flex items-start justify-between gap-4`}>
+        <div className="min-w-0 space-y-1">
+          <h2 className="flex items-center gap-2.5 font-display text-2xl font-semibold text-zinc-900 dark:text-zinc-50 [overflow-wrap:anywhere]">
+            <ColorDot color={course.color} className="h-3 w-3" />
+            <span>
+              {course.courseCode} {course.courseName.toUpperCase() !== course.courseCode && <span className="font-normal text-zinc-700 dark:text-zinc-300">{course.courseName}</span>}
+            </span>
+          </h2>
+          <p className={`text-sm tabular-nums ${MUTED}`}>
+            {plural(course.credits, 'credit')} · target {targetLabel(scale, course.targetLetter)}
+          </p>
+        </div>
+        <div className="shrink-0 text-right">
+          <span className="block text-2xl font-semibold tabular-nums text-zinc-900 dark:text-zinc-50">{standing ?? '—'}</span>
+          <span className={`block text-xs ${MUTED}`}>{standing ? 'so far' : 'No grades yet'}</span>
+        </div>
+      </div>
+
+      <Section
+        title="Deadlines"
+        count={summary.pending.length}
+        empty={summary.pending.length === 0 && 'Nothing due.'}
+        action={
+          <button type="button" onClick={() => setAdding(true)} aria-label="Add deadline for this course" className={SECONDARY_BUTTON}>
+            <Plus className="h-3.5 w-3.5" aria-hidden="true" /> Add deadline
+          </button>
+        }
+      >
+        <ul className="divide-y divide-zinc-200/70 dark:divide-zinc-800/70">
+          {summary.pending.map((a) => (
+            <li key={a.id} className="flex items-center gap-2 py-2.5 min-h-[44px] text-sm">
+              <span className="flex-1 min-w-0 text-zinc-900 dark:text-zinc-100 [overflow-wrap:anywhere]">{a.title}</span>
+              {kindOf(a) !== 'assignment' && <KindBadge kind={kindOf(a)} />}
+              <span className={`tabular-nums text-xs shrink-0 ${MUTED}`}>{getDaysRemaining(a.dueDate).label}</span>
+            </li>
+          ))}
+        </ul>
+      </Section>
+      {summary.done.length > 0 && <p className={`-mt-2 px-1 text-xs ${MUTED}`}>{summary.done.length} finished</p>}
+
+      <Section
+        title="Notes"
+        count={summary.notes.length}
+        empty={summary.notes.length === 0 && 'No notes yet.'}
+        action={
+          <button type="button" onClick={() => setNoteOpen({ id: null })} aria-label="New note for this course" className={SECONDARY_BUTTON}>
+            <Plus className="h-3.5 w-3.5" aria-hidden="true" /> New note
+          </button>
+        }
+      >
+        <ul className="divide-y divide-zinc-200/70 dark:divide-zinc-800/70">
+          {summary.notes.map((n) => (
+            <li key={n.id}>
+              <button
+                type="button"
+                onClick={() => setNoteOpen({ id: n.id })}
+                className="w-full flex items-center gap-2 min-h-[44px] py-2 text-left text-sm text-zinc-900 dark:text-zinc-100 hover:underline underline-offset-2 cursor-pointer [overflow-wrap:anywhere]"
+              >
+                <NotebookPen className={`h-4 w-4 shrink-0 ${MUTED}`} aria-hidden="true" />
+                <span className="flex-1 min-w-0">{n.title}</span>
+                <ChevronRight className={`h-4 w-4 shrink-0 ${MUTED}`} aria-hidden="true" />
+              </button>
+            </li>
+          ))}
+        </ul>
+      </Section>
+
+      <Section title="Grades" empty={false}>
+        <CourseGrades course={course} />
+      </Section>
+
+      <Section title="Classes" count={summary.classes.length} empty={summary.classes.length === 0 && 'None in the timetable.'}>
+        <ul className="space-y-1">
+          {summary.classes.map((s) => (
+            <li key={s.id} className="flex flex-wrap items-center gap-x-2 min-h-[32px] text-sm text-zinc-800 dark:text-zinc-200">
+              <span className="tabular-nums">
+                {DAY[s.dayOfWeek]}
+                {s.date ? ` ${s.date}` : ''} {s.startTime} - {s.endTime}
+              </span>
+              <span className={MUTED}>· {CLASS_TYPE_META[s.type]?.label ?? s.type}</span>
+            </li>
+          ))}
+        </ul>
+      </Section>
+
+      <AssignmentModal isOpen={adding} onClose={() => setAdding(false)} initialCourse={course.courseCode} />
       {noteDialogOpen && (
         <NoteDialog
           key={noteOpen?.id ?? `new-${course.id}`}
@@ -167,8 +256,8 @@ const CourseDetail: React.FC<{ course: CourseGrade; onBack: () => void }> = ({ c
 };
 
 /**
- * Courses: the GPA at the top, then one compact row per course (what is to do, the next deadline, the grade so far). Tap a row for the
- * whole course, including its grades. Courses that need work are listed first when there is a mix.
+ * Courses: the GPA at the top, then each course as a row (List) or a card (Grid) with only what a student needs to decide: code and name,
+ * what is due next, and the grade so far once something is graded. Courses with work to do come first. Tap one for the whole course.
  */
 export const CoursesPage: React.FC = () => {
   const { grades, assignments, sessions, notes, addCourseGrade, deleteCourseGrade } = useStudyFlowStore();
@@ -177,6 +266,13 @@ export const CoursesPage: React.FC = () => {
   const scale = useStudyFlowStore((s) => s.user.gradingScale) ?? 'us4';
   const [openId, setOpenId] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
+  const isPhone = useIsPhone();
+  const [chosenView, setChosenView] = useState<CoursesView | null>(readCoursesView);
+  const view: CoursesView = chosenView ?? (isPhone ? 'list' : 'grid');
+  const setView = (v: CoursesView) => {
+    setChosenView(v);
+    saveCoursesView(v);
+  };
   const summaries = useSummaries(grades);
   const open = grades.find((c) => c.id === openId) ?? null;
   // A course picked in the search palette opens here.
@@ -204,75 +300,46 @@ export const CoursesPage: React.FC = () => {
 
   if (open) return <div className="space-y-6 animate-fade-in pb-16"><CourseDetail course={open} onBack={() => setOpenId(null)} /></div>;
 
+  // Courses with work to do first, each group in the order the student added them.
   const rows = grades.map((c) => ({ course: c, s: summaries.get(c.id)! }));
-  const needsWork = rows.filter((r) => r.s.pending.length > 0);
-  const upToDate = rows.filter((r) => r.s.pending.length === 0);
-  const grouped = needsWork.length > 0 && upToDate.length > 0;
-
-  const renderGroup = (heading: string, items: typeof rows) => (
-    <div className="space-y-2">
-      {grouped && <h2 className="text-xs font-semibold uppercase tracking-wide text-zinc-600 dark:text-zinc-400">{heading}</h2>}
-      <ul className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2.5">
-        {items.map(({ course: c, s }) => (
-          <li key={c.id} className="relative rounded-xl">
-            <button
-              type="button"
-              inert={!!selected}
-              onClick={() => setOpenId(c.id)}
-              data-course={c.courseCode}
-              className="w-full min-h-[44px] flex items-center gap-3 text-left p-3.5 rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-surface-light dark:bg-surface-dark hover:border-zinc-400 dark:hover:border-zinc-600 transition-colors cursor-pointer"
-            >
-              <span className="min-w-0 flex-1 space-y-0.5">
-                <span className="line-clamp-2 text-sm font-semibold text-zinc-900 dark:text-zinc-50 [overflow-wrap:anywhere]">
-                  {c.courseCode} {c.courseName.toUpperCase() !== c.courseCode && <span className="font-normal text-zinc-600 dark:text-zinc-400">{c.courseName}</span>}
-                </span>
-                <span className="block text-xs text-zinc-700 dark:text-zinc-300 tabular-nums [overflow-wrap:anywhere]">
-                  {s.pending.length === 0 ? 'Nothing to do' : `${s.pending.length} to do`}
-                  {s.nextDeadline ? ` · next: ${s.nextDeadline.title}, ${getDaysRemaining(s.nextDeadline.dueDate).label}` : ''}
-                </span>
-              </span>
-              <span className="shrink-0 px-2 py-0.5 rounded text-xs tabular-nums font-semibold bg-zinc-100 dark:bg-zinc-800 text-zinc-800 dark:text-zinc-200 border border-zinc-200 dark:border-zinc-700">
-                {s.gradePct === null ? 'No grades yet' : `${s.gradePct.toFixed(1)}%${scale === 'uk' || scale === 'ke' ? ` ${gradeLabel(scale, s.gradePct)}` : ''}`}
-              </span>
-            </button>
-            {selected && (
-              <SelectCheck
-                label={`Select course ${c.courseCode}`}
-                checked={selected.has(c.id)}
-                onChange={() =>
-                  setSelected((prev) => {
-                    const next = new Set(prev);
-                    if (next.has(c.id)) next.delete(c.id);
-                    else next.add(c.id);
-                    return next;
-                  })
-                }
-                corner="right"
-              />
-            )}
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
+  const ordered = [...rows.filter((r) => r.s.pending.length > 0), ...rows.filter((r) => r.s.pending.length === 0)];
+  const grid = view === 'grid';
 
   return (
     <div className="space-y-6 animate-fade-in pb-16">
-      <div className="flex items-end justify-between gap-3">
-        <div className="space-y-1 min-w-0">
-          <h1 className="sr-only md:not-sr-only text-3xl md:text-4xl font-semibold text-zinc-900 dark:text-zinc-50 tracking-tight">Courses</h1>
-          <p className="hidden md:block text-sm text-zinc-600 dark:text-zinc-400">Each course with its work, its grades, classes and notes.</p>
-        </div>
-        <div className="flex shrink-0 items-center gap-2">
-        {grades.length > 0 && !selected && <SelectToggle onClick={() => setSelected(new Set())} />}
-        <button
-          type="button"
-          onClick={() => setAdding(true)}
-          className="min-h-[44px] shrink-0 flex items-center gap-1.5 px-3 rounded-md bg-zinc-900 dark:bg-zinc-100 hover:bg-zinc-800 dark:hover:bg-white/90 text-white dark:text-zinc-900 text-xs font-medium shadow-2xs transition-transform active:scale-95"
-        >
-          <Plus className="h-3 w-3" aria-hidden="true" />
-          <span>Add course</span>
-        </button>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="sr-only md:not-sr-only text-3xl md:text-4xl font-semibold text-zinc-900 dark:text-zinc-50 tracking-tight">Courses</h1>
+        <div className="flex flex-1 md:flex-none flex-wrap items-center justify-end gap-2">
+          {grades.length > 0 && !selected && (
+            <>
+              <SelectToggle onClick={() => setSelected(new Set())} />
+              <div role="group" aria-label="Courses view" className={`flex items-center gap-0.5 p-0.5 ${SURFACE.replace('rounded-xl', 'rounded-lg')}`}>
+                {(['list', 'grid'] as const).map((v) => (
+                  <button
+                    key={v}
+                    type="button"
+                    aria-pressed={view === v}
+                    aria-label={v === 'list' ? 'List' : 'Grid'}
+                    title={v === 'list' ? 'List' : 'Grid'}
+                    onClick={() => setView(v)}
+                    className={`inline-flex items-center justify-center min-h-[44px] min-w-[44px] md:min-h-[36px] md:min-w-[36px] rounded-md transition-colors cursor-pointer ${
+                      view === v ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900' : 'text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800'
+                    }`}
+                  >
+                    {v === 'list' ? <List className="h-4 w-4" aria-hidden="true" /> : <LayoutGrid className="h-4 w-4" aria-hidden="true" />}
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
+          <button
+            type="button"
+            onClick={() => setAdding(true)}
+            className="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 rounded-lg bg-zinc-900 dark:bg-zinc-100 hover:bg-zinc-800 dark:hover:bg-white/90 text-white dark:text-zinc-900 text-sm font-medium cursor-pointer"
+          >
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            <span>Add course</span>
+          </button>
         </div>
       </div>
 
@@ -288,14 +355,14 @@ export const CoursesPage: React.FC = () => {
 
       {unlisted.length > 0 && (
         <div data-testid="unlisted-courses" className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-sm text-zinc-700 dark:text-zinc-300">
-          <p className="min-w-0 [overflow-wrap:anywhere]">Not courses yet: {unlisted.join(', ')}.</p>
+          <p className="min-w-0 [overflow-wrap:anywhere]">Not courses yet: {unlisted.join(', ')}</p>
           <button
             type="button"
             onClick={() => {
               // Each one becomes a course named by its code, with the same starting set-up as Add course (rename it later in the course list).
               for (const code of unlisted) addCourseGrade(newCourseFromCode(code));
             }}
-            className="min-h-[44px] px-3 rounded-lg border border-zinc-300 dark:border-zinc-600 text-xs font-medium text-zinc-800 dark:text-zinc-100 cursor-pointer hover:bg-zinc-50 dark:hover:bg-zinc-800"
+            className={SECONDARY_BUTTON}
           >
             Add these courses
           </button>
@@ -305,28 +372,92 @@ export const CoursesPage: React.FC = () => {
       {grades.length > 0 ? (
         <>
           <GpaStrip />
-          <div data-testid="course-list" className="space-y-5">
-            {needsWork.length > 0 && renderGroup('Needs attention', needsWork)}
-            {upToDate.length > 0 && renderGroup('Up to date', upToDate)}
-          </div>
+          <ul
+            data-testid="course-list"
+            data-view={view}
+            className={grid ? 'grid grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] gap-3' : `${SURFACE} divide-y divide-zinc-200/70 dark:divide-zinc-800/70 overflow-hidden`}
+          >
+            {ordered.map(({ course: c, s }) => {
+              const standing = standingOf(s.gradePct, scale);
+              return (
+                <li key={c.id} className="relative rounded-xl">
+                  {grid ? (
+                    <button
+                      type="button"
+                      inert={!!selected}
+                      onClick={() => setOpenId(c.id)}
+                      data-course={c.courseCode}
+                      className={`w-full h-full min-h-[44px] flex flex-col gap-3 p-4 text-left hover:border-zinc-400 dark:hover:border-zinc-600 transition-colors cursor-pointer ${SURFACE}`}
+                    >
+                      <span className="flex items-start justify-between gap-2 w-full">
+                        <span className="min-w-0 space-y-0.5">
+                          <span className="flex items-center gap-2 text-base font-semibold text-zinc-900 dark:text-zinc-50 [overflow-wrap:anywhere]">
+                            <ColorDot color={c.color} />
+                            {c.courseCode}
+                          </span>
+                          {c.courseName.toUpperCase() !== c.courseCode && <span className={`block line-clamp-2 text-sm ${MUTED} [overflow-wrap:anywhere]`}>{c.courseName}</span>}
+                        </span>
+                        {standing && !selected && <Standing text={standing} />}
+                      </span>
+                      <span className="mt-auto w-full pt-3 border-t border-zinc-200/70 dark:border-zinc-800/70 text-xs text-zinc-700 dark:text-zinc-300 tabular-nums [overflow-wrap:anywhere]">
+                        {dueLine(s)}
+                      </span>
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      inert={!!selected}
+                      onClick={() => setOpenId(c.id)}
+                      data-course={c.courseCode}
+                      className="w-full min-h-[56px] flex items-center gap-3 px-4 py-3 text-left hover:bg-zinc-50 dark:hover:bg-zinc-800/50 transition-colors cursor-pointer focus-visible:outline-offset-[-2px]"
+                    >
+                      <ColorDot color={c.color} />
+                      <span className="min-w-0 flex-1 space-y-0.5">
+                        <span className="block line-clamp-2 text-sm font-semibold text-zinc-900 dark:text-zinc-50 [overflow-wrap:anywhere]">
+                          {c.courseCode} {c.courseName.toUpperCase() !== c.courseCode && <span className={`font-normal ${MUTED}`}>{c.courseName}</span>}
+                        </span>
+                        <span className="block text-xs text-zinc-700 dark:text-zinc-300 tabular-nums [overflow-wrap:anywhere]">{dueLine(s)}</span>
+                      </span>
+                      {!selected && (
+                        <>
+                          {standing && <Standing text={standing} />}
+                          <ChevronRight className={`h-4 w-4 shrink-0 ${MUTED}`} aria-hidden="true" />
+                        </>
+                      )}
+                    </button>
+                  )}
+                  {selected && (
+                    <SelectCheck
+                      label={`Select course ${c.courseCode}`}
+                      checked={selected.has(c.id)}
+                      onChange={() =>
+                        setSelected((prev) => {
+                          const next = new Set(prev);
+                          if (next.has(c.id)) next.delete(c.id);
+                          else next.add(c.id);
+                          return next;
+                        })
+                      }
+                      corner="right"
+                    />
+                  )}
+                </li>
+              );
+            })}
+          </ul>
         </>
       ) : (
-        <div className="p-8 rounded-xl border border-dashed border-zinc-300 dark:border-zinc-700 bg-surface-light dark:bg-surface-dark text-center">
-          <BookOpen className="h-8 w-8 text-zinc-600 dark:text-zinc-400 mx-auto mb-2" aria-hidden="true" />
-          <h2 className="text-xs font-medium text-zinc-800 dark:text-zinc-200">No courses yet</h2>
-          <p className="text-xs text-zinc-600 dark:text-zinc-400 max-w-sm mx-auto mt-0.5">
-            Add your classes and course grade weights to calculate your cumulative GPA and simulate target final exam scores.
-          </p>
-          <div className="mt-3">
-            <button
-              type="button"
-              onClick={() => setAdding(true)}
-              className="px-3.5 py-1.5 min-h-[44px] rounded-lg bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 text-xs font-medium hover:bg-zinc-800 dark:hover:bg-white/90 transition shadow-2xs cursor-pointer inline-flex items-center gap-1.5"
-            >
-              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Add your first course</span>
-            </button>
-          </div>
+        <div className="p-8 rounded-xl border border-dashed border-zinc-300 dark:border-zinc-700 bg-surface-light dark:bg-surface-dark text-center space-y-3">
+          <BookOpen className={`h-8 w-8 mx-auto ${MUTED}`} aria-hidden="true" />
+          <h2 className="text-sm font-medium text-zinc-800 dark:text-zinc-200">No courses yet</h2>
+          <button
+            type="button"
+            onClick={() => setAdding(true)}
+            className="inline-flex items-center gap-1.5 min-h-[44px] px-4 rounded-lg bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 text-sm font-medium hover:bg-zinc-800 dark:hover:bg-white/90 cursor-pointer"
+          >
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            <span>Add your first course</span>
+          </button>
         </div>
       )}
 
