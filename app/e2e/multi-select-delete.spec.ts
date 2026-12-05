@@ -132,3 +132,24 @@ test('at 360px the selection bar sits under the header, covers no card and makes
     for (const b of await bar.getByRole('button').all()) expect((await b.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   }
 });
+
+test('assignments: mark 2 of 3 done at once, with no question, and one Undo puts both back', async ({ page }) => {
+  await ready(page, '/assignments');
+  await page.evaluate(() => {
+    const s = (window as unknown as W).__store.getState();
+    for (const t of ['Still to do', 'Essay', 'Lab report']) s.addAssignment({ title: t, course: 'CS 101', dueDate: '2030-01-15', priority: 'medium', status: 'pending', progress: 0 });
+  });
+  const statuses = () =>
+    page.evaluate(() =>
+      Object.fromEntries((window as unknown as { __store: { getState: () => { assignments: { title: string; status: string }[] } } }).__store.getState().assignments.map((a) => [a.title, a.status]))
+    );
+  await page.getByRole('button', { name: 'Select', exact: true }).click();
+  await page.getByRole('checkbox', { name: 'Select assignment Essay' }).check();
+  await page.getByRole('checkbox', { name: 'Select assignment Lab report' }).check();
+  await page.getByRole('toolbar', { name: 'Selection' }).getByRole('button', { name: 'Mark done' }).click();
+  await expect(page.getByTestId('confirm-dialog')).toHaveCount(0);
+  expect(await statuses()).toEqual({ 'Still to do': 'pending', Essay: 'completed', 'Lab report': 'completed' });
+  await expect(page.getByRole('status').filter({ hasText: 'Marked 2 assignments done' })).toBeVisible();
+  await page.getByRole('button', { name: 'Undo' }).click();
+  expect(await statuses()).toEqual({ 'Still to do': 'pending', Essay: 'pending', 'Lab report': 'pending' });
+});
