@@ -44,23 +44,21 @@ export const NotePdfs: React.FC<{ noteId: string }> = ({ noteId }) => {
     }
   };
 
-  // The tab is opened on the click (a tab opened later is blocked), then pointed at the file.
+  // Read the file first (a local read, well within the browser's click allowance), then open the tab straight on it.
+  // An empty tab opened before the read could be left blank if the read failed.
   const open = async (meta: LocalFileMeta) => {
     setError('');
-    const tab = window.open('', '_blank');
     try {
       const blob = await getFileBlob(meta.id);
       if (!blob) {
-        tab?.close();
         setError('That file is no longer on this device.');
         await refresh();
         return;
       }
       const url = URL.createObjectURL(blob);
-      if (tab) tab.location.href = url;
+      window.open(url, '_blank');
       window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
     } catch {
-      tab?.close();
       setError('Could not open that file.');
     }
   };
