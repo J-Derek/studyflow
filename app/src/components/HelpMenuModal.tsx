@@ -309,7 +309,8 @@ export const HelpMenuModal: React.FC<HelpMenuModalProps> = ({ isOpen, onClose })
                   </button>
 
                   <button
-                    onClick={() => {
+                    onClick={async () => {
+                      if (!(await confirmAction({ title: 'Remove the sample data?', body: 'The sample assignments, classes and courses go, with any changes you made to them. Your own work stays.', confirmLabel: 'Remove sample data' }))) return;
                       clearSampleData();
                       setIsSandboxSuccess('Sample data removed.');
                       setTimeout(() => setIsSandboxSuccess(null), 3000);
