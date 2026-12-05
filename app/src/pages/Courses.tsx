@@ -61,7 +61,7 @@ const Section: React.FC<{ title: string; icon: LucideIcon; count?: number; actio
   empty,
   children
 }) => (
-  <section aria-label={title} className={`${SURFACE} px-4 pb-4 sf-enter`}>
+  <section aria-label={title} className={`${SURFACE} px-4 pb-4`}>
     <div className="flex items-center justify-between gap-2 min-h-[56px]">
       <h3 className="flex items-center gap-2 text-sm font-semibold text-zinc-900 dark:text-zinc-100">
         <Icon className={`h-4 w-4 shrink-0 ${MUTED}`} aria-hidden="true" />
