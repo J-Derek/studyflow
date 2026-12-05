@@ -3,8 +3,8 @@ import { auth } from '../lib/firebase';
 
 // Files are stored by the Worker (see docs/R2-UPLOADS.md). Only signed-in students can use them.
 const FILES_URL = (import.meta.env.VITE_FILES_API_URL as string | undefined) ?? '';
-const MAX_MB = 5;
-const MAX_FILES = 25;
+const MAX_MB = 10;
+const MAX_FILES = 40;
 
 interface Attachment {
   id: string;
@@ -93,7 +93,7 @@ export const NoteAttachments: React.FC<{ noteId: string }> = ({ noteId }) => {
   return (
     <section aria-label="Attachments" className="space-y-2">
       <p className="text-xs text-zinc-600 dark:text-zinc-400">
-        Attach PDF, PNG, JPG, WebP or text files. Each file can be up to {MAX_MB} MB, and you can keep up to {MAX_FILES} files. Attachments are private to you and are not included in shared links.
+        You can attach PDF, Word (.docx, .doc), PowerPoint (.pptx, .ppt), Excel (.xlsx, .xls), OpenDocument (.odt, .odp, .ods), text (.txt, .md, .csv), RTF, and PNG, JPG, WebP or GIF images. Each file can be up to {MAX_MB} MB, and you can keep up to {MAX_FILES} files. Files with macros, programs, scripts, HTML, ZIP archives and password-protected files are refused, because they can run code or cannot be checked. Attachments are private to you and are not included in shared links.
       </p>
       {files.length > 0 && (
         <ul className="space-y-1">
@@ -115,7 +115,7 @@ export const NoteAttachments: React.FC<{ noteId: string }> = ({ noteId }) => {
         {busy ? 'Uploading…' : 'Attach file'}
         <input
           type="file"
-          accept=".pdf,.png,.jpg,.jpeg,.webp,.txt,application/pdf,image/png,image/jpeg,image/webp,text/plain"
+          accept=".pdf,.docx,.doc,.pptx,.ppt,.xlsx,.xls,.odt,.odp,.ods,.txt,.md,.csv,.rtf,.png,.jpg,.jpeg,.webp,.gif"
           className="sr-only"
           disabled={busy || files.length >= MAX_FILES}
           onChange={(e) => {

@@ -1,4 +1,5 @@
-import { AuthError, ALLOWED_TYPES, CONTENT_TYPES, MAX_FILE_BYTES, checkQuota, firebaseKeys, objectKey, sniffType, verifyIdToken } from './files';
+import { AuthError, MAX_FILE_BYTES, checkQuota, firebaseKeys, objectKey, verifyIdToken } from './files';
+import { KINDS, detectKind, type Kind } from './fileTypes';
 
 // Passes the Firebase sign-in helper paths on to Firebase, the same job the rewrites do in app/vercel.json.
 const FIREBASE_ORIGIN = 'https://studyflow-app-8f038.firebaseapp.com';
@@ -23,6 +24,14 @@ export interface Env {
   };
   ASSETS: { fetch(request: Request): Promise<Response> };
 }
+
+const decodeName = (raw: string | null) => {
+  try {
+    return decodeURIComponent(raw ?? 'file');
+  } catch {
+    return 'file';
+  }
+};
 
 const json = (body: unknown, status = 200, extra: Record<string, string> = {}) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', ...extra } });
@@ -75,7 +84,7 @@ const summary = (o: R2ObjectLike) => ({
   id: o.key.split('/').pop(),
   name: o.customMetadata?.name ?? 'file',
   size: o.size,
-  type: o.httpMetadata?.contentType ?? 'application/octet-stream',
+  type: KINDS[o.customMetadata?.kind as Kind]?.type ?? 'application/octet-stream',
   noteId: o.customMetadata?.noteId ?? ''
 });
 
@@ -119,26 +128,21 @@ async function handleFiles(request: Request, env: Env): Promise<Response> {
     if (declared > MAX_FILE_BYTES) return fail(`Each file can be up to ${MAX_FILE_BYTES / 1024 / 1024} MB.`, 413);
     const bytes = await readLimited(request.body, MAX_FILE_BYTES);
     if (bytes === null) return fail(`Each file can be up to ${MAX_FILE_BYTES / 1024 / 1024} MB.`, 413);
-    const type = sniffType(bytes);
-    if (!type) return fail(`Only ${ALLOWED_TYPES.join(', ')} files can be attached.`, 415);
+    const found = detectKind(bytes, decodeName(request.headers.get('X-File-Name')));
+    if ('error' in found) return fail(found.error, 415);
+    const kind: Kind = found.kind;
     const existing = await listUserFiles(env, uid);
     const used = { count: existing.length, bytes: existing.reduce((sum, o) => sum + o.size, 0) };
     const quotaError = checkQuota(used, bytes.byteLength);
     if (quotaError) return fail(quotaError, 413);
-    let rawName = 'file';
-    try {
-      rawName = decodeURIComponent(request.headers.get('X-File-Name') ?? 'file');
-    } catch {
-      return fail('File name is not valid.', 400);
-    }
     // shortcut: check and write are not atomic, so two uploads at once can pass the quota together; fine for a student's own files, tighten with a Durable Object if abused.
     const fileId = crypto.randomUUID();
-    const name = rawName.replace(/[\\/\r\n"]/g, '_').slice(0, 120) || 'file';
+    const name = decodeName(request.headers.get('X-File-Name')).replace(/[\\/\r\n"]/g, '_').slice(0, 120) || 'file';
     await env.FILES.put(objectKey(uid, fileId), bytes, {
-      httpMetadata: { contentType: CONTENT_TYPES[type] },
-      customMetadata: { name, noteId }
+      httpMetadata: { contentType: KINDS[kind].type },
+      customMetadata: { name, noteId, kind }
     });
-    return json({ id: fileId, name, size: bytes.byteLength, type: CONTENT_TYPES[type], noteId }, 201, cors);
+    return json({ id: fileId, name, size: bytes.byteLength, type: KINDS[kind].type, noteId }, 201, cors);
   }
 
   if (id && !FILE_ID.test(id)) return fail('File not found.', 404);
@@ -147,7 +151,8 @@ async function handleFiles(request: Request, env: Env): Promise<Response> {
     const obj = await env.FILES.get(objectKey(uid, id));
     if (!obj?.body) return fail('File not found.', 404);
     const headers = new Headers(cors);
-    headers.set('Content-Type', obj.httpMetadata?.contentType ?? 'application/octet-stream');
+    // Fixed type for the kind we detected at upload, never the type the client sent.
+    headers.set('Content-Type', KINDS[obj.customMetadata?.kind as Kind]?.type ?? 'application/octet-stream');
     headers.set('Content-Disposition', `attachment; filename*=UTF-8''${encodeURIComponent(obj.customMetadata?.name ?? 'file')}`);
     headers.set('X-Content-Type-Options', 'nosniff');
     headers.set('Cache-Control', 'private, no-store');

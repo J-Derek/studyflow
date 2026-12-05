@@ -2,9 +2,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import worker, { type Env } from './index';
 import { MAX_FILE_BYTES, MAX_FILES_PER_USER } from './files';
 import { certPem, makeToken } from './testdata/tokens';
+import { EXE, PNG, makeZip } from './testdata/fixtures';
 
 const FIREBASE_ORIGIN = 'https://studyflow-app-8f038.firebaseapp.com';
-const PNG = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]);
 
 // Fake R2 bucket: enough of the binding API for the handler.
 function fakeBucket() {
@@ -88,6 +88,11 @@ describe('file API', () => {
     const { id, size, type } = (await up.json()) as { id: string; size: number; type: string };
     expect([size, type]).toEqual([PNG.byteLength, 'image/png']);
 
+    // Word files are served with their own fixed type, and as attachments.
+    const word = makeZip([{ name: 'word/document.xml', data: '<d/>' }]);
+    const docUp = (await call(e, 'POST', '/files?noteId=note2', tokenFor('user-a'), word, { 'X-File-Name': 'essay.docx' })).status;
+    expect(docUp).toBe(201);
+
     const list = (await (await call(e, 'GET', '/files?noteId=note1', tokenFor('user-a'))).json()) as { files: { id: string }[] };
     expect(list.files.map((f) => f.id)).toEqual([id]);
 
@@ -118,16 +123,16 @@ describe('file API', () => {
     const e = env();
     const big = new Uint8Array(MAX_FILE_BYTES + 1);
     big.set(PNG.subarray(0, 8));
-    expect((await call(e, 'POST', '/files?noteId=note1', tokenFor('user-a'), big)).status).toBe(413);
+    expect((await call(e, 'POST', '/files?noteId=note1', tokenFor('user-a'), big, { 'X-File-Name': 'big.png' })).status).toBe(413);
 
     const exe = Uint8Array.from([0x4d, 0x5a, 0x90, 0x00]); // MZ header: a program, not an allowed type
-    const denied = await call(e, 'POST', '/files?noteId=note1', tokenFor('user-a'), exe);
+    const denied = await call(e, 'POST', '/files?noteId=note1', tokenFor('user-a'), EXE, { 'X-File-Name': 'essay.docx' });
     expect(denied.status).toBe(415);
-    expect(((await denied.json()) as { error: string }).error).toMatch(/Only pdf, png, jpg, webp, txt/);
+    expect(((await denied.json()) as { error: string }).error).toMatch(/Programs cannot be attached/);
 
     for (let i = 0; i < MAX_FILES_PER_USER; i++) {
-      expect((await call(e, 'POST', '/files?noteId=note1', tokenFor('user-a'), PNG)).status).toBe(201);
+      expect((await call(e, 'POST', '/files?noteId=note1', tokenFor('user-a'), PNG, { 'X-File-Name': 'pic.png' })).status).toBe(201);
     }
-    expect((await call(e, 'POST', '/files?noteId=note1', tokenFor('user-a'), PNG)).status).toBe(413);
+    expect((await call(e, 'POST', '/files?noteId=note1', tokenFor('user-a'), PNG, { 'X-File-Name': 'pic.png' })).status).toBe(413);
   });
 });

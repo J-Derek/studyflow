@@ -1,43 +1,16 @@
-// Pure helpers for the file upload API: limits, type sniffing, and Firebase ID token checks.
+// Pure helpers for the file upload API: limits, quota, and Firebase ID token checks. File types live in fileTypes.ts.
 
-export const MAX_FILE_BYTES = 5 * 1024 * 1024;
-export const MAX_FILES_PER_USER = 25;
-export const MAX_TOTAL_BYTES_PER_USER = 50 * 1024 * 1024;
-export const ALLOWED_TYPES = ['pdf', 'png', 'jpg', 'webp', 'txt'] as const;
+// All upload limits in one place. Free R2 storage is shared by every student (10 GB-month, see docs/R2-UPLOADS.md).
+export const MAX_FILE_BYTES = 10 * 1024 * 1024;
+export const MAX_FILES_PER_USER = 40;
+export const MAX_TOTAL_BYTES_PER_USER = 100 * 1024 * 1024;
+export const MAX_ZIP_ENTRIES = 2000; // Word, PowerPoint and Excel files are ZIPs; this caps the index we read.
+export const MAX_ZIP_UNCOMPRESSED = 200 * 1024 * 1024; // Declared unpacked total we accept, against zip bombs.
 export const PROJECT_ID = 'studyflow-app-8f038';
 export const FIREBASE_CERTS_URL = 'https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com';
 
 const CLOCK_SKEW_SECONDS = 300;
 
-export const CONTENT_TYPES: Record<string, string> = {
-  pdf: 'application/pdf',
-  png: 'image/png',
-  jpg: 'image/jpeg',
-  webp: 'image/webp',
-  txt: 'text/plain; charset=utf-8'
-};
-
-// Looks at the bytes, never at the Content-Type header or the file name.
-export function sniffType(bytes: Uint8Array): (typeof ALLOWED_TYPES)[number] | null {
-  const starts = (sig: number[], at = 0) => sig.every((b, i) => bytes[at + i] === b);
-  if (starts([0x25, 0x50, 0x44, 0x46, 0x2d])) return 'pdf'; // %PDF-
-  if (starts([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) return 'png';
-  if (starts([0xff, 0xd8, 0xff])) return 'jpg';
-  if (starts([0x52, 0x49, 0x46, 0x46]) && starts([0x57, 0x45, 0x42, 0x50], 8)) return 'webp'; // RIFF....WEBP
-  // Plain text: valid UTF-8 and no NUL bytes in the first 8 KB. Served as text/plain with nosniff.
-  const head = bytes.subarray(0, 8192);
-  if (head.length > 0 && !head.includes(0)) {
-    try {
-      new TextDecoder('utf-8', { fatal: true }).decode(head);
-      return 'txt';
-    } catch {
-      return null;
-    }
-  }
-  return null;
-}
-
-// Returns an error message if the new file would break a limit, otherwise null.
 export function checkQuota(used: { count: number; bytes: number }, newSize: number): string | null {
   if (newSize > MAX_FILE_BYTES) return `Each file can be up to ${MAX_FILE_BYTES / 1024 / 1024} MB.`;
   if (used.count >= MAX_FILES_PER_USER) return `You can keep up to ${MAX_FILES_PER_USER} files. Remove one first.`;
