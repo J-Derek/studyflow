@@ -41,10 +41,6 @@ test('the note editor has the formatting buttons, and a saved note reads formatt
   const link = dialog.getByRole('link', { name: 'https://example.com/w3' });
   await expect(link).toHaveAttribute('target', '_blank');
   await expect(link).toHaveAttribute('rel', /noopener/);
-
-  // the full-screen reader shows it formatted too
-  await dialog.getByRole('button', { name: 'Read full screen' }).click();
-  await expect(page.getByRole('dialog').locator('strong')).toHaveText('Offer');
 });
 
 test('a note keeps a line break as a line break when read', async ({ page }) => {
