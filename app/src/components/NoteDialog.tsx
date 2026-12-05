@@ -59,7 +59,7 @@ export const NoteDialog: React.FC<NoteDialogProps> = ({ note, defaultCourse, onS
 
   // Back from editing an existing note returns to reading it, with the saved text. A new note closes.
   const leaveEdit = () => {
-    if (!note) return onClose();
+    if (!note || mode === 'view') return onClose();
     setTitle(note.title);
     setBody(note.body);
     setCourse(note.course);
@@ -72,7 +72,11 @@ export const NoteDialog: React.FC<NoteDialogProps> = ({ note, defaultCourse, onS
   const dialogRef = useDialog(true, requestClose);
   // Edit from reading: the cursor goes into the text, so typing lands in the note.
   useEffect(() => {
-    if (mode === 'edit' && note) bodyRef.current?.focus();
+    const el = bodyRef.current;
+    if (mode === 'edit' && note && el) {
+      el.focus();
+      el.setSelectionRange(el.value.length, el.value.length);
+    }
   }, [mode, note]);
 
   const save = () => {
@@ -125,7 +129,7 @@ export const NoteDialog: React.FC<NoteDialogProps> = ({ note, defaultCourse, onS
           <div className="mx-auto max-w-3xl flex flex-wrap items-center justify-between gap-1 px-2 sm:px-4 py-1">
             <button type="button" onClick={requestClose} className={`${barButton} -ml-1`}>
               <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-              <span>{mode === 'edit' ? 'Cancel' : 'Back to notes'}</span>
+              <span>{mode === 'edit' ? 'Cancel' : 'Back'}</span>
             </button>
             <div className="flex flex-wrap items-center justify-end gap-1">{actions}</div>
           </div>

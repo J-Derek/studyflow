@@ -30,7 +30,7 @@ for (const [label, width, height] of [['desktop', 1280, 800], ['phone', 375, 800
     await page.getByRole('button', { name: /Week 3: contract law/ }).first().click();
     const note = page.getByRole('dialog', { name: 'Week 3: contract law' });
     await expect(note).toBeVisible();
-    await expect(note.getByRole('heading', { level: 2 })).toHaveText('Week 3: contract law');
+    await expect(note.getByRole('heading', { name: 'Week 3: contract law', exact: true })).toBeVisible();
     await expect(note.getByRole('link', { name: 'https://example.com/week3.pdf' })).toHaveAttribute('target', '_blank');
     await expect(note.getByRole('button', { name: 'Read full screen' })).toHaveCount(0);
 

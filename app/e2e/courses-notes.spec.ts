@@ -40,7 +40,7 @@ test('tapping a note on Courses opens it, and New note for this course pre-fills
   await notesSection.getByRole('button', { name: 'Raft notes' }).click();
   const dialog = page.getByRole('dialog');
   await expect(dialog).toContainText('Leader election');
-  await dialog.getByRole('button', { name: 'Close' }).click();
+  await dialog.getByRole('button', { name: 'Back', exact: true }).click();
   await expect(detail).toBeVisible();
 
   // New note for this course pre-fills the course code and saves into the course.
