@@ -91,6 +91,8 @@ test('on a touch screen a long press on an icon-only button shows its name', asy
   const page = await context.newPage();
   await page.goto('/calendar');
   await ready(page);
+  // a phone opens on Agenda; the week arrows are Week-only
+  await page.getByRole('group', { name: 'Calendar view' }).getByRole('button', { name: 'week' }).click();
   const next = page.getByRole('button', { name: 'Next week', exact: true });
   await next.dispatchEvent('touchstart', { touches: [{ identifier: 1, clientX: 10, clientY: 10 }] });
   await expect(page.getByRole('tooltip')).toHaveText('Next week');
