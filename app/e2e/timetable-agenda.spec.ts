@@ -14,7 +14,9 @@ test('a phone opens the Timetable on Agenda, with today first and no day strip',
   });
   const agenda = page.getByTestId('agenda');
   await expect(agenda).toBeVisible();
-  await expect(agenda.getByText('Today lecture')).toBeVisible();
+  // a weekly class is listed on today and again on the same weekday next week, both inside the 14 days
+  await expect(agenda.getByText('Today lecture')).toHaveCount(2);
+  await expect(agenda.getByTestId('agenda-day').first().getByText('Today lecture')).toBeVisible();
   await expect(agenda.getByText('Today', { exact: true })).toBeVisible();
   await expect(page.getByTestId('day-strip')).toHaveCount(0);
 
