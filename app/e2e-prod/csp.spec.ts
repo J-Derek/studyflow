@@ -67,7 +67,7 @@ const violations = (page: Page) => page.evaluate(() => (window as unknown as W).
 test('the production build runs with the policy enforced: theme script, boot, notes with a PDF, sign-in, account dialog', async ({ page }) => {
   await enforce(page);
   const consoleErrors: string[] = [];
-  page.on('console', (m) => {
+  page.context().on('console', (m) => { // the context also covers the new tab the PDF opens in
     if (m.type() === 'error' && /Content Security Policy|Refused to/i.test(m.text())) consoleErrors.push(m.text());
   });
 
@@ -86,11 +86,15 @@ test('the production build runs with the policy enforced: theme script, boot, no
   await page.getByRole('button', { name: /CSP note/ }).first().click();
   await page.locator('input[type=file][aria-label="Choose PDF files"]').setInputFiles({ name: 'slides.pdf', mimeType: 'application/pdf', buffer: PDF });
   await expect(page.getByTitle('Open slides.pdf')).toBeVisible({ timeout: 15_000 });
+  // The test browser has no PDF viewer, so a blob: PDF opened in a new tab is downloaded instead of shown (real Chrome shows it).
+  // Either way the file must arrive intact, which is what this checks; a CSP block would stop it.
   const tabPromise = page.waitForEvent('popup');
+  const downloadPromise = page.context().waitForEvent('download', { timeout: 15_000 });
   await page.getByTitle('Open slides.pdf').click();
   const tab = await tabPromise;
-  await expect.poll(() => tab.url(), { timeout: 15_000 }).toMatch(/^blob:/);
-  await tab.close();
+  const download = await downloadPromise;
+  expect(readFileSync((await download.path())!).subarray(0, 5).toString()).toBe('%PDF-');
+  await tab.close().catch(() => undefined);
 
   // Sign in through the emulator's pop-up, then open the account dialog.
   await page.goto(`${base}/`);
