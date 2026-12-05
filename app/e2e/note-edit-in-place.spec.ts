@@ -20,7 +20,7 @@ for (const [label, size] of [['desktop', { width: 1280, height: 800 }], ['phone'
 
     // the actions stay at the top of the page, so they are there without scrolling
     await expect(page.getByRole('button', { name: 'Edit', exact: true })).toBeInViewport();
-    await page.getByRole('dialog').evaluate((el) => (el.parentElement!.scrollTop = 300));
+    await page.getByRole('dialog').evaluate((el) => (el.scrollTop = 300));
     await expect(page.getByRole('button', { name: 'Edit', exact: true })).toBeInViewport();
 
     await page.getByRole('button', { name: 'Edit', exact: true }).click();

@@ -113,17 +113,16 @@ export const NoteDialog: React.FC<NoteDialogProps> = ({ note, defaultCourse, onS
     );
 
   const node = (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-surface-light dark:bg-surface-dark">
-      <div
-        ref={dialogRef}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="note-dialog-title"
-        data-fullpage="true"
-        className="mx-auto w-full max-w-3xl min-h-[100dvh] flex flex-col"
-      >
+    <div
+      ref={dialogRef}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="note-dialog-title"
+      data-fullpage="true"
+      className="fixed inset-0 z-50 overflow-y-auto bg-surface-light dark:bg-surface-dark"
+    >
         <header className="sticky top-0 z-10 bg-surface-light/95 dark:bg-surface-dark/95 backdrop-blur-xs border-b border-zinc-200 dark:border-zinc-800">
-          <div className="flex flex-wrap items-center justify-between gap-1 px-2 sm:px-4 py-1">
+          <div className="mx-auto max-w-3xl flex flex-wrap items-center justify-between gap-1 px-2 sm:px-4 py-1">
             <button type="button" onClick={requestClose} className={`${barButton} -ml-1`}>
               <ArrowLeft className="h-4 w-4" aria-hidden="true" />
               <span>{mode === 'edit' ? 'Cancel' : 'Back to notes'}</span>
@@ -132,7 +131,7 @@ export const NoteDialog: React.FC<NoteDialogProps> = ({ note, defaultCourse, onS
           </div>
         </header>
 
-        <div className="flex-1 space-y-4 p-4 sm:p-6 md:p-8">
+        <div className="mx-auto w-full max-w-3xl space-y-4 p-4 sm:p-6 md:p-8">
           <h2 id="note-dialog-title" className="text-2xl sm:text-3xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-50 break-words">
             {mode === 'edit' ? (note ? 'Edit note' : 'New note') : note?.title}
           </h2>
@@ -227,7 +226,6 @@ export const NoteDialog: React.FC<NoteDialogProps> = ({ note, defaultCourse, onS
             </>
           )}
         </div>
-      </div>
     </div>
   );
   // Drawn on the document body, so no animated parent can shift or clip the page.
