@@ -7,7 +7,9 @@
     "directory": "./dist",
     // Unknown paths get index.html, so /s/... and other app routes still load.
     "not_found_handling": "single-page-application",
-    // Only these two paths run the Worker (sign-in helper proxy); everything else is served from dist directly.
-    "run_worker_first": ["/__/auth/*", "/__/firebase/*"]
-  }
+    // Only these paths run the Worker (sign-in helper proxy and the file API); everything else is served from dist directly.
+    "run_worker_first": ["/__/auth/*", "/__/firebase/*", "/files", "/files/*"]
+  },
+  // Student file uploads (see docs/R2-UPLOADS.md). The bucket must be created by hand before deploy.
+  "r2_buckets": [{ "binding": "FILES", "bucket_name": "studyflow-uploads" }]
 }
