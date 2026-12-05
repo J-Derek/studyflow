@@ -69,6 +69,8 @@ test('on a phone the timetable controls are easy to tap and a block cannot be de
   const page = await context.newPage();
   await seed(page);
   await page.goto('/calendar');
+  // the week controls and the delete cross belong to Week; a phone opens on Agenda
+  await page.getByRole('group', { name: 'Calendar view' }).getByRole('button', { name: 'week' }).click();
   for (const name of ['Previous week', 'Next week', 'Add Block']) {
     const box = (await page.getByRole('button', { name, exact: name !== 'Add Block' }).first().boundingBox())!;
     expect(box.height, name).toBeGreaterThanOrEqual(44);

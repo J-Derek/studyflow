@@ -138,6 +138,7 @@ test('a public holiday shows by name in the week, as a mark in the month, and in
   await page.clock.setFixedTime(new Date('2026-12-10T10:00:00'));
   await page.setViewportSize({ width: 360, height: 740 });
   await setup(page);
+  await page.getByRole('group', { name: 'Calendar view' }).getByRole('button', { name: 'week' }).click();
   await page.getByTestId('day-strip').getByRole('button', { name: /Sat/ }).click();
   await expect(page.getByTestId('week-holiday')).toHaveText('Jamhuri Day');
   await page.getByRole('button', { name: 'month', exact: true }).click();

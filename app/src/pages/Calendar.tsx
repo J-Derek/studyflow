@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useMemo } from 'react';
 import { confirmAction } from '../lib/confirm';
-import { Clock, CalendarClock, ChevronLeft, ChevronRight, Plus, X, Download, CalendarDays, CalendarRange } from 'lucide-react';
+import { Clock, CalendarClock, ChevronLeft, ChevronRight, Plus, X, Download, CalendarDays, CalendarRange, List } from 'lucide-react';
 import { EmptyIllustration } from '../components/EmptyIllustration';
 import { useStudyFlowStore } from '../store/studyFlowStore';
 import { useDialog } from '../lib/useDialog';
@@ -20,7 +20,7 @@ import { AssignmentModal } from '../components/AssignmentModal';
 import { KindBadge } from '../components/KindBadge';
 import { SemesterPrompt } from '../components/SemesterPrompt';
 import { useIsPhone } from '../lib/useIsPhone';
-import { classesOn, dayOfWeekOf, deadlinesByDate, findBusyWeek, inTerm, meetsOn, monthLabel, monthSummary, selectPendingDeadlines, type Term } from '../utils/calendarMonth';
+import { addDays, classesOn, dayOfWeekOf, deadlinesByDate, findBusyWeek, inTerm, meetsOn, monthLabel, monthSummary, selectPendingDeadlines, type Term } from '../utils/calendarMonth';
 import { SemesterDatesDialog } from '../components/SemesterDatesDialog';
 import { kindOf } from '../utils/kinds';
 import { readCalendarView, saveCalendarView, type CalendarView } from '../utils/calendarView';
@@ -60,9 +60,11 @@ export const CalendarPage: React.FC = () => {
   const [exportOpen, setExportOpen] = useState(false);
   const [promptDone, setPromptDone] = useState(() => hintDone(GCAL_PROMPT_KEY));
 
-  // Week or month, which month is shown, the day whose list is open, and the deadline being added or edited from a day.
+  // On a phone the week shows one day at a time (a strip of day buttons picks it), so there is no seven-screen scroll.
+  const isPhone = useIsPhone();
+  // Agenda, week or month, which month is shown, the day whose list is open, and the deadline being added or edited from a day.
   // Kept on this device, so a student who prefers Month does not land back on Week every visit.
-  const [view, setViewState] = useState<CalendarView>(readCalendarView);
+  const [view, setViewState] = useState<CalendarView>(() => readCalendarView(undefined, isPhone));
   const setView = (v: CalendarView) => {
     setViewState(v);
     saveCalendarView(v);
@@ -89,8 +91,6 @@ export const CalendarPage: React.FC = () => {
   // The block being edited, or null when adding a new one.
   const [editingId, setEditingId] = useState<string | null>(null);
   const [weekOffset, setWeekOffset] = useState(0);
-  // On a phone the week shows one day at a time (a strip of day buttons picks it), so there is no seven-screen scroll.
-  const isPhone = useIsPhone();
   const [phoneDate, setPhoneDate] = useState<string | null>(null);
   const [title, setTitle] = useState('');
   const [course, setCourse] = useState('');
@@ -124,6 +124,9 @@ export const CalendarPage: React.FC = () => {
       };
     });
   }, [weekOffset]);
+
+  // The Agenda lists today and the next 13 days; days with nothing on them are skipped.
+  const agendaDays = useMemo(() => Array.from({ length: 14 }, (_, i) => addDays(todayISO, i)), [todayISO]);
 
   const shownDays = useMemo(() => {
     if (!isPhone) return weekDays;
@@ -287,7 +290,7 @@ export const CalendarPage: React.FC = () => {
           </details>
 
           <div role="group" aria-label="Calendar view" className="flex items-center gap-1 bg-surface-light dark:bg-surface-dark border border-zinc-200/80 dark:border-zinc-800/80 rounded-lg p-0.5 shadow-2xs">
-            {(['week', 'month'] as const).map((v) => (
+            {(['agenda', 'week', 'month'] as const).map((v) => (
               <button
                 key={v}
                 type="button"
@@ -297,7 +300,7 @@ export const CalendarPage: React.FC = () => {
                   view === v ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900' : 'text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800'
                 }`}
               >
-                {v === 'week' ? <CalendarRange className="h-3.5 w-3.5" aria-hidden="true" /> : <CalendarDays className="h-3.5 w-3.5" aria-hidden="true" />}
+                {v === 'agenda' ? <List className="h-3.5 w-3.5" aria-hidden="true" /> : v === 'week' ? <CalendarRange className="h-3.5 w-3.5" aria-hidden="true" /> : <CalendarDays className="h-3.5 w-3.5" aria-hidden="true" />}
                 {v}
               </button>
             ))}
@@ -497,6 +500,65 @@ export const CalendarPage: React.FC = () => {
             );
           })}
         </div>
+      )}
+
+      {/* The Agenda: today and the next 13 days, one card per day with items. Tapping a day opens its day sheet. */}
+      {view === 'agenda' && (
+        <ol data-testid="agenda" aria-label="Upcoming days" className="space-y-3">
+          {agendaDays.map((date) => {
+            const isToday = date === todayISO;
+            const items = sessions.filter((s) => meetsOn(s, date, term)).sort((a, b) => toMinutes(a.startTime) - toMinutes(b.startTime));
+            const due = deadlines.get(date) ?? [];
+            if (!isToday && items.length === 0 && due.length === 0) return null;
+            const label = new Date(`${date}T00:00:00`).toLocaleDateString('en-US', { weekday: 'short', day: 'numeric', month: 'short' });
+            const holiday = holidayOn(date);
+            return (
+              <li key={date} data-testid="agenda-day" className="rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-surface-light dark:bg-surface-dark p-3">
+                <h3 className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                  <button type="button" onClick={() => setSelectedDate(date)} className="min-h-[44px] inline-flex items-center text-left text-sm font-semibold text-zinc-900 dark:text-zinc-100 cursor-pointer hover:underline underline-offset-2">
+                    {label}
+                  </button>
+                  {isToday && <span className="text-xs tabular-nums px-1.5 py-0.5 rounded bg-blue-100 dark:bg-blue-900/60 text-blue-800 dark:text-blue-300 font-semibold">Today</span>}
+                  {holiday && <span className="text-xs text-zinc-600 dark:text-zinc-400">{holiday}</span>}
+                </h3>
+                <ul className="mt-2 space-y-1.5">
+                  {items.map((session) => (
+                    <li key={session.id} data-class-type={session.type}>
+                      <button
+                        type="button"
+                        onClick={() => openEdit(session)}
+                        className={`w-full min-h-[44px] flex items-center gap-2 rounded-md border border-l-4 bg-zinc-50/70 dark:bg-zinc-850/60 px-2.5 py-1.5 text-left text-xs cursor-pointer hover:bg-zinc-100 dark:hover:bg-zinc-800/60 border-zinc-200/80 dark:border-zinc-800/80 ${CLASS_TYPE_META[session.type]?.edge ?? 'border-l-zinc-400'}`}
+                      >
+                        <span className="w-24 shrink-0 tabular-nums font-medium text-zinc-600 dark:text-zinc-400">
+                          {session.startTime} - {session.endTime}
+                        </span>
+                        <span className="flex-1 min-w-0 font-medium text-zinc-900 dark:text-zinc-100 [overflow-wrap:anywhere]">{session.title}</span>
+                        <span className="shrink-0 text-zinc-600 dark:text-zinc-400">{CLASS_TYPE_META[session.type]?.label ?? session.type}</span>
+                      </button>
+                    </li>
+                  ))}
+                  {due.map((a) => (
+                    <li key={a.id}>
+                      <button
+                        type="button"
+                        onClick={() => setDeadlineDialog({ edit: a })}
+                        className="w-full min-h-[44px] flex items-center gap-2 rounded-md border border-zinc-200 dark:border-zinc-700 px-2.5 py-1.5 text-left text-xs cursor-pointer hover:bg-zinc-100/70 dark:hover:bg-zinc-800/60"
+                      >
+                        <span aria-hidden="true" className={`h-2.5 w-2.5 rounded-[3px] shrink-0 ${a.status === 'completed' ? DONE_DOT : KIND_META[kindOf(a)].dot}`} />
+                        <span className={`flex-1 min-w-0 [overflow-wrap:anywhere] ${a.status === 'completed' ? 'line-through text-zinc-600 dark:text-zinc-400' : 'text-zinc-900 dark:text-zinc-100'}`}>
+                          <span className="sr-only">Deadline: </span>
+                          {a.title}
+                        </span>
+                        {kindOf(a) !== 'assignment' && a.status !== 'completed' && <KindBadge kind={kindOf(a)} />}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+                {isToday && items.length === 0 && due.length === 0 && <p className="mt-2 text-xs text-zinc-600 dark:text-zinc-400">Nothing scheduled today.</p>}
+              </li>
+            );
+          })}
+        </ol>
       )}
 
       {/* The week: one column per day */}

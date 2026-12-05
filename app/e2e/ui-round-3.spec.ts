@@ -109,6 +109,7 @@ test('on a phone the week shows one day, picked from a strip, and Add block stay
     s.addSession({ title: 'Monday class', course: 'X 1', dayOfWeek: 1, startTime: '09:00', endTime: '10:00', type: 'lecture' });
     s.addSession({ title: 'Tuesday class', course: 'X 1', dayOfWeek: 2, startTime: '09:00', endTime: '10:00', type: 'lab' });
   });
+  await page.getByRole('group', { name: 'Calendar view' }).getByRole('button', { name: 'week' }).click();
   const strip = page.getByTestId('day-strip');
   await expect(strip).toBeVisible();
   await strip.getByRole('button', { name: /^Mon / }).click();
