@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useMemo } from 'react';
 import { confirmAction } from '../lib/confirm';
-import { Clock, CalendarClock, ChevronLeft, ChevronRight, Plus, X, Download, RotateCcw, CalendarDays, CalendarRange } from 'lucide-react';
+import { Clock, CalendarClock, ChevronLeft, ChevronRight, Plus, X, Download, CalendarDays, CalendarRange } from 'lucide-react';
 import { EmptyIllustration } from '../components/EmptyIllustration';
 import { useStudyFlowStore } from '../store/studyFlowStore';
 import { useDialog } from '../lib/useDialog';
@@ -132,7 +132,6 @@ export const CalendarPage: React.FC = () => {
   }, [isPhone, weekDays, phoneDate]);
 
   const weekRangeLabel = useMemo(() => {
-    if (weekDays.length < 7) return 'Week 10';
     const first = weekDays[0];
     const last = weekDays[6];
     return `${first.monthName} ${first.dateNumber} – ${last.monthName} ${last.dateNumber}`;
@@ -341,11 +340,9 @@ export const CalendarPage: React.FC = () => {
           {view === 'week' && weekOffset !== 0 && (
             <button
               onClick={() => setWeekOffset(0)}
-              className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] md:min-h-0 md:min-w-0 p-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 text-xs transition"
-              title="Return to current week"
-              aria-label="Return to current week"
+              className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] md:min-h-0 md:min-w-0 px-2.5 py-1.5 rounded-lg font-medium border border-zinc-200 dark:border-zinc-700 text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 text-xs transition"
             >
-              <RotateCcw className="h-3.5 w-3.5" />
+              Today
             </button>
           )}
           
