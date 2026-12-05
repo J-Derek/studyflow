@@ -94,7 +94,7 @@ test('Notes has a grid/list switch saved on the device, with no horizontal overf
   await expect(page.getByRole('group', { name: 'Notes view' })).toHaveCount(0);
 });
 
-test('a course page opens its notes in the reader with Start reading (pinned first), and with no notes offers to write one', async ({ page }) => {
+test('a course page opens its notes as a page with Start reading (pinned first), and with no notes offers to write one', async ({ page }) => {
   await ready(page, '/courses');
   await page.evaluate(() => {
     const s = (window as unknown as W).__store.getState();
@@ -107,7 +107,7 @@ test('a course page opens its notes in the reader with Start reading (pinned fir
   await page.getByRole('button', { name: 'Start reading' }).click();
   const reader = page.getByRole('dialog', { name: 'Mitosis' });
   await expect(reader).toContainText('Prophase first');
-  await reader.getByRole('button', { name: 'Close reader' }).click();
+  await reader.getByRole('button', { name: 'Back', exact: true }).click();
   await expect(page.getByTestId('course-detail')).toBeVisible();
 
   await page.keyboard.press('Escape');
