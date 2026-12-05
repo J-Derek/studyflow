@@ -62,7 +62,8 @@ for (const [label, width] of [['desktop', 1280], ['phone', 375]] as const) {
       st.addSession({ title: 'Distributed Systems', course: 'ACS443', dayOfWeek: 3, startTime: '10:00', endTime: '11:30', type: 'lecture' });
       st.addSession({ title: 'Differential Calculus', course: 'MAT344', dayOfWeek: 3, startTime: '10:00', endTime: '11:30', type: 'lecture' });
     });
-    // a phone shows one day at a time: go to the Wednesday the blocks are on
+    // a phone opens on Agenda: switch to Week, which shows one day at a time, then go to the Wednesday the blocks are on
+    if (width < 768) await page.getByRole('group', { name: 'Calendar view' }).getByRole('button', { name: 'week' }).click();
     if (width < 768) await page.getByTestId('day-strip').getByRole('button', { name: /^Wed / }).click();
     await expect(page.getByText('Clashes with another block')).toHaveCount(2);
 
