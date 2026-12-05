@@ -101,6 +101,7 @@ const CourseMenu: React.FC<{ course: CourseGrade; onDeleted: () => void }> = ({ 
             type="button"
             aria-label={`Delete course ${course.courseCode}`}
             onClick={async () => {
+              setOpen(false); // closed whatever the answer, so the next tap on the options button always opens it
               if (await confirmAction({ title: `Delete ${course.courseCode}?`, body: KEEPS_ITEMS, confirmLabel: 'Delete course' })) {
                 deleteCourseGrade(course.id);
                 onDeleted();
