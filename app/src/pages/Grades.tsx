@@ -6,7 +6,7 @@ import { useStudyFlowStore } from '../store/studyFlowStore';
 import { GradingEditor } from '../components/GradingEditor';
 import { LIMITS } from '../utils/limits';
 import { percentageToGpa, calculateCoursePercentage, whatIfProjection, NOT_ENOUGH_GRADED } from '../utils/academicCalculations';
-import { gradeLabel, overallResult, targetLabel, targetOptions } from '../utils/gradingScale';
+import { exactTarget, gradeLabel, overallResult, targetLabel, targetOptions } from '../utils/gradingScale';
 import { formatMarks, formatPercent, marksToPercent, percentToMarks } from '../utils/marks';
 import type { CourseGrade } from '../types';
 
@@ -243,6 +243,9 @@ export const CourseGrades: React.FC<{ course: CourseGrade }> = ({ course }) => {
 };
 
 /** The Add course dialog. Opened from the Courses header or the empty list; refuses a code already in the list. */
+/** The target list's last choice: type an exact percentage instead of picking a grade. */
+const EXACT = 'exact';
+
 export const AddCourseDialog: React.FC<{ open: boolean; onClose: () => void }> = ({ open, onClose }) => {
   const { grades, user, addCourseGrade } = useStudyFlowStore();
   const addTitleId = useId();
@@ -251,10 +254,14 @@ export const AddCourseDialog: React.FC<{ open: boolean; onClose: () => void }> =
   const [newName, setNewName] = useState('');
   const [newCredits, setNewCredits] = useState(4);
   const [newTarget, setNewTarget] = useState('');
+  // What is typed when the target is "Exact %": a percentage, saved as a whole number like the other targets.
+  const [exactTyped, setExactTyped] = useState('');
   const scale = user.gradingScale ?? 'us4';
   const targets = targetOptions(scale);
+  const exact = newTarget === EXACT;
+  const exactValue = exactTarget(exactTyped);
   // A choice made on another scale is not on this list: fall back to the first (the best) one.
-  const targetChoice = targets.some((o) => o.value === newTarget) ? newTarget : targets[0].value;
+  const targetChoice = exact ? EXACT : targets.some((o) => o.value === newTarget) ? newTarget : targets[0].value;
 
   // The same code again (capitals and extra spaces ignored) would be a second copy of the same course.
   const duplicateCode = newCode.trim() !== '' && grades.some((g) => courseKey(g.courseCode) === courseKey(newCode));
@@ -263,12 +270,13 @@ export const AddCourseDialog: React.FC<{ open: boolean; onClose: () => void }> =
     e.preventDefault();
     if (!newCode.trim() || !newName.trim()) return;
     if (duplicateCode) return;
+    if (exact && !exactValue) return;
 
     addCourseGrade({
       courseCode: newCode.trim().toUpperCase().slice(0, LIMITS.courseCode),
       courseName: newName.trim().slice(0, LIMITS.courseName),
       credits: Number(newCredits) || 3,
-      targetLetter: targetChoice,
+      targetLetter: exact ? exactValue! : targetChoice,
       color: '#4F46E5',
       assessments: [
         { id: `a-${Date.now()}-1`, name: 'Midterm exam', weight: 30, score: undefined },
@@ -279,6 +287,8 @@ export const AddCourseDialog: React.FC<{ open: boolean; onClose: () => void }> =
 
     setNewCode('');
     setNewName('');
+    setNewTarget('');
+    setExactTyped('');
     onClose();
   };
 
@@ -363,9 +373,38 @@ export const AddCourseDialog: React.FC<{ open: boolean; onClose: () => void }> =
                 {targets.map((o) => (
                   <option key={o.value} value={o.value}>{o.label}</option>
                 ))}
+                <option value={EXACT}>Exact %</option>
               </select>
             </div>
           </div>
+          {exact && (
+            <div>
+              <label htmlFor="add-course-exact" className="text-xs font-medium text-zinc-700 dark:text-zinc-300">
+                Target percentage
+              </label>
+              <div className="mt-1 flex items-center gap-3">
+                <input
+                  id="add-course-exact"
+                  type="number"
+                  inputMode="decimal"
+                  min="1"
+                  max="100"
+                  step="any"
+                  autoFocus
+                  placeholder="e.g. 72"
+                  value={exactTyped}
+                  onChange={(e) => setExactTyped(e.target.value)}
+                  aria-describedby="add-course-exact-grade"
+                  aria-invalid={(exactTyped !== '' && !exactValue) || undefined}
+                  required
+                  className="w-24 min-h-[44px] md:min-h-0 px-3 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-850 text-zinc-900 dark:text-zinc-100 text-xs tabular-nums focus:outline-none focus:ring-1 focus:ring-blue-500"
+                />
+                <p id="add-course-exact-grade" aria-live="polite" className="text-xs font-medium text-zinc-800 dark:text-zinc-200">
+                  {exactValue ? `= ${targetLabel(scale, exactValue)}` : exactTyped ? 'Type 1 to 100' : ''}
+                </p>
+              </div>
+            </div>
+          )}
 
           <div className="flex justify-end gap-2 pt-2">
             <button

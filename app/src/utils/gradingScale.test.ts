@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { CourseGrade } from '../types';
 import { calculateCumulativeGpa } from './academicCalculations';
-import { classOf, gradeLabel, isGradingScale, overallResult, targetLabel, targetOptions } from './gradingScale';
+import { classOf, exactTarget, gradeLabel, isGradingScale, overallResult, targetLabel, targetOptions } from './gradingScale';
 
 const course = (id: string, credits: number, score: number | null, over: Partial<CourseGrade> = {}): CourseGrade => ({
   id, courseCode: id.toUpperCase(), courseName: 'Course', credits, targetLetter: 'A', color: 'blue',
@@ -110,6 +110,16 @@ describe('targets', () => {
     expect(targetLabel('pct', '60')).toBe('60%');
     expect(targetLabel('pct', 'A')).toBe('70%');
     expect(targetLabel('uk', 'junk')).toBe('First');
+  });
+  it('takes an exact target percentage, stored as a whole number that every scale can read', () => {
+    expect(exactTarget('73')).toBe('73');
+    expect(exactTarget(' 72.6 ')).toBe('73');
+    expect(exactTarget('100')).toBe('100');
+    for (const bad of ['', '0', '101', '-5', 'abc', '7e1', '1000']) expect(exactTarget(bad)).toBeNull();
+    // the stored number reads as a grade on each scale
+    expect(targetLabel('uk', exactTarget('65')!)).toBe('2:1');
+    expect(targetLabel('pct', exactTarget('65')!)).toBe('65%');
+    expect(targetLabel('ke', exactTarget('72')!)).toBe('First Class Honours');
   });
   it('knows its scales', () => {
     expect(isGradingScale('ke')).toBe(true);
