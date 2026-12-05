@@ -72,7 +72,7 @@ test.describe('calendar export uses the profile settings', () => {
 
   test('offers Deadlines and Classes checkboxes, both on, with the import how-to', async ({ page }) => {
     await boot(page, '/calendar');
-    await page.getByText('Calendar export options').click();
+    await page.getByTestId('export-menu').locator('summary').click();
     await expect(page.getByRole('checkbox', { name: /^Deadlines/ })).toBeChecked();
     await expect(page.getByRole('checkbox', { name: /^Classes/ })).toBeChecked();
     await expect(page.getByText(/Settings, then Import and export/)).toBeVisible();
