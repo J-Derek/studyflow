@@ -27,9 +27,12 @@ export function usePath(): string {
   return useSyncExternalStore(subscribe, currentPath, () => '/');
 }
 
-/** Goes to a path inside the app (a new history entry, so Back returns). */
-export function navigate(path: string): void {
-  if (window.location.pathname !== path) window.history.pushState({}, '', path);
+/** Goes to a path inside the app (a new history entry, so Back returns). `replace` swaps the current entry instead. */
+export function navigate(path: string, opts: { replace?: boolean; state?: Record<string, unknown> } = {}): void {
+  if (window.location.pathname !== path) {
+    if (opts.replace) window.history.replaceState(opts.state ?? {}, '', path);
+    else window.history.pushState(opts.state ?? {}, '', path);
+  }
   window.scrollTo(0, 0);
   notifyPathChange();
 }
@@ -47,3 +50,19 @@ export function assignmentIdFromPath(path: string): string | null {
 }
 
 export const assignmentPath = (id: string) => `/assignments/${encodeURIComponent(id)}`;
+
+/** The word in /notes/<word> that means "write a new note". */
+export const NEW_NOTE = 'new';
+
+/** "/notes/abc" -> "abc", "/notes/new" -> "new"; anything else -> null. */
+export function noteIdFromPath(path: string): string | null {
+  const m = /^\/notes\/([^/]+)\/?$/i.exec(path);
+  if (!m) return null;
+  try {
+    return decodeURIComponent(m[1]);
+  } catch {
+    return m[1];
+  }
+}
+
+export const notePath = (id: string | null) => `/notes/${id ? encodeURIComponent(id) : NEW_NOTE}`;
