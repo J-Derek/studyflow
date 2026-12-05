@@ -245,9 +245,17 @@ export const CalendarPage: React.FC = () => {
         <div>
           <h1 className="sr-only md:not-sr-only text-3xl md:text-4xl font-semibold text-zinc-900 dark:text-zinc-50 tracking-tight">Timetable</h1>
           <p className="hidden md:block text-xs text-zinc-600 dark:text-zinc-400 font-sans">Your weekly classes and study blocks.</p>
-          <details open={exportOpen} onToggle={(e) => setExportOpen(e.currentTarget.open)} className="mt-1 text-xs text-zinc-700 dark:text-zinc-300" data-testid="export-options">
-            <summary className="cursor-pointer min-h-[44px] md:min-h-0 inline-flex items-center font-medium">Calendar export options</summary>
-            <div className="mt-1 space-y-1.5 max-w-md">
+        </div>
+        <div className="flex items-center gap-2 flex-wrap sm:justify-end">
+          <details open={exportOpen} onToggle={(e) => setExportOpen(e.currentTarget.open)} data-testid="export-menu" className="relative">
+            <summary
+              title="Download your timetable as an .ics file for Apple, Google or Outlook Calendar"
+              className="min-h-[44px] md:min-h-0 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-surface-light dark:bg-surface-dark hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-700 dark:text-zinc-300 font-medium text-xs transition shadow-2xs cursor-pointer list-none [&::-webkit-details-marker]:hidden"
+            >
+              <Download className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" aria-hidden="true" />
+              <span>Export</span>
+            </summary>
+            <div className="absolute right-0 z-20 mt-1 w-72 max-w-[calc(100vw-2rem)] space-y-2 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-surface-light dark:bg-surface-dark p-3 shadow-lg text-xs text-zinc-700 dark:text-zinc-300">
               <label className="flex items-center gap-2 min-h-[44px] md:min-h-0">
                 <input type="checkbox" checked={exportDeadlines} onChange={(e) => setExportDeadlines(e.target.checked)} />
                 Deadlines (assignments, exams and tests, with reminders)
@@ -256,23 +264,27 @@ export const CalendarPage: React.FC = () => {
                 <input type="checkbox" checked={exportClasses} onChange={(e) => setExportClasses(e.target.checked)} />
                 Classes (one repeating event per class)
               </label>
+              <button
+                type="button"
+                onClick={() => {
+                  exportTimetable({ classes: exportClasses, deadlines: exportDeadlines });
+                  setPromptDone(true);
+                }}
+                className="w-full min-h-[44px] md:min-h-0 px-3 py-1.5 rounded-lg bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900 font-medium cursor-pointer"
+              >
+                Download all (.ics)
+              </button>
+              <button
+                type="button"
+                onClick={() => exportMonth(monthCursor.year, monthCursor.month)}
+                className="w-full min-h-[44px] md:min-h-0 px-3 py-1.5 rounded-lg border border-zinc-300 dark:border-zinc-600 font-medium cursor-pointer"
+              >
+                Download this month (.ics)
+              </button>
               <p>Google Calendar on the web: open Settings, then Import and export, choose the downloaded file and pick the StudyFlow calendar. On Android: open the downloaded file and choose Calendar.</p>
               <p>Changed a deadline? Export again and re-import the file. Apps that match events by ID will update them instead of adding copies.</p>
             </div>
           </details>
-        </div>
-        <div className="flex items-center gap-2 flex-wrap sm:justify-end">
-          <button
-            onClick={() => {
-              exportTimetable({ classes: exportClasses, deadlines: exportDeadlines });
-              setPromptDone(true);
-            }}
-            title="Download everything (all weekly classes and open deadlines) as an .ics file for Apple, Google or Outlook Calendar"
-            className="min-h-[44px] min-w-[44px] md:min-h-0 md:min-w-0 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-surface-light dark:bg-surface-dark hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-700 dark:text-zinc-300 font-medium text-xs transition shadow-2xs active:scale-95"
-          >
-            <Download className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
-            <span className="hidden sm:inline tabular-nums">Export to calendar</span>
-          </button>
 
           <div role="group" aria-label="Calendar view" className="flex items-center gap-1 bg-surface-light dark:bg-surface-dark border border-zinc-200/80 dark:border-zinc-800/80 rounded-lg p-0.5 shadow-2xs">
             {(['week', 'month'] as const).map((v) => (

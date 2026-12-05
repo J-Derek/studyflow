@@ -50,6 +50,12 @@ test.describe('guest notice', () => {
   });
 });
 
+/** The Export menu is a closed details element until opened; a second export finds it already open. */
+async function openExportMenu(page: Page): Promise<void> {
+  const menu = page.getByTestId('export-menu');
+  if (!(await menu.evaluate((el) => (el as HTMLDetailsElement).open))) await menu.locator('summary').click();
+}
+
 test.describe('calendar export uses the profile settings', () => {
   test('downloads an .ics with the chosen zone and term dates', async ({ page }) => {
     await boot(page, '/calendar');
@@ -59,7 +65,8 @@ test.describe('calendar export uses the profile settings', () => {
       s.addSession({ title: 'Algorithms', course: 'CS 301', dayOfWeek: 1, startTime: '09:00', endTime: '10:30', type: 'lecture' });
     });
     const download = page.waitForEvent('download');
-    await page.getByRole('button', { name: /export/i }).first().click();
+    await openExportMenu(page);
+    await page.getByRole('button', { name: 'Download all' }).click();
     const file = await (await download).path();
     const ics = readFileSync(file as string, 'utf8');
 
@@ -72,7 +79,7 @@ test.describe('calendar export uses the profile settings', () => {
 
   test('offers Deadlines and Classes checkboxes, both on, with the import how-to', async ({ page }) => {
     await boot(page, '/calendar');
-    await page.getByText('Calendar export options').click();
+    await page.getByTestId('export-menu').locator('summary').click();
     await expect(page.getByRole('checkbox', { name: /^Deadlines/ })).toBeChecked();
     await expect(page.getByRole('checkbox', { name: /^Classes/ })).toBeChecked();
     await expect(page.getByText(/Settings, then Import and export/)).toBeVisible();
@@ -85,7 +92,8 @@ test.describe('calendar export uses the profile settings', () => {
     );
     const exportOnce = async () => {
       const d = page.waitForEvent('download');
-      await page.getByRole('button', { name: /export/i }).first().click();
+      await openExportMenu(page);
+      await page.getByRole('button', { name: 'Download all' }).click();
       return readFileSync((await (await d).path()) as string, 'utf8');
     };
     const first = await exportOnce();
