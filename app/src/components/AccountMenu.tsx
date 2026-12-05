@@ -1,13 +1,12 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { LegalLinks } from './LegalFooter';
 import { confirmAction } from '../lib/confirm';
-import { Cloud, Download, HelpCircle, LogOut, UserRound } from 'lucide-react';
+import { Cloud, Download, HelpCircle, LogOut, Settings, UserRound } from 'lucide-react';
 import { useStudyFlowStore } from '../store/studyFlowStore';
 import { useAccountView } from '../store/useAccountView';
 import { signOutUser } from '../lib/authActions';
 import { cn } from '../utils/formatters';
 import { Avatar } from './Avatar';
-import { ThemePicker } from './ThemePicker';
 import { useInstallPrompt } from '../lib/installPrompt';
 import { isPlaceholderDetail } from '../utils/placeholderProfile';
 import { DANGER_TEXT } from '../utils/dangerStyles';
@@ -30,7 +29,7 @@ const itemClass =
  * sign-in button.
  */
 export const AccountMenu: React.FC<AccountMenuProps> = ({ onOpenProfile, onOpenBackup, onOpenHelp, placement, className }) => {
-  const { user, customPhotoUrl } = useStudyFlowStore();
+  const { user, customPhotoUrl, setActiveTab } = useStudyFlowStore();
   const { email: userEmail, photoUrl: userPhotoUrl } = useAccountView();
   const [open, setOpen] = useState(false);
   const { canInstall, install } = useInstallPrompt();
@@ -134,7 +133,10 @@ export const AccountMenu: React.FC<AccountMenuProps> = ({ onOpenProfile, onOpenB
             Your account
           </button>
 
-          <ThemePicker className="my-1 py-1 border-y border-zinc-100 dark:border-zinc-800" />
+          <button type="button" className={itemClass} onClick={run(() => setActiveTab('settings'))}>
+            <Settings className="h-4 w-4 text-zinc-600 dark:text-zinc-400" />
+            Settings
+          </button>
 
           {canInstall && (
             <button type="button" className={itemClass} onClick={() => { setOpen(false); void install(); }}>
