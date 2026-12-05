@@ -22,6 +22,8 @@ interface AccountMenuProps {
 
 const itemClass =
   'group w-full flex items-center gap-3 px-2 min-h-[44px] rounded-lg text-sm font-medium text-zinc-800 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 transition-colors cursor-pointer text-left disabled:opacity-50';
+const tileBtn =
+  'flex flex-col items-start gap-2 p-3 min-h-[44px] rounded-2xl bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200/70 dark:hover:bg-zinc-700/70 text-sm font-medium text-zinc-900 dark:text-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 transition-colors cursor-pointer text-left';
 /** The small rounded tile behind every row icon, so the icons line up and weigh the same. */
 const tileClass = 'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-zinc-100 dark:bg-zinc-800 group-hover:bg-white dark:group-hover:bg-zinc-700 text-zinc-600 dark:text-zinc-300 transition-colors';
 
@@ -115,8 +117,8 @@ export const AccountMenu: React.FC<AccountMenuProps> = ({ onOpenProfile, onOpenB
             placement === 'up' ? 'bottom-full left-0 mb-2 origin-bottom-left' : 'top-full right-0 mt-2 origin-top-right'
           )}
         >
-          <div className="flex items-center gap-3 px-4 py-4 bg-zinc-50 dark:bg-zinc-900/60 border-b border-zinc-200/80 dark:border-zinc-800">
-            <Avatar name={name} photoUrl={customPhotoUrl || userPhotoUrl} isGuest={false} className="h-12 w-12 ring-2 ring-white dark:ring-zinc-800" />
+          <div className="flex items-center gap-3 p-4 bg-zinc-50 dark:bg-zinc-900/60 border-b border-zinc-200/80 dark:border-zinc-800">
+            <Avatar name={name} photoUrl={customPhotoUrl || userPhotoUrl} isGuest={false} className="h-[52px] w-[52px] ring-2 ring-white dark:ring-zinc-800" />
             <div className="min-w-0">
               <p className="text-sm font-semibold text-zinc-900 dark:text-zinc-100 truncate">{name}</p>
               <p className="text-xs text-zinc-600 dark:text-zinc-400 truncate">{userEmail || 'Signed in'}</p>
@@ -126,18 +128,19 @@ export const AccountMenu: React.FC<AccountMenuProps> = ({ onOpenProfile, onOpenB
             </div>
           </div>
 
-          <div className="p-2">
-            <button type="button" className={itemClass} onClick={run(onOpenProfile)}>
-              <span className={tileClass}><UserRound className="h-4 w-4" /></span>
-              Edit profile
+          <div className="grid grid-cols-2 gap-2 p-3">
+            <button type="button" aria-label="Edit profile" className={tileBtn} onClick={run(onOpenProfile)}>
+              <UserRound className="h-4 w-4 text-zinc-600 dark:text-zinc-300" aria-hidden="true" />
+              Profile
             </button>
-            <button type="button" className={itemClass} onClick={run(onOpenBackup)}>
-              <span className={tileClass}><Cloud className="h-4 w-4 text-blue-600 dark:text-blue-400" /></span>
-              Your account
+            <button type="button" aria-label="Your account" className={tileBtn} onClick={run(onOpenBackup)}>
+              <Cloud className="h-4 w-4 text-blue-600 dark:text-blue-400" aria-hidden="true" />
+              Account
             </button>
           </div>
 
-          <div className="px-4 pb-3">
+          {/* SLOT: ThemePicker. The themes session replaces this Light/Dark/Device switch with the five-choice ThemePicker, and adds a "Settings" row as the first row of the group below. */}
+          <div className="px-3 pb-3">
             <div className="flex items-center gap-1 p-1 rounded-xl bg-zinc-100 dark:bg-zinc-800/90 border border-zinc-200/80 dark:border-zinc-700/80" role="group" aria-label="Theme">
               {(['light', 'dark', 'system'] as const).map((t) => (
                 <button
