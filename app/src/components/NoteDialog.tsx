@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { CoursePicker } from './CoursePicker';
 import { ArrowLeft, Pencil, Pin, PinOff, Trash2 } from 'lucide-react';
@@ -70,6 +70,10 @@ export const NoteDialog: React.FC<NoteDialogProps> = ({ note, defaultCourse, onS
   // Closing with unsaved changes asks first, so typed text is never lost by a stray tap or Escape.
   const requestClose = () => (dirty ? setAskDiscard(true) : leaveEdit());
   const dialogRef = useDialog(true, requestClose);
+  // Edit from reading: the cursor goes into the text, so typing lands in the note.
+  useEffect(() => {
+    if (mode === 'edit' && note) bodyRef.current?.focus();
+  }, [mode, note]);
 
   const save = () => {
     if (!canSave) return;
