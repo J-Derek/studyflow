@@ -8,6 +8,7 @@ import { ExportButtons } from './ExportButtons';
 import { FormatButtons } from './FormatToolbar';
 import { useFormatting } from '../lib/useFormatting';
 import { MiniMarkdown } from './MiniMarkdown';
+import { NoteAttachments } from './NoteAttachments';
 import { NoteReader } from './NoteReader';
 import { useIsPhone } from '../lib/useIsPhone';
 
@@ -191,6 +192,7 @@ export const NoteDialog: React.FC<NoteDialogProps> = ({ note, defaultCourse, onS
             ) : (
               <p className="text-sm text-zinc-600 dark:text-zinc-400">This note has no text yet.</p>
             )}
+            <NoteAttachments noteId={note.id} />
             <div data-testid="note-actions" className="sticky bottom-0 -mx-5 -mb-5 px-5 pb-5 pt-2 bg-surface-light dark:bg-surface-dark flex flex-wrap items-center justify-between gap-2 border-t border-zinc-100 dark:border-zinc-800">
               <div className="flex flex-wrap items-center gap-1">
                 <button
