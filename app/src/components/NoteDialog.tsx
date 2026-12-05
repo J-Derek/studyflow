@@ -29,6 +29,8 @@ interface NoteDialogProps {
   onClose: () => void;
   /** Shown as its own full-screen page (the Notes page uses this), not as a pop-up. */
   fullPage?: boolean;
+  /** Open straight in the full-screen reader (the course page's Start reading). */
+  startReading?: boolean;
 }
 
 const field =
@@ -40,14 +42,14 @@ const formatDate = (iso: string) => {
 };
 
 /** Reads a note (with clickable links) or edits one. A new note opens straight in the editor. */
-export const NoteDialog: React.FC<NoteDialogProps> = ({ note, defaultCourse, onSave, onDelete, onTogglePin, onClose, fullPage = false }) => {
+export const NoteDialog: React.FC<NoteDialogProps> = ({ note, defaultCourse, onSave, onDelete, onTogglePin, onClose, fullPage = false, startReading = false }) => {
   const [mode, setMode] = useState<'view' | 'edit'>(note ? 'view' : 'edit');
   const [title, setTitle] = useState(note?.title ?? '');
   const [body, setBody] = useState(note?.body ?? '');
   const [course, setCourse] = useState(note?.course ?? defaultCourse ?? '');
   const [pinned, setPinned] = useState(note?.pinned ?? false);
   const [askDiscard, setAskDiscard] = useState(false);
-  const [reading, setReading] = useState(false);
+  const [reading, setReading] = useState(startReading && !!note);
   // Editing that began in the full-screen reader: it stays full screen, opens where the student was reading, and goes back to the reader.
   const [fromReader, setFromReader] = useState(false);
   const [openAt, setOpenAt] = useState<number | null>(null);

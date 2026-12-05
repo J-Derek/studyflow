@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ArrowLeft, BookOpen, ChevronRight, LayoutGrid, List, MoreHorizontal, NotebookPen, Plus, Trash2 } from 'lucide-react';
+import { ArrowLeft, BookOpen, CalendarClock, ChevronDown, ChevronRight, Clock, GraduationCap, LayoutGrid, List, MoreHorizontal, NotebookPen, Paperclip, Plus, Trash2, type LucideIcon } from 'lucide-react';
 import { useStudyFlowStore } from '../store/studyFlowStore';
 import { courseSummary, newCourseFromCode, unlistedCourses } from '../utils/courses';
 import { gradeLabel, targetLabel, type GradingScale } from '../utils/gradingScale';
@@ -11,8 +11,9 @@ import { KindBadge } from '../components/KindBadge';
 import { confirmAction } from '../lib/confirm';
 import { NoteDialog } from '../components/NoteDialog';
 import { AssignmentModal } from '../components/AssignmentModal';
+import { NoteAttachments } from '../components/NoteAttachments';
 import { deleteFilesForNote } from '../lib/localFiles';
-import type { CourseGrade } from '../types';
+import type { CourseGrade, Note } from '../types';
 import type { CourseSummary } from '../utils/courses';
 import { AddCourseDialog, CourseGrades, GpaStrip } from './Grades';
 import { SelectCheck, SelectionBar, SelectToggle } from '../components/BulkSelect';
@@ -20,6 +21,8 @@ import { SelectCheck, SelectionBar, SelectToggle } from '../components/BulkSelec
 /** Deleting a course never deletes its work or notes: they keep their course text and show under Other. */
 const KEEPS_ITEMS = 'Its grades go with it. Its work, classes and notes stay, under Other.';
 
+// Files are kept by the files Worker; without it (or before it is set up) there is nothing to show.
+const FILES_ON = !!(import.meta.env.VITE_FILES_API_URL as string | undefined);
 const DAY = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const SURFACE = 'rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-surface-light dark:bg-surface-dark';
 const MUTED = 'text-zinc-600 dark:text-zinc-400';
@@ -50,8 +53,9 @@ const Standing: React.FC<{ text: string }> = ({ text }) => (
 );
 
 /** One part of a course: a heading with its count and one action, then its content or a short empty line. */
-const Section: React.FC<{ title: string; count?: number; action?: React.ReactNode; empty: string | false; children?: React.ReactNode }> = ({
+const Section: React.FC<{ title: string; icon: LucideIcon; count?: number; action?: React.ReactNode; empty: string | false; children?: React.ReactNode }> = ({
   title,
+  icon: Icon,
   count,
   action,
   empty,
@@ -59,9 +63,10 @@ const Section: React.FC<{ title: string; count?: number; action?: React.ReactNod
 }) => (
   <section aria-label={title} className={`${SURFACE} px-4 pb-4`}>
     <div className="flex items-center justify-between gap-2 min-h-[56px]">
-      <h3 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+      <h3 className="flex items-center gap-2 text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+        <Icon className={`h-4 w-4 shrink-0 ${MUTED}`} aria-hidden="true" />
         {title}
-        {count !== undefined && count > 0 && <span className={`ml-1.5 font-normal tabular-nums ${MUTED}`}>{count}</span>}
+        {count !== undefined && count > 0 && <span className={`font-normal tabular-nums ${MUTED}`}>{count}</span>}
       </h3>
       {action}
     </div>
@@ -117,14 +122,42 @@ const CourseMenu: React.FC<{ course: CourseGrade; onDeleted: () => void }> = ({ 
   );
 };
 
-/** One course on one screen: its standing at the top, then deadlines, notes, grades and classes, each with one action. */
+/** One note's files, shown when asked for (each list is one request to the files Worker). */
+const NoteFiles: React.FC<{ note: Note }> = ({ note }) => {
+  const [open, setOpen] = useState(false);
+  return (
+    <li>
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen((o) => !o)}
+        className="w-full flex items-center gap-2 min-h-[44px] py-2 text-left text-sm text-zinc-900 dark:text-zinc-100 cursor-pointer [overflow-wrap:anywhere]"
+      >
+        <Paperclip className={`h-4 w-4 shrink-0 ${MUTED}`} aria-hidden="true" />
+        <span className="flex-1 min-w-0">{note.title}</span>
+        <ChevronDown className={`h-4 w-4 shrink-0 ${MUTED} motion-safe:transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
+      </button>
+      {open && (
+        <div className="pb-3 pl-6 sf-enter">
+          <NoteAttachments noteId={note.id} />
+        </div>
+      )}
+    </li>
+  );
+};
+
+/** One course on one screen: its standing at the top, then deadlines, notes, grades and classes, each with one action. Reading, writing, attaching and checking work all happen here. */
 const CourseDetail: React.FC<{ course: CourseGrade; onBack: () => void }> = ({ course, onBack }) => {
   const summary = useSummaries([course]).get(course.id)!;
   const { notes, addNote, updateNote, deleteNote } = useStudyFlowStore();
   const scale = useStudyFlowStore((s) => s.user.gradingScale) ?? 'us4';
   const [adding, setAdding] = useState(false);
-  // null: closed. { id: null }: new note for this course. { id }: reading or editing that note.
-  const [noteOpen, setNoteOpen] = useState<{ id: string | null } | null>(null);
+  // null: closed. { id: null }: new note for this course. { id }: that note; read: opened straight in the reader.
+  const [noteOpen, setNoteOpen] = useState<{ id: string | null; read?: boolean } | null>(null);
+  // Start reading opens the pinned note first, then the one edited last.
+  const firstNote = [...summary.notes].sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.editedAt.localeCompare(a.editedAt))[0];
+  const PRIMARY =
+    'inline-flex items-center justify-center gap-2 min-h-[44px] px-4 rounded-lg bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 text-sm font-medium cursor-pointer hover:bg-zinc-800 dark:hover:bg-white/90 motion-safe:transition-transform motion-safe:active:scale-95';
   const openNote = noteOpen?.id ? notes.find((n) => n.id === noteOpen.id) ?? null : null;
   const noteDialogOpen = noteOpen !== null && (noteOpen.id === null || openNote !== null);
   const standing = standingOf(summary.gradePct, scale);
@@ -159,8 +192,21 @@ const CourseDetail: React.FC<{ course: CourseGrade; onBack: () => void }> = ({ c
         </div>
       </div>
 
+      <div className="flex flex-wrap gap-2">
+        {firstNote ? (
+          <button type="button" onClick={() => setNoteOpen({ id: firstNote.id, read: true })} className={PRIMARY}>
+            <BookOpen className="h-4 w-4" aria-hidden="true" /> Start reading
+          </button>
+        ) : (
+          <button type="button" onClick={() => setNoteOpen({ id: null })} className={PRIMARY}>
+            <NotebookPen className="h-4 w-4" aria-hidden="true" /> Write the first note
+          </button>
+        )}
+      </div>
+
       <Section
         title="Deadlines"
+        icon={CalendarClock}
         count={summary.pending.length}
         empty={summary.pending.length === 0 && 'Nothing due.'}
         action={
@@ -183,6 +229,7 @@ const CourseDetail: React.FC<{ course: CourseGrade; onBack: () => void }> = ({ c
 
       <Section
         title="Notes"
+        icon={NotebookPen}
         count={summary.notes.length}
         empty={summary.notes.length === 0 && 'No notes yet.'}
         action={
@@ -208,11 +255,21 @@ const CourseDetail: React.FC<{ course: CourseGrade; onBack: () => void }> = ({ c
         </ul>
       </Section>
 
-      <Section title="Grades" empty={false}>
+      {FILES_ON && summary.notes.length > 0 && (
+        <Section title="Files" icon={Paperclip} empty={false}>
+          <ul className="divide-y divide-zinc-200/70 dark:divide-zinc-800/70">
+            {summary.notes.map((n) => (
+              <NoteFiles key={n.id} note={n} />
+            ))}
+          </ul>
+        </Section>
+      )}
+
+      <Section title="Grades" icon={GraduationCap} empty={false}>
         <CourseGrades course={course} />
       </Section>
 
-      <Section title="Classes" count={summary.classes.length} empty={summary.classes.length === 0 && 'None in the timetable.'}>
+      <Section title="Classes" icon={Clock} count={summary.classes.length} empty={summary.classes.length === 0 && 'None in the timetable.'}>
         <ul className="space-y-1">
           {summary.classes.map((s) => (
             <li key={s.id} className="flex flex-wrap items-center gap-x-2 min-h-[32px] text-sm text-zinc-800 dark:text-zinc-200">
@@ -229,8 +286,9 @@ const CourseDetail: React.FC<{ course: CourseGrade; onBack: () => void }> = ({ c
       <AssignmentModal isOpen={adding} onClose={() => setAdding(false)} initialCourse={course.courseCode} />
       {noteDialogOpen && (
         <NoteDialog
-          key={noteOpen?.id ?? `new-${course.id}`}
+          key={`${noteOpen?.id ?? `new-${course.id}`}${noteOpen?.read ? '-read' : ''}`}
           note={openNote}
+          startReading={!!noteOpen?.read}
           defaultCourse={openNote ? undefined : course.courseCode}
           onClose={() => setNoteOpen(null)}
           onSave={(data, keepOpen) => {
