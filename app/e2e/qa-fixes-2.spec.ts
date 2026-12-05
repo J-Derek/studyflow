@@ -190,3 +190,26 @@ test('on a phone the modal Close buttons and modal buttons are at least 44px', a
   await big(block.getByRole('button', { name: 'Cancel' }), 'block modal Cancel');
   await context.close();
 });
+
+test('Add course takes an exact target percentage, shows the grade it is on the scale as it is typed, and saves the number', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 800 });
+  await page.goto('/courses');
+  await ready(page);
+  await page.evaluate(() => (window as unknown as { __store: { getState: () => { updateUser: (u: object) => void } } }).__store.getState().updateUser({ gradingScale: 'uk' }));
+  await page.getByRole('button', { name: /Add course/i }).first().click();
+  const dialog = page.getByRole('dialog', { name: 'Add a course' });
+  await dialog.getByPlaceholder('e.g. CS 240').fill('PSY 101');
+  await dialog.getByPlaceholder('e.g. Advanced Operating Systems').fill('Psychology');
+  await dialog.getByLabel('Target grade').selectOption({ label: 'Exact %' });
+  const pct = dialog.getByLabel('Target percentage');
+  await pct.fill('65');
+  await expect(dialog.locator('#add-course-exact-grade')).toHaveText('= 2:1');
+  await pct.fill('72');
+  await expect(dialog.locator('#add-course-exact-grade')).toHaveText('= First');
+  await dialog.getByRole('button', { name: 'Add Course', exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  const saved = await page.evaluate(() =>
+    (window as unknown as { __store: { getState: () => { grades: { courseCode: string; targetLetter: string }[] } } }).__store.getState().grades.find((g) => g.courseCode === 'PSY 101')?.targetLetter
+  );
+  expect(saved).toBe('72');
+});

@@ -59,6 +59,14 @@ export function targetOptions(scale: GradingScale): { value: string; label: stri
   return BANDS[scale].map((b) => ({ value: String(b.min), label: b.label }));
 }
 
+/** A typed exact target: a percentage from 1 to 100, kept as the whole-number string targets are stored as ("73"). Null if not one. */
+export function exactTarget(typed: string): string | null {
+  const t = typed.trim();
+  if (!/^\d{1,3}(\.\d+)?$/.test(t)) return null;
+  const n = Math.round(Number(t));
+  return n >= 1 && n <= 100 ? String(n) : null;
+}
+
 /** The percentage a stored target stands for. A target is a US letter (older courses, the US scale) or a whole percentage ("70"). */
 function targetPercentage(target: string): number {
   return /^\d{1,3}$/.test(target) ? Number(target) : letterToTargetPercentage(target);
