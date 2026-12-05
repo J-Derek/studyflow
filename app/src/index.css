@@ -65,6 +65,9 @@ summary:focus-visible,
 .sf-enter { animation: sf-enter 180ms ease-out both; }
 .sf-fade { animation: sf-fade 150ms ease-out both; }
 .sf-sheet { animation: sf-sheet 200ms ease-out both; }
+/* Menus open with a small scale only (no fade), so the text is at full contrast from the first frame. */
+@keyframes sf-menu { from { transform: scale(0.96) translateY(-4px); } to { transform: none; } }
+.sf-menu { animation: sf-menu 160ms cubic-bezier(0.16, 1, 0.3, 1) both; }
 
 /* Gentle, looping empty-state illustrations (components/EmptyIllustration.tsx). Pure CSS: nothing to download.
    With "reduce motion" switched on, everything stands still in its finished pose. */
@@ -109,7 +112,7 @@ summary:focus-visible,
 .sf-float { animation: sf-float 3.6s ease-out infinite; animation-delay: var(--d, 0s); }
 @media (prefers-reduced-motion: reduce) {
   .sf-draw, .sf-grow, .sf-pop, .sf-bob, .sf-rise, .sf-pulse, .sf-float { animation: none !important; }
-  .sf-enter, .sf-fade, .sf-sheet { animation: none !important; }
+  .sf-enter, .sf-fade, .sf-sheet, .sf-menu { animation: none !important; }
   .sf-float { opacity: 0; }
 }
 
