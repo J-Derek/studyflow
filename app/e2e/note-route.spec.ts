@@ -30,7 +30,7 @@ test('a note opens full screen at its own address, and Back returns to the list'
   expect(box.height).toBeGreaterThanOrEqual(790);
 
   // Back to notes returns to the list
-  await reading.getByRole('button', { name: 'Back to notes' }).click();
+  await reading.getByRole('button', { name: 'Back' }).click();
   await expect(page).toHaveURL(/\/notes$/);
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page.getByTestId('notes-list')).toBeVisible();

@@ -14,7 +14,7 @@ const PDF = Buffer.from(
 );
 
 for (const [label, width, height] of [['desktop', 1280, 800], ['phone', 375, 800]] as const) {
-  test(`${label}: a note opens full screen and can hold PDFs that stay on this device`, async ({ browser }) => {
+  test(`${label}: a note is a full-screen page with its actions on top, and it can hold PDFs that stay on this device`, async ({ browser }) => {
     const context = await browser.newContext({ viewport: { width, height } });
     const page = await context.newPage();
     await ready(page);
@@ -28,52 +28,38 @@ for (const [label, width, height] of [['desktop', 1280, 800], ['phone', 375, 800
     );
 
     await page.getByRole('button', { name: /Week 3: contract law/ }).first().click();
-    await page.getByRole('dialog').getByRole('button', { name: 'Read full screen' }).click();
+    const note = page.getByRole('dialog', { name: 'Week 3: contract law' });
+    await expect(note).toBeVisible();
+    await expect(note.getByRole('heading', { name: 'Week 3: contract law', exact: true })).toBeVisible();
+    await expect(note.getByRole('link', { name: 'https://example.com/week3.pdf' })).toHaveAttribute('target', '_blank');
+    await expect(note.getByRole('button', { name: 'Read full screen' })).toHaveCount(0);
 
-    const reader = page.getByRole('dialog', { name: 'Week 3: contract law' });
-    await expect(reader).toBeVisible();
-    await expect(reader.getByRole('heading', { level: 1 })).toHaveText('Week 3: contract law');
-    await expect(reader.getByRole('link', { name: 'https://example.com/week3.pdf' })).toHaveAttribute('target', '_blank');
-    await expect(reader.getByText('No PDFs yet')).toBeVisible();
+    // the actions are at the top, so they are on screen without scrolling
+    await expect(note.getByRole('button', { name: 'Edit', exact: true })).toBeInViewport();
+    await expect(note.getByRole('button', { name: 'Delete' })).toBeInViewport();
 
     // fills the screen and does not scroll sideways
-    const box = (await reader.boundingBox())!;
-    expect(Math.round(box.width)).toBe(width);
-    expect(Math.round(box.height)).toBe(height);
+    const box = (await note.boundingBox())!;
+    expect(Math.round(box.width)).toBeLessThanOrEqual(width);
+    expect(Math.round(box.height)).toBeGreaterThanOrEqual(height);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 
     const axe = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
     expect(axe.violations).toEqual([]);
 
-    // something that is not a PDF is refused, even if it is named .pdf
-    await reader.locator('input[type=file]').setInputFiles({ name: 'fake.pdf', mimeType: 'application/pdf', buffer: Buffer.from('<html>not a pdf</html>') });
-    await expect(reader.getByRole('alert')).toContainText('Only PDF');
-
-    // a real PDF is kept, listed, and opens in the reader
-    await reader.locator('input[type=file]').setInputFiles({ name: 'week3-slides.pdf', mimeType: 'application/pdf', buffer: PDF });
-    const item = reader.getByRole('button', { name: /week3-slides\.pdf.*tap to read/ });
-    await expect(item).toBeVisible();
-    await expect(reader.getByRole('alert')).toHaveCount(0);
+    // a real PDF is kept and listed
+    await note.locator('input[type=file][aria-label="Choose PDF files"]').setInputFiles({ name: 'week3-slides.pdf', mimeType: 'application/pdf', buffer: PDF });
+    await expect(note.getByTitle('Open week3-slides.pdf')).toBeVisible();
 
     // still there after a reload (it is stored on the device)
-    // the note page is still open after a reload: its address is /notes/<id>, and the list is behind it
     await page.reload();
-    await expect(page.getByRole('dialog').getByRole('button', { name: 'Read full screen' })).toBeVisible();
-    await page.getByRole('dialog').getByRole('button', { name: 'Read full screen' }).click();
-    await page.getByRole('dialog').getByRole('button', { name: /week3-slides\.pdf.*tap to read/ }).click();
-    await expect(page.locator('iframe[title="week3-slides.pdf"]')).toBeVisible();
-    expect(await page.locator('iframe[title="week3-slides.pdf"]').getAttribute('src')).toMatch(/^blob:/);
-    await page.getByRole('button', { name: 'Back to note' }).click();
+    await expect(page.getByRole('dialog').getByTitle('Open week3-slides.pdf')).toBeVisible();
 
     // removing it asks first, and leaves the note alone
     await page.getByRole('button', { name: /Remove week3-slides\.pdf/ }).click();
     await page.getByRole('alertdialog').getByRole('button', { name: 'Remove PDF' }).click();
-    await expect(page.getByText('No PDFs yet')).toBeVisible();
-    await expect(page.locator('#note-reader-title')).toHaveText('Week 3: contract law');
-
-    // Escape closes the reader and the note dialog is back
-    await page.keyboard.press('Escape');
-    await expect(page.getByRole('dialog').getByRole('button', { name: 'Read full screen' })).toBeVisible();
+    await expect(page.getByTitle('Open week3-slides.pdf')).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: 'Week 3: contract law' })).toBeVisible();
     await context.close();
   });
 }

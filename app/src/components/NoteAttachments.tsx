@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Paperclip } from 'lucide-react';
+import { FileImage, FileSpreadsheet, FileText, Paperclip, Presentation, type LucideIcon } from 'lucide-react';
 import { auth } from '../lib/firebase';
 
 // Files are stored by the Worker (see docs/R2-UPLOADS.md). Only signed-in students can use them.
@@ -23,9 +23,21 @@ interface Attachment {
 
 const kb = (bytes: number) => (bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`);
 
+// One icon and colour per kind of file. The label is for screen readers and the tooltip.
+const kindOf = (type: string): { label: string; Icon: LucideIcon; tone: string } => {
+  const t = type.toLowerCase();
+  if (t.startsWith('image/')) return { label: 'Image', Icon: FileImage, tone: 'bg-violet-50 text-violet-700 dark:bg-violet-950/40 dark:text-violet-300' };
+  if (t.includes('pdf')) return { label: 'PDF', Icon: FileText, tone: 'bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300' };
+  if (/presentation|powerpoint/.test(t)) return { label: 'PowerPoint', Icon: Presentation, tone: 'bg-orange-50 text-orange-700 dark:bg-orange-950/40 dark:text-orange-300' };
+  if (/spreadsheet|excel/.test(t)) return { label: 'Excel', Icon: FileSpreadsheet, tone: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300' };
+  if (/wordprocessing|msword|opendocument\.text|rtf/.test(t)) return { label: 'Word', Icon: FileText, tone: 'bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300' };
+  return { label: 'Text', Icon: FileText, tone: 'bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300' };
+};
+
 /** Attachments for one saved note: attach, download and remove. Stored with the file, never on the note itself. */
 export const NoteAttachments: React.FC<{ noteId: string }> = ({ noteId }) => {
   const [files, setFiles] = useState<Attachment[]>([]);
+  const [thumbs, setThumbs] = useState<Record<string, string>>({});
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const user = auth.currentUser;
@@ -51,6 +63,28 @@ export const NoteAttachments: React.FC<{ noteId: string }> = ({ noteId }) => {
       .then((data) => setFiles(data.files))
       .catch((err: Error) => setError(err.message));
   }, [noteId, signedIn, request]);
+
+  // Image thumbnails only: each image is fetched with the sign-in token and shown from a blob address, released when the list changes.
+  useEffect(() => {
+    let live = true;
+    const made: string[] = [];
+    for (const f of files) {
+      if (!f.type.startsWith('image/')) continue;
+      request(`/files/${f.id}`)
+        .then((res) => res.blob())
+        .then((blob) => {
+          if (!live) return;
+          const url = URL.createObjectURL(blob);
+          made.push(url);
+          setThumbs((prev) => ({ ...prev, [f.id]: url }));
+        })
+        .catch(() => undefined);
+    }
+    return () => {
+      live = false;
+      made.forEach((u) => URL.revokeObjectURL(u));
+    };
+  }, [files, request]);
 
   if (!FILES_URL) return null;
 
@@ -133,6 +167,17 @@ export const NoteAttachments: React.FC<{ noteId: string }> = ({ noteId }) => {
         <ul className="space-y-1">
           {files.map((f) => (
             <li key={f.id} className="flex flex-wrap items-center gap-2 text-sm">
+              {(() => {
+                const { label, Icon, tone } = kindOf(f.type);
+                return thumbs[f.id] ? (
+                  <img src={thumbs[f.id]} alt="" title={label} className="h-9 w-9 shrink-0 rounded-lg object-cover motion-safe:transition-opacity" />
+                ) : (
+                  <span title={label} className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${tone}`}>
+                    <Icon className="h-4 w-4" aria-hidden="true" />
+                    <span className="sr-only">{label}</span>
+                  </span>
+                );
+              })()}
               <span className="min-w-0 break-all">{f.name}</span>
               <span className="text-xs text-zinc-600 dark:text-zinc-400">{kb(f.size)}</span>
               <button

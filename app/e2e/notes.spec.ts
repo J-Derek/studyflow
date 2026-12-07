@@ -46,6 +46,7 @@ test('a student can write, read, edit, pin, search, delete and undo notes', asyn
   await page.getByRole('dialog').getByLabel('Title').fill('Week 3: contracts');
   await page.getByRole('dialog').getByRole('button', { name: 'Save note' }).click();
   await expect(page.getByRole('button', { name: /Week 3: contracts/ }).first()).toBeVisible();
+  await page.getByRole('dialog').getByRole('button', { name: 'Back', exact: true }).click();
 
   // a second note, then pinning moves it to the top
   await page.getByRole('button', { name: 'New note' }).click();
