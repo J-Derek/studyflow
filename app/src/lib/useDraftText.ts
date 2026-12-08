@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useStudyFlowStore } from '../store/studyFlowStore';
 import { MAX_DRAFT_BODY } from '../services/firestoreMappers';
+import { wordCountOf } from '../utils/wordCount';
 
 const AUTOSAVE_MS = 1000;
 
@@ -47,6 +48,6 @@ export function useDraftText(assignmentId: string) {
     };
   }, [flush]);
 
-  const wordCount = text.trim() === '' ? 0 : text.trim().split(/\s+/).length;
+  const wordCount = wordCountOf(text);
   return { text, change, flush, status, wordCount };
 }

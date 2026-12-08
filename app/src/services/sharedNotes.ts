@@ -64,7 +64,9 @@ export async function stopAllSharing(uid: string): Promise<number> {
     if (snap.empty) return removed;
     const batch = writeBatch(db);
     snap.docs.forEach((d) => {
+      // A marker is for a note or a course; deleting the copy that is not there is harmless.
       batch.delete(doc(db, 'sharedNotes', d.id));
+      batch.delete(doc(db, 'sharedCourses', d.id));
       batch.delete(d.ref);
     });
     await batch.commit();

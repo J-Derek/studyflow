@@ -20,7 +20,6 @@ import { KindBadge } from '../components/KindBadge';
 import { SemesterPrompt } from '../components/SemesterPrompt';
 import { useIsPhone } from '../lib/useIsPhone';
 import { addDays, classesOn, dayOfWeekOf, deadlinesByDate, findBusyWeek, inTerm, meetsOn, monthLabel, monthSummary, selectPendingDeadlines, type Term } from '../utils/calendarMonth';
-import { SemesterDatesDialog } from '../components/SemesterDatesDialog';
 import { kindOf } from '../utils/kinds';
 import { readCalendarView, saveCalendarView, type CalendarView } from '../utils/calendarView';
 import { dueSoonTone } from '../utils/deadlineEmphasis';
@@ -48,12 +47,13 @@ const dueRow = (a: Assignment, today: string) => {
 };
 
 export const CalendarPage: React.FC = () => {
-  const { sessions, assignments, addSession, updateSession, deleteSession } = useStudyFlowStore();
+  const { sessions, assignments, addSession, updateSession, deleteSession, setActiveTab } = useStudyFlowStore();
   const semesterStart = useStudyFlowStore((s) => s.user.semesterStart);
   const semesterEnd = useStudyFlowStore((s) => s.user.semesterEnd);
   // Weekly classes show only inside the semester; with no dates set they show every week.
   const term = useMemo<Term>(() => ({ start: semesterStart, end: semesterEnd }), [semesterStart, semesterEnd]);
-  const [semesterOpen, setSemesterOpen] = useState(false);
+  // Term dates are set on the Settings page, the one place for them.
+  const openSettings = () => setActiveTab('settings');
   const [exportDeadlines, setExportDeadlines] = useState(true);
   const [exportClasses, setExportClasses] = useState(true);
   const [exportOpen, setExportOpen] = useState(false);
@@ -285,7 +285,7 @@ export const CalendarPage: React.FC = () => {
   }, [view, isPhone, weekOffset]);
 
   // One card for what is still missing (semester dates, the first class): above the grid in Week and Month, under today in Agenda.
-  const setupCards = <SemesterPrompt start={semesterStart} end={semesterEnd} today={todayISO} empty={sessions.length === 0} onAdd={() => openAdd()} onOpen={() => setSemesterOpen(true)} />;
+  const setupCards = <SemesterPrompt start={semesterStart} end={semesterEnd} today={todayISO} empty={sessions.length === 0} onAdd={() => openAdd()} onOpen={openSettings} />;
 
   return (
     <div className="space-y-3 animate-fade-in pb-16">
@@ -417,7 +417,6 @@ export const CalendarPage: React.FC = () => {
       </div>
 
       {view !== 'agenda' && setupCards}
-      <SemesterDatesDialog open={semesterOpen} onClose={() => setSemesterOpen(false)} />
 
       {busyWeek && dueSoon.length === 0 && (
         <p role="note" data-testid="busy-week" className="flex items-center gap-1.5 rounded-lg border border-amber-200 dark:border-amber-900/60 bg-amber-50 dark:bg-amber-950/30 px-3 py-2 text-xs font-medium text-amber-900 dark:text-amber-200">
@@ -487,7 +486,7 @@ export const CalendarPage: React.FC = () => {
           Outside your semester ({[term.start && `from ${shortDate(term.start)}`, term.end && `to ${shortDate(term.end)}`].filter(Boolean).join(' ')}), so weekly classes are hidden.{' '}
           <button
             type="button"
-            onClick={() => setSemesterOpen(true)}
+            onClick={openSettings}
             className="font-medium text-zinc-800 dark:text-zinc-200 underline underline-offset-2 hover:text-zinc-950 dark:hover:text-white min-h-[44px] md:min-h-0 cursor-pointer"
           >
             Change dates

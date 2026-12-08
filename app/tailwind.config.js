@@ -22,6 +22,7 @@ export default {
           elevatedLight: v('elev-l'),
           elevatedDark: v('elev-d'),
         },
+        blue: { 600: v('blue600') }, // Paper darkens this one step
         zinc: Object.fromEntries([50, 100, 200, 300, 400, 500, 600, 700, 750, 800, 850, 900, 950].map((n) => [n, v(`z${n}`)])),
         brand: {
           dark: '#1D4ED8',

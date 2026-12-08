@@ -33,19 +33,14 @@ for (const width of [320, 360, 375, 390, 414, 600, 768, 1024, 1280]) {
   }
 }
 
-test('on a phone, profile, theme and help are all reachable from the profile dialog', async ({ browser }) => {
+test('on a phone, profile and help are reachable, and Settings opens from the profile dialog', async ({ browser }) => {
   const context = await browser.newContext({ viewport: { width: 375, height: 760 } });
   const page = await context.newPage();
   await page.goto('/');
   await ready(page);
   await page.getByRole('button', { name: 'Edit profile' }).click();
   const dialog = page.getByRole('dialog');
-  await expect(dialog).toContainText('Current semester');
-  await expect(dialog).toContainText('Semester starts');
-  // the default wording is semester, not the old "Term" labels (the dropdown's own option names are allowed)
-  await expect(dialog).not.toContainText(/Current term|Term starts|Term ends/i);
-  await dialog.getByRole('button', { name: /Use dark theme/ }).click();
-  await expect(page.locator('html')).toHaveClass(/dark/);
+  await expect(dialog).toContainText('Full name');
   await dialog.getByRole('button', { name: 'Help' }).click();
   await expect(page.getByRole('dialog')).toContainText('A quick tour');
   await context.close();

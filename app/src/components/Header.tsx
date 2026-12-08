@@ -1,7 +1,6 @@
 import React from 'react';
 import {
-  Sun,
-  Moon,
+  Settings,
   Plus,
   Search,
   Command,
@@ -29,7 +28,7 @@ export const Header: React.FC<HeaderProps> = ({
   onOpenProfile,
   onOpenHelp 
 }) => {
-  const { theme, toggleTheme, activeTab, user, customPhotoUrl } = useStudyFlowStore();
+  const { setActiveTab, activeTab, user, customPhotoUrl } = useStudyFlowStore();
   // Shows the signed-in header straight after a reload, before Firebase has answered (display only).
   const account = useAccountView();
   const isAnonymous = !account.signedIn;
@@ -91,16 +90,16 @@ export const Header: React.FC<HeaderProps> = ({
 
         {/* Right: Search, Sync Pip, Theme & Actions */}
         <div className="flex items-center gap-2 max-[359px]:gap-1 sm:gap-2.5 shrink-0 ml-auto">
-          {/* Theme Toggle Button for Mobile (signed-in students have it in the account menu) */}
+          {/* Settings for guests on a tablet width (signed-in students have it in the account menu; phones reach it from Edit profile) */}
           {isAnonymous && (
           <button
             type="button"
-            onClick={toggleTheme}
-            aria-label={`Switch to ${theme === 'light' ? 'dark' : 'light'} theme`}
-            title={`Switch to ${theme === 'light' ? 'dark' : 'light'} theme`}
+            onClick={() => setActiveTab('settings')}
+            aria-label="Settings"
+            title="Settings"
             className="hidden sm:flex md:hidden items-center justify-center min-h-[44px] min-w-[44px] p-2.5 rounded-lg bg-zinc-100 dark:bg-zinc-800 border border-zinc-200/80 dark:border-zinc-700 text-zinc-600 dark:text-zinc-300 hover:text-zinc-900 dark:hover:text-zinc-100 transition-colors"
           >
-            {theme === 'light' ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}
+            <Settings className="h-4 w-4" aria-hidden="true" />
           </button>
           )}
 

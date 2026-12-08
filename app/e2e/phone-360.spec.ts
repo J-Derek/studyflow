@@ -24,53 +24,35 @@ const scrollContainers = (page: Page, rootSelector: string) =>
 
 const longBody = Array.from({ length: 80 }, (_, i) => `Line ${i + 1} of the contract notes, long enough to need scrolling on a phone.`).join('\n');
 
-test('notes at 360x640: actions are reachable without scrolling, Edit stays full screen with one scroll area and Save in view', async ({ browser }) => {
+test('notes at 360x640: the note page keeps its actions on top, Edit is inline, and Save goes back to reading', async ({ browser }) => {
   const { context, page } = await phone(browser);
   await page.goto('/notes');
   await ready(page);
   await page.evaluate((b) => (window as unknown as W).__store.getState().addNote({ title: 'Contracts', body: b, course: 'LAW 101', pinned: false }), longBody);
   await page.getByRole('button', { name: /Contracts/ }).first().click();
 
-  // the note pop-up shows a very long note, and its actions are still on screen without scrolling to the end
-  const actions = page.getByTestId('note-actions');
-  await expect(actions).toBeVisible();
-  const ab = await actions.boundingBox();
-  expect(ab!.y + ab!.height).toBeLessThanOrEqual(640);
-  await expect(page.getByRole('button', { name: 'Read full screen' })).toBeInViewport();
+  // a very long note: Edit, Pin and Delete are on screen without scrolling
+  await expect(page.getByRole('button', { name: 'Edit', exact: true })).toBeInViewport();
   await expect(page.getByRole('button', { name: 'Delete' })).toBeInViewport();
 
-  await page.getByRole('button', { name: 'Read full screen' }).click();
   await page.getByRole('button', { name: 'Edit', exact: true }).click();
-  const sheet = page.locator('[data-fullscreen="true"]');
-  await expect(sheet).toBeVisible();
-  const box = await sheet.boundingBox();
-  expect(box!.width).toBeGreaterThanOrEqual(359);
-  expect(box!.height).toBeGreaterThanOrEqual(639);
-  expect(await scrollContainers(page, '[data-fullscreen="true"]')).toBe(1);
   const save = page.getByRole('button', { name: 'Save note' });
   await expect(save).toBeInViewport();
-  await expect(page.getByRole('button', { name: 'Cancel' })).toBeInViewport();
   await expect(page.getByRole('toolbar', { name: 'Formatting' })).toBeInViewport();
-
   await page.keyboard.type(' ADDED');
   await save.click();
-  await expect(page.getByRole('button', { name: 'Close reader' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Edit', exact: true })).toBeVisible();
   await context.close();
 });
 
-test('a new note at 360x640 is a full-screen sheet with Cancel and Save in the top bar and a collapsible course', async ({ browser }) => {
+test('a new note at 360x640: Save is in the top bar, and the course is on the page', async ({ browser }) => {
   const { context, page } = await phone(browser);
   await page.goto('/notes');
   await ready(page);
   await page.getByRole('button', { name: 'New note' }).first().click();
-  const sheet = page.locator('[data-fullscreen="true"]');
-  await expect(sheet).toBeVisible();
   const save = page.getByRole('button', { name: 'Save note' });
   expect((await save.boundingBox())!.y).toBeLessThan(80); // top bar, not the bottom
-  await expect(page.getByLabel('Course (optional)')).toBeHidden(); // folded away until opened
-  await page.getByText('Course and pin').click();
   await expect(page.getByLabel('Course (optional)')).toBeVisible();
-  expect(await scrollContainers(page, '[data-fullscreen="true"]')).toBeLessThanOrEqual(1);
   await context.close();
 });
 

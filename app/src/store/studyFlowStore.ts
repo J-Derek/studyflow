@@ -42,8 +42,8 @@ import {
 } from '../services/cloud';
 import { calculateSubtaskProgress } from '../utils/subtasks';
 import { LIMITS, clampText, localDateISO } from '../utils/limits';
-import { syncThemeColor } from '../utils/themeColor';
-import { readSavedMode, resolveTheme, saveMode, systemPrefersDark, type ThemeMode } from '../utils/themePreference';
+import { applyLook } from '../utils/themeColor';
+import { readSavedMode, resolveLook, resolveTheme, saveMode, systemPrefersDark, type ThemeMode } from '../utils/themePreference';
 import { isPlaceholderName } from '../utils/placeholderProfile';
 import { DEFAULT_SOUND, DEFAULT_TIMER_SETTINGS, DEFAULT_VOLUME, sanitizeTimerPrefs, takeLegacyDevicePrefs, type TimerPrefs } from '../utils/devicePrefs';
 import { reportSyncError } from '../lib/syncErrors';
@@ -66,7 +66,7 @@ export type LegalTab = 'privacy' | 'terms' | 'children' | 'storage' | 'accessibi
 export const LEGAL_TABS: LegalTab[] = ['privacy', 'terms', 'children', 'storage', 'accessibility'];
 
 /** The six pages, the legal pages, a note someone shared by link (/s/<id>), and what the app shows for an address it does not have. */
-export type AppTab = NavigationTab | LegalTab | 'shared' | 'notfound';
+export type AppTab = NavigationTab | LegalTab | 'settings' | 'shared' | 'notfound';
 
 export function getTabFromPath(path: string): AppTab {
   const clean = path.replace(/\/$/, '').toLowerCase();
@@ -75,6 +75,7 @@ export function getTabFromPath(path: string): AppTab {
   if (clean === '/assignments' || /^\/assignments\/[^/]+$/.test(clean)) return 'assignments';
   if (clean === '/calendar') return 'calendar';
   if (clean === '/timer') return 'timer';
+  if (clean === '/settings') return 'settings';
   // "Grades" became "Courses"; the old address (bookmarks, links, the sitemap) still lands on the right page.
   if (clean === '/courses' || clean === '/grades') return 'courses';
   // A note's own page (/notes/<id>, or /notes/new) belongs to the Notes tab.
@@ -85,7 +86,7 @@ export function getTabFromPath(path: string): AppTab {
   return 'notfound';
 }
 
-export function getPathFromTab(tab: NavigationTab | LegalTab): string {
+export function getPathFromTab(tab: NavigationTab | LegalTab | 'settings'): string {
   if (tab === 'dashboard') return '/';
   return `/${tab}`;
 }
@@ -127,7 +128,7 @@ interface StudyFlowState {
 
   // Active Navigation Tab
   activeTab: AppTab;
-  setActiveTab: (tab: NavigationTab | LegalTab) => void;
+  setActiveTab: (tab: NavigationTab | LegalTab | 'settings') => void;
   /** A search result the palette asked the page to open (a note, course or class). The page clears it once it has opened it. */
   pendingOpen: { kind: 'note' | 'course' | 'class'; id: string } | null;
   requestOpen: (target: { kind: 'note' | 'course' | 'class'; id: string } | null) => void;
@@ -537,10 +538,7 @@ export const useStudyFlowStore = create<StudyFlowState>()(
         set((state) => {
           const next = state.theme === 'light' ? 'dark' : 'light';
           saveMode(next);
-          if (typeof document !== 'undefined') {
-            document.documentElement.classList.toggle('dark', next === 'dark');
-            syncThemeColor(next === 'dark');
-          }
+          applyLook(next);
           return { theme: next, themeMode: next };
         });
       },
@@ -548,18 +546,12 @@ export const useStudyFlowStore = create<StudyFlowState>()(
         const theme = resolveTheme(mode, systemPrefersDark());
         set({ themeMode: mode, theme });
         saveMode(mode);
-        if (typeof document !== 'undefined') {
-          document.documentElement.classList.toggle('dark', theme === 'dark');
-          syncThemeColor(theme === 'dark');
-        }
+        applyLook(resolveLook(mode, systemPrefersDark()));
       },
       setTheme: (theme) => {
         set({ theme, themeMode: theme });
         saveMode(theme);
-        if (typeof document !== 'undefined') {
-          document.documentElement.classList.toggle('dark', theme === 'dark');
-          syncThemeColor(theme === 'dark');
-        }
+        applyLook(theme);
       },
 
       assignments: [],

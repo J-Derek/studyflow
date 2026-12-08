@@ -29,13 +29,11 @@ async function setUp(page: Page): Promise<void> {
     },
     [new Date().getDay(), plus(1), plus(3), plus(5)] as const
   );
-  // Semester dates set through the dialog, as a student would
+  // Semester dates set on the Settings page, as a student would
   await page.getByRole('button', { name: 'Set semester dates' }).first().click();
-  const form = page.getByRole('dialog', { name: 'Semester dates' });
-  await form.getByLabel('First day').fill(plus(-30));
-  await form.getByLabel('Last day').fill(plus(90));
-  await form.getByRole('button', { name: 'Save' }).click();
-  await expect(form).toHaveCount(0);
+  await page.getByLabel('Semester starts').fill(plus(-30));
+  await page.getByLabel('Semester ends').fill(plus(90));
+  await page.goBack();
 }
 
 test('at 1280x800 the first calendar row is inside the viewport with semester dates set', async ({ page }) => {

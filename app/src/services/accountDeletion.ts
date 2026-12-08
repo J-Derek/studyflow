@@ -8,8 +8,8 @@ import { stopAllSharing } from './sharedNotes';
  * added there without being added here, so a new feature cannot quietly leave data behind after "Delete my account".
  */
 export const ACCOUNT_COLLECTIONS = ['assignments', 'sessions', 'grades', 'notes', 'drafts', 'semesters', 'focusSessions', 'shares'] as const;
-/** Collections outside users/{uid} that can hold this account's data, removed through its markers (sharedNotes: stopAllSharing). */
-export const ACCOUNT_OUTSIDE_COLLECTIONS = ['sharedNotes'] as const;
+/** Collections outside users/{uid} that can hold this account's data, removed through its markers (sharedNotes, sharedCourses: stopAllSharing). */
+export const ACCOUNT_OUTSIDE_COLLECTIONS = ['sharedNotes', 'sharedCourses'] as const;
 /** [collection, document id] pairs the rules let us read and delete only by id (no listing). */
 export const ACCOUNT_SINGLE_DOCS = [['liveState', 'timer']] as const;
 

@@ -135,11 +135,10 @@ test('semester dates: asked once on the Timetable, and weekly classes stop outsi
   await expect(block(page, 'Data Structures')).toHaveCount(1);
 
   await page.getByRole('button', { name: 'Set semester dates' }).click();
-  const form = page.getByRole('dialog', { name: 'Semester dates' });
-  await form.getByLabel('First day').fill(iso(fromMonday(-14)));
-  await form.getByLabel('Last day').fill(iso(fromMonday(6))); // ends this Sunday
-  await form.getByRole('button', { name: 'Save' }).click();
-  await expect(form).toHaveCount(0);
+  // the dates are set on the Settings page; Back returns to the timetable
+  await page.getByLabel('Semester starts').fill(iso(fromMonday(-14)));
+  await page.getByLabel('Semester ends').fill(iso(fromMonday(6))); // ends this Sunday
+  await page.goBack();
   await expect(page.getByRole('button', { name: 'Set semester dates' })).toHaveCount(0);
   await expect
     .poll(() => page.evaluate(() => (window as unknown as W).__store.getState().user))
