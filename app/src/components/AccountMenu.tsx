@@ -114,7 +114,7 @@ export const AccountMenu: React.FC<AccountMenuProps> = ({ onOpenProfile, onOpenB
           aria-label="Account"
           className={cn(
             'sf-menu absolute z-50 w-72 max-w-[calc(100vw-1rem)] max-h-[calc(100dvh-6rem)] overflow-y-auto rounded-2xl border border-zinc-200 dark:border-zinc-700 bg-surface-light dark:bg-surface-dark shadow-2xl shadow-zinc-900/10 dark:shadow-black/50',
-            placement === 'up' ? 'bottom-full left-0 mb-2 origin-bottom-left' : 'top-full right-0 mt-2 origin-top-right'
+            placement === 'up' ? 'bottom-full left-0 mb-2 origin-bottom-left' : 'top-full right-0 mt-2 origin-top-right max-sm:fixed max-sm:inset-x-2 max-sm:top-14 max-sm:w-auto max-sm:max-w-none'
           )}
         >
           <div className="flex items-center gap-3 p-4 bg-zinc-50 dark:bg-zinc-900/60 border-b border-zinc-200/80 dark:border-zinc-800">
