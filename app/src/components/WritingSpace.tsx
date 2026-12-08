@@ -53,6 +53,7 @@ export const WritingSpace: React.FC<{ assignment: Assignment; onClose: () => voi
           textRef={areaRef}
           exportTitle={assignment.title}
           onBeforeExport={flush}
+          fill
           className="flex flex-col flex-1 min-h-0 px-3 md:px-5"
         />
       </div>

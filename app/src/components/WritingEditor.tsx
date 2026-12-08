@@ -27,6 +27,8 @@ interface WritingEditorProps {
   footer?: React.ReactNode;
   /** Extra buttons at the end of the toolbar (for example Full screen). */
   toolbarExtra?: React.ReactNode;
+  /** Fill the height of the parent (full-screen writing); otherwise the box sizes to its text, so the page is the only scroll. */
+  fill?: boolean;
   className?: string;
 }
 
@@ -49,13 +51,14 @@ export const WritingEditor: React.FC<WritingEditorProps> = ({
   onBeforeExport,
   footer,
   toolbarExtra,
+  fill,
   className
 }) => {
   const [mobileTab, setMobileTab] = useState<'write' | 'preview'>('write');
   const applyFormat = useFormatting(textRef, text, onChange);
 
   return (
-    <div className={className ?? 'flex flex-col min-h-0'}>
+    <div className={className ?? 'flex flex-col'}>
       <div role="toolbar" aria-label="Formatting" className="flex flex-wrap items-center gap-1 pb-1.5">
         <FormatButtons onFormat={applyFormat} />
         <span className="flex-1" />
@@ -80,7 +83,7 @@ export const WritingEditor: React.FC<WritingEditorProps> = ({
         ))}
       </div>
 
-      <div className="flex-1 min-h-0 grid md:grid-cols-2 gap-0 md:divide-x divide-zinc-200 dark:divide-zinc-800">
+      <div className={`${fill ? 'flex-1 min-h-0 ' : ''}grid md:grid-cols-2 gap-0 md:divide-x divide-zinc-200 dark:divide-zinc-800`}>
         <div className={`${mobileTab === 'write' ? 'flex' : 'hidden'} md:flex flex-col min-h-0 pt-3 md:py-3 md:pr-3`}>
           <label htmlFor={id} className={hideLabel ? 'sr-only' : 'block pb-1 text-xs font-medium text-zinc-700 dark:text-zinc-300'}>
             {label}
@@ -93,7 +96,7 @@ export const WritingEditor: React.FC<WritingEditorProps> = ({
             maxLength={maxLength}
             spellCheck
             placeholder={placeholder}
-            className="flex-1 min-h-[320px] w-full resize-y rounded-lg border border-zinc-200 dark:border-zinc-700 bg-surface-light dark:bg-zinc-900 p-3 text-sm leading-relaxed text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-500 dark:placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-blue-500"
+            className={`${fill ? 'flex-1 min-h-[240px]' : 'min-h-[320px]'} w-full resize-y rounded-lg border border-zinc-200 dark:border-zinc-700 bg-surface-light dark:bg-zinc-900 p-3 text-sm leading-relaxed text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-500 dark:placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-blue-500`}
           />
           {footer}
         </div>
