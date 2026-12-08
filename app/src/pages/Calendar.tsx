@@ -254,6 +254,7 @@ export const CalendarPage: React.FC = () => {
                     {session.startTime} - {session.endTime}
                   </span>
                   <span className="flex-1 min-w-0 font-medium text-zinc-900 dark:text-zinc-100 [overflow-wrap:anywhere]">{session.title}</span>
+                  {clashing.has(session.id) && <span className="shrink-0 font-medium text-amber-800 dark:text-amber-300">Clashes with another block</span>}
                   <span className="shrink-0 text-zinc-600 dark:text-zinc-400">{CLASS_TYPE_META[session.type]?.label ?? session.type}</span>
                 </button>
               </li>

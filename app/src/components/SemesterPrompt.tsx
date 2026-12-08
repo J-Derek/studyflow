@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { CalendarRange, X } from 'lucide-react';
+import { EmptyIllustration } from './EmptyIllustration';
 
 const SHORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const shortDate = (iso: string) => {
@@ -47,7 +48,7 @@ export const SemesterPrompt: React.FC<Props> = ({ start, end, today, onOpen, emp
   const [dismissedWeek, setDismissedWeek] = useState<string | null>(readDismissed);
 
   const unset = !(start && end);
-  if (start && end && !empty) {
+  if (start && end) {
     return (
       <p data-testid="semester-line" className="text-xs text-zinc-600 dark:text-zinc-400 flex flex-wrap items-center gap-x-2">
         <span>
@@ -86,7 +87,11 @@ export const SemesterPrompt: React.FC<Props> = ({ start, end, today, onOpen, emp
       aria-label="Semester dates"
       className="flex items-start gap-3 rounded-xl border border-blue-200 dark:border-blue-900 bg-blue-50/70 dark:bg-blue-950/30 p-3.5"
     >
-      <CalendarRange className="h-5 w-5 mt-0.5 shrink-0 text-blue-700 dark:text-blue-300" aria-hidden="true" />
+      {empty ? (
+        <EmptyIllustration kind="timetable" className="hidden sm:block h-20 w-28 mx-0 shrink-0" />
+      ) : (
+        <CalendarRange className="h-5 w-5 mt-0.5 shrink-0 text-blue-700 dark:text-blue-300" aria-hidden="true" />
+      )}
       <div className="flex-1 min-w-0">
         <h2 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">{empty ? 'Your weekly class schedule is empty' : unset ? 'Set your semester dates' : 'Add your first class'}</h2>
         <p className="text-xs text-zinc-700 dark:text-zinc-300 mt-0.5">{unset ? (empty ? 'Set your semester dates so weekly classes stop at term end, then add your first class.' : 'Weekly classes then stop on the last day instead of repeating forever.') : 'Add your first class to start the week.'}</p>
