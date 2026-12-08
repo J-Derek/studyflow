@@ -247,13 +247,13 @@ export const CalendarPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => openEdit(session)}
-                  className={`w-full min-h-[44px] flex items-center gap-2 rounded-md border border-l-4 bg-zinc-50/70 dark:bg-zinc-850/60 px-2.5 py-1.5 text-left text-xs cursor-pointer hover:bg-zinc-100 dark:hover:bg-zinc-800/60 border-zinc-200/80 dark:border-zinc-800/80 ${CLASS_TYPE_META[session.type]?.edge ?? 'border-l-zinc-400'}`}
+                  className={`w-full min-h-[44px] flex flex-wrap items-center gap-x-2 gap-y-0.5 rounded-md border border-l-4 bg-zinc-50/70 dark:bg-zinc-850/60 px-2.5 py-1.5 text-left text-xs cursor-pointer hover:bg-zinc-100 dark:hover:bg-zinc-800/60 border-zinc-200/80 dark:border-zinc-800/80 ${CLASS_TYPE_META[session.type]?.edge ?? 'border-l-zinc-400'}`}
                 >
                   <span className="sr-only">Edit </span>
+                  <span className="flex-1 min-w-0 font-medium text-zinc-900 dark:text-zinc-100 [overflow-wrap:anywhere]">{session.title}</span>
                         <span className="w-24 shrink-0 tabular-nums font-medium text-zinc-600 dark:text-zinc-400">
                     {session.startTime} - {session.endTime}
                   </span>
-                  <span className="flex-1 min-w-0 font-medium text-zinc-900 dark:text-zinc-100 [overflow-wrap:anywhere]">{session.title}</span>
                   {clashing.has(session.id) && <span className="shrink-0 font-medium text-amber-800 dark:text-amber-300">Clashes with another block</span>}
                   <span className="shrink-0 text-zinc-600 dark:text-zinc-400">{CLASS_TYPE_META[session.type]?.label ?? session.type}</span>
                 </button>
