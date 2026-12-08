@@ -933,9 +933,10 @@ describe('courses shared by link', () => {
     await assertSucceeds(b.commit());
     expect((await getDoc(cDoc(anon()))).exists()).toBe(false);
     // a note shared at an id blocks a course at the same id (the marker would already exist)
-    const nb = writeBatch(asBob());
-    nb.set(doc(asBob(), 'sharedNotes', ID), { title: 'n', body: '', course: '', sharedAt: serverTimestamp(), updatedAt: serverTimestamp() });
-    nb.set(mDoc(asBob(), BOB, ID), { id: ID, noteId: 'n1', sharedAt: serverTimestamp() });
+    const bob = asBob();
+    const nb = writeBatch(bob);
+    nb.set(doc(bob, 'sharedNotes', ID), { title: 'n', body: '', course: '', sharedAt: serverTimestamp(), updatedAt: serverTimestamp() });
+    nb.set(mDoc(bob, BOB, ID), { id: ID, noteId: 'n1', sharedAt: serverTimestamp() });
     await assertSucceeds(nb.commit());
     await assertFails(share(asAlice()));
   });
