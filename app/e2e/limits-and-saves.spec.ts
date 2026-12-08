@@ -74,7 +74,14 @@ test.describe('limits on what can be typed', () => {
     const dialog = page.getByRole('dialog');
     await expect(dialog).toBeVisible({ timeout: 8000 });
     const limits = await dialog.locator('input[type=text]').evaluateAll((els) => els.map((e) => (e as HTMLInputElement).maxLength));
-    expect(limits.filter((n) => n > 0).sort((a, b) => a - b)).toEqual(expect.arrayContaining([50, 100, 150]));
+    expect(limits.filter((n) => n > 0).sort((a, b) => a - b)).toEqual([100, 150, 150]);
+  });
+
+  test('the term name in Settings is limited', async ({ page }) => {
+    test.setTimeout(30_000);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await open(page, '/settings');
+    await expect(page.getByLabel('Current semester')).toHaveAttribute('maxlength', '50', { timeout: 8000 });
   });
 
   test('a checklist item is limited in the box, and the list stops at 100', async ({ page }) => {

@@ -51,11 +51,16 @@ for (const [label, width, height] of [['desktop', 1280, 800], ['phone', 375, 800
     const results = await new AxeBuilder({ page }).include('[role="dialog"][aria-label="Account"]').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
     expect(results.violations).toEqual([]);
 
-    // theme switch works from the panel
-    await panel.getByRole('button', { name: 'Dark' }).click();
+    // Settings opens from the panel, and the theme is chosen there
+    await panel.getByRole('button', { name: 'Settings', exact: true }).click();
+    await expect(panel).toHaveCount(0);
+    await page.getByRole('button', { name: /^Dark / }).click();
     await expect(page.locator('html')).toHaveClass(/dark/);
-    await panel.getByRole('button', { name: 'Light' }).click();
+    await page.getByRole('button', { name: /^Dusk / }).click();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dusk');
+    await page.getByRole('button', { name: /^Light / }).click();
     await expect(page.locator('html')).not.toHaveClass(/dark/);
+    await trigger.click();
 
     // Escape closes it and returns focus to the picture
     await page.keyboard.press('Escape');
@@ -73,7 +78,7 @@ for (const [label, width, height] of [['desktop', 1280, 800], ['phone', 375, 800
     await trigger.click();
     await page.getByRole('dialog', { name: 'Account' }).getByRole('button', { name: 'Edit profile' }).click();
     await expect(page.getByRole('dialog', { name: 'Account' })).toHaveCount(0);
-    await expect(page.getByRole('dialog')).toContainText('Current semester');
+    await expect(page.getByRole('dialog')).toContainText('Full name');
     await context.close();
   });
 }

@@ -219,11 +219,10 @@ test('on a phone, in light and dark: the dialogs fit, tap targets are 44px and t
   expect(axe.violations.map((v) => v.id)).toEqual([]);
 });
 
-test('the profile uses the word the student chose: term, trimester or semester', async ({ page }) => {
-  await page.goto('/');
+test('Settings uses the word the student chose: term, trimester or semester', async ({ page }) => {
+  await page.goto('/settings');
   await page.waitForFunction(() => !!(window as unknown as Partial<W>).__store?.getState().userId);
-  await page.getByRole('button', { name: 'Edit profile' }).first().click();
-  const dialog = page.getByRole('dialog', { name: 'Profile' });
+  const dialog = page.getByRole('main');
   await expect(dialog).toContainText('Current semester');
   await dialog.getByLabel('Your school calls it a').selectOption('trimester');
   await expect(dialog).toContainText('Current trimester');

@@ -41,6 +41,7 @@ const preloadPages = () => {
 };
 
 const SharedNotePage = lazy(() => import('./pages/SharedNotePage').then((m) => ({ default: m.SharedNotePage })));
+const SettingsPage = lazy(() => import('./pages/Settings').then((m) => ({ default: m.SettingsPage })));
 const LegalPage = lazy(() => import('./pages/LegalPage').then((m) => ({ default: m.LegalPage })));
 
 export function App() {
@@ -226,6 +227,7 @@ export function App() {
             {activeTab === 'timer' && <FocusTimerPage />}
             {activeTab === 'courses' && <CoursesPage />}
             {activeTab === 'notes' && <NotesPage />}
+            {activeTab === 'settings' && <SettingsPage onOpenBackup={() => setIsBackupOpen(true)} />}
             {activeTab === 'shared' && <SharedNotePage />}
             {activeTab === 'notfound' && <NotFoundPage />}
             {(LEGAL_TABS as string[]).includes(activeTab) && <LegalPage doc={activeTab as (typeof LEGAL_TABS)[number]} />}

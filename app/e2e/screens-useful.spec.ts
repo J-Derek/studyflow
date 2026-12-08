@@ -43,8 +43,12 @@ test('one name for the assignments page on the bottom bar and the page', async (
   await expect(page.getByRole('heading', { name: 'Assignments', level: 1 })).toBeVisible();
 });
 
-test('one theme switcher: guests have it in the sidebar, signed-in students in the account menu only', async ({ page }) => {
+test('one theme switcher: guests reach it through one Settings button, and Settings holds the only picker', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await ready(page, '/');
-  await expect(page.getByRole('button', { name: 'Device' })).toHaveCount(1);
+  await expect(page.getByRole('button', { name: /^Device / })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Settings', exact: true })).toHaveCount(1);
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Settings', level: 1 })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Device / })).toHaveCount(1);
 });
