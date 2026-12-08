@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { CoursePicker } from './CoursePicker';
 import { 
   ArrowRight, 
   CheckCircle2, 
@@ -6,9 +7,12 @@ import {
   Plus
 } from 'lucide-react';
 import { useStudyFlowStore } from '../store/studyFlowStore';
-import type { Priority, AssignmentKind } from '../types';
+import type { Priority, AssignmentKind, Repeat } from '../types';
 import { KindPicker } from './KindPicker';
+import { RepeatToggle } from './RepeatToggle';
 import { DATE_MAX, DATE_MIN, LIMITS, isDateInRange, localDateISO } from '../utils/limits';
+import { useI18n } from '../lib/i18n';
+import { LanguageToggle } from './LanguageToggle';
 
 interface FirstDeadlineCardProps {
   onSuccessFocus?: (assignmentTitle: string) => void;
@@ -16,11 +20,13 @@ interface FirstDeadlineCardProps {
 
 export const FirstDeadlineCard: React.FC<FirstDeadlineCardProps> = ({ onSuccessFocus }) => {
   const { addAssignment, setActiveTab, setTimerMode } = useStudyFlowStore();
+  const { t } = useI18n();
   
   const [title, setTitle] = useState('');
   const [course, setCourse] = useState('');
   const [priority, setPriority] = useState<Priority>('high');
   const [kind, setKind] = useState<AssignmentKind>('assignment');
+  const [repeat, setRepeat] = useState<Repeat | undefined>(undefined);
   // Course, kind and priority stay out of the way until asked for.
   const [more, setMore] = useState(false);
   const [dueDate, setDueDate] = useState<string>('');
@@ -62,6 +68,14 @@ export const FirstDeadlineCard: React.FC<FirstDeadlineCardProps> = ({ onSuccessF
     setDueDate(getCalculatedDate('tomorrow'));
   }, []);
 
+  // A sample to look at and change, for a student who is not sure what to type
+  const [exampleShown, setExampleShown] = useState(false);
+  const fillExample = () => {
+    setTitle(t('first.exampleTitle'));
+    handleChipClick('friday');
+    setExampleShown(true);
+  };
+
   const handleChipClick = (type: 'today' | 'tomorrow' | 'friday' | 'nextWeek') => {
     setActiveChip(type);
     setDueDate(getCalculatedDate(type));
@@ -79,6 +93,7 @@ export const FirstDeadlineCard: React.FC<FirstDeadlineCardProps> = ({ onSuccessF
       dueTime: '23:59',
       priority,
       kind,
+      ...(repeat ? { repeat } : {}),
       status: 'pending',
       progress: 0,
       subtasks: [
@@ -112,15 +127,14 @@ export const FirstDeadlineCard: React.FC<FirstDeadlineCardProps> = ({ onSuccessF
             <div>
               <div className="flex items-center gap-2">
                 <span className="tabular-nums text-xs font-semibold px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
-                  Assignment Saved
+                  Saved
                 </span>
-                <span className="text-xs text-zinc-600 dark:text-zinc-400 tabular-nums">Live countdown active</span>
               </div>
               <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-100 mt-1">
-                "{savedAssignment.title}" is locked in.
+                “{savedAssignment.title}” is on your list.
               </h2>
               <p className="text-xs text-zinc-600 dark:text-zinc-400 mt-0.5">
-                Take immediate momentum: launch a focus round now or review your schedule.
+                Start a focus block on it now, or add your next deadline.
               </p>
             </div>
           </div>
@@ -131,7 +145,7 @@ export const FirstDeadlineCard: React.FC<FirstDeadlineCardProps> = ({ onSuccessF
               className="inline-flex items-center gap-1.5 px-4 py-2 min-h-[44px] rounded-lg bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 font-medium text-xs hover:bg-zinc-800 dark:hover:bg-white/90 transition shadow-2xs cursor-pointer"
             >
               <Flame className="h-3.5 w-3.5 text-amber-500" />
-              <span>Launch Focus Round</span>
+              <span>Start focusing</span>
             </button>
             <button
               onClick={() => {
@@ -142,7 +156,7 @@ export const FirstDeadlineCard: React.FC<FirstDeadlineCardProps> = ({ onSuccessF
               className="inline-flex items-center gap-1 px-3 py-2 min-h-[44px] rounded-lg border border-zinc-200 dark:border-zinc-700 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-xs font-medium text-zinc-700 dark:text-zinc-300 transition cursor-pointer"
             >
               <Plus className="h-3.5 w-3.5" />
-              <span>Add Another</span>
+              <span>Add another</span>
             </button>
           </div>
         </div>
@@ -151,21 +165,29 @@ export const FirstDeadlineCard: React.FC<FirstDeadlineCardProps> = ({ onSuccessF
   }
 
   return (
-    <div className="rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-surface-light dark:bg-surface-dark p-5 md:p-6 transition-colors shadow-2xs">
-      <div className="space-y-1 mb-4">
-        <h2 className="text-lg md:text-xl font-semibold text-zinc-900 dark:text-zinc-100 tracking-tight">
-          What is your next deadline?
-        </h2>
-        <p className="text-xs text-zinc-600 dark:text-zinc-400">
-          A title and a date is enough. StudyFlow shows how many days are left.
-        </p>
+    <div data-testid="first-screen" className="rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-surface-light dark:bg-surface-dark p-4 sm:p-5 md:p-6 transition-colors shadow-2xs">
+      {/* A first-time student reads one line, then types. No paragraph, no steps: the form explains itself. */}
+      <div data-testid="what-is-studyflow" className="mb-4 flex items-start justify-between gap-3">
+        <h2 className="font-display text-xl sm:text-2xl md:text-3xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-50">{t('first.promise')}</h2>
+        <LanguageToggle className="shrink-0" />
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-4">
         <div>
-          <label htmlFor="first-deadline-title" className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1">
-            What is due?
-          </label>
+          <div className="flex items-center justify-between gap-2 mb-1">
+            <label htmlFor="first-deadline-title" className="block text-xs font-medium text-zinc-700 dark:text-zinc-300">
+              {t('first.whatDue')}
+            </label>
+            {title.trim() === '' && (
+              <button
+                type="button"
+                onClick={fillExample}
+                className="inline-flex items-center min-h-[44px] px-1 -my-3 text-xs font-medium text-blue-700 dark:text-blue-300 underline underline-offset-2 hover:text-blue-900 dark:hover:text-blue-200 cursor-pointer"
+              >
+                {t('first.tryExample')}
+              </button>
+            )}
+          </div>
           <input
             id="first-deadline-title"
             type="text"
@@ -173,15 +195,20 @@ export const FirstDeadlineCard: React.FC<FirstDeadlineCardProps> = ({ onSuccessF
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             maxLength={LIMITS.assignmentTitle}
-            placeholder="e.g. Problem Set 2 or Chapter 4 Summary"
+            placeholder={t('first.placeholder')}
             className="w-full px-3 py-2 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-surface-light dark:bg-zinc-900/60 text-xs text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-500 dark:placeholder:text-zinc-400 focus:outline-none focus:ring-1 focus:ring-zinc-400 min-h-[44px]"
           />
+          {exampleShown && title === t('first.exampleTitle') && (
+            <p data-testid="example-hint" className="mt-1 text-xs text-zinc-700 dark:text-zinc-300">
+              {t('first.exampleHint')}
+            </p>
+          )}
         </div>
 
         {/* Date Quick Chips */}
         <div>
           <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1.5">
-            When is it due?
+            {t('first.whenDue')}
           </label>
           <div className="flex items-center gap-2 flex-wrap">
             <button
@@ -193,7 +220,7 @@ export const FirstDeadlineCard: React.FC<FirstDeadlineCardProps> = ({ onSuccessF
                   : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 hover:bg-zinc-200 dark:hover:bg-zinc-700'
               }`}
             >
-              Today
+              {t('first.today')}
             </button>
             <button
               type="button"
@@ -204,7 +231,7 @@ export const FirstDeadlineCard: React.FC<FirstDeadlineCardProps> = ({ onSuccessF
                   : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 hover:bg-zinc-200 dark:hover:bg-zinc-700'
               }`}
             >
-              Tomorrow
+              {t('first.tomorrow')}
             </button>
             <button
               type="button"
@@ -215,7 +242,7 @@ export const FirstDeadlineCard: React.FC<FirstDeadlineCardProps> = ({ onSuccessF
                   : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 hover:bg-zinc-200 dark:hover:bg-zinc-700'
               }`}
             >
-              This Friday
+              {t('first.friday')}
             </button>
             <button
               type="button"
@@ -226,7 +253,7 @@ export const FirstDeadlineCard: React.FC<FirstDeadlineCardProps> = ({ onSuccessF
                   : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 hover:bg-zinc-200 dark:hover:bg-zinc-700'
               }`}
             >
-              Next Week
+              {t('first.nextWeek')}
             </button>
 
             {/* Custom Date Input */}
@@ -254,18 +281,10 @@ export const FirstDeadlineCard: React.FC<FirstDeadlineCardProps> = ({ onSuccessF
               <label htmlFor="first-deadline-course" className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1">
                 Course (optional)
               </label>
-              <input
-                id="first-deadline-course"
-                type="text"
-                value={course}
-                onChange={(e) => setCourse(e.target.value)}
-                maxLength={LIMITS.assignmentCourse}
-                list="course-suggestions"
-                placeholder="e.g. CS 101 or Physics"
-                className="w-full px-3 py-2 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-surface-light dark:bg-zinc-900/60 text-xs text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-500 dark:placeholder:text-zinc-400 focus:outline-none focus:ring-1 focus:ring-zinc-400 min-h-[44px]"
-              />
+              <CoursePicker id="first-deadline-course" value={course} onChange={setCourse} maxLength={LIMITS.assignmentCourse} className="w-full px-3 py-2 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-surface-light dark:bg-zinc-900/60 text-xs text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-500 dark:placeholder:text-zinc-400 focus:outline-none focus:ring-1 focus:ring-zinc-400 min-h-[44px]" />
             </div>
             <KindPicker value={kind} onChange={setKind} />
+            <RepeatToggle value={repeat} onChange={setRepeat} />
             <div className="flex items-center gap-2">
               <span className="text-xs text-zinc-600 dark:text-zinc-400 font-medium">Priority:</span>
               {(['low', 'medium', 'high'] as Priority[]).map((p) => (
@@ -294,14 +313,14 @@ export const FirstDeadlineCard: React.FC<FirstDeadlineCardProps> = ({ onSuccessF
             aria-expanded={more}
             className="inline-flex items-center min-h-[44px] px-2 text-xs font-medium text-zinc-700 dark:text-zinc-300 underline underline-offset-2 hover:text-zinc-900 dark:hover:text-zinc-100 cursor-pointer"
           >
-            {more ? 'Fewer options' : 'More options'}
+            {more ? t('first.fewerOptions') : t('first.moreOptions')}
           </button>
 
           <button
             type="submit"
             className="inline-flex items-center justify-center gap-1.5 px-4 py-2 min-h-[44px] rounded-lg bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 font-medium text-xs hover:bg-zinc-800 dark:hover:bg-white/90 transition shadow-2xs cursor-pointer"
           >
-            <span>Save deadline</span>
+            <span>{t('first.save')}</span>
             <ArrowRight className="h-3.5 w-3.5" />
           </button>
         </div>

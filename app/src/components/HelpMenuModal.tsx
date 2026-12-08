@@ -1,4 +1,6 @@
 import { useDialog } from '../lib/useDialog';
+import { LegalLinks } from './LegalFooter';
+import { confirmAction } from '../lib/confirm';
 import { deleteAllFiles } from '../lib/localFiles';
 import React, { useState } from 'react';
 import { 
@@ -86,7 +88,7 @@ export const HelpMenuModal: React.FC<HelpMenuModalProps> = ({ isOpen, onClose })
         setActiveTab('timer');
         onClose();
       },
-      actionLabel: 'Launch Timer'
+      actionLabel: 'Open the timer'
     },
     {
       title: 'Grades',
@@ -94,11 +96,11 @@ export const HelpMenuModal: React.FC<HelpMenuModalProps> = ({ isOpen, onClose })
       icon: Award,
       color: 'text-emerald-500',
       bgColor: 'bg-emerald-500/10',
-      description: 'Enter your scores as you get them. Slide a hypothetical final exam score to see how it would change your course grade. Results are projections on a 4.0 scale, so check your university\'s own scale.',
+      description: 'Enter your marks as you get them, out of each assessment\'s weight (a 30% midterm is marked out of 30). Slide a hypothetical mark on the next assessment to see how it would change your course grade. Results are projections on a 4.0 scale (A is 70 and above, B 60 to 69, C 50 to 59, D 40 to 49, E below 40), so check your university\'s own scale.',
       bulletPoints: [
         'GPA weighted by credits',
         'What-if slider for an upcoming assessment',
-        'Honors ranges shown as projections, not official standing'
+        'Your class (First Class, Upper Second, Lower Second, Pass) is shown as a projection, not official standing'
       ],
       action: () => {
         setActiveTab('courses');
@@ -115,7 +117,7 @@ export const HelpMenuModal: React.FC<HelpMenuModalProps> = ({ isOpen, onClose })
   };
 
   const handleClearAll = async () => {
-    if (window.confirm('Delete ALL your assignments, timetable and grades? This cannot be undone. Make a backup first if you might want them back.')) {
+    if (await confirmAction({ title: 'Delete all your data?', body: 'All your assignments, timetable, courses and notes are deleted. This cannot be undone. Make a backup first if you might want them back.', confirmLabel: 'Delete everything' })) {
       // Past semesters are loaded on demand, so fetch them first or they would be left behind in the account.
       const uid = useStudyFlowStore.getState().userId;
       if (uid) await loadArchivedFromCloud(uid).catch((err) => console.warn('Could not load past semesters before clearing:', err));
@@ -307,19 +309,20 @@ export const HelpMenuModal: React.FC<HelpMenuModalProps> = ({ isOpen, onClose })
                   </button>
 
                   <button
-                    onClick={() => {
+                    onClick={async () => {
+                      if (!(await confirmAction({ title: 'Remove the sample data?', body: 'The sample assignments, classes and courses go, with any changes you made to them. Your own work stays.', confirmLabel: 'Remove sample data' }))) return;
                       clearSampleData();
                       setIsSandboxSuccess('Sample data removed.');
                       setTimeout(() => setIsSandboxSuccess(null), 3000);
                     }}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[44px] rounded-lg border border-zinc-200 dark:border-zinc-700 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-700 dark:text-zinc-300 text-xs font-medium transition cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[44px] rounded-lg border border-rose-300 dark:border-rose-800 hover:bg-rose-50 dark:hover:bg-rose-950/30 text-rose-700 dark:text-rose-300 text-xs font-medium transition cursor-pointer"
                   >
                     <span>Remove sample data</span>
                   </button>
 
                   <button
                     onClick={handleClearAll}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[44px] rounded-lg border border-red-200 dark:border-red-900/60 hover:bg-red-50 dark:hover:bg-red-950/30 text-red-600 dark:text-red-400 text-xs font-medium transition cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[44px] rounded-lg border border-rose-300 dark:border-rose-800 hover:bg-rose-50 dark:hover:bg-rose-950/30 text-rose-700 dark:text-rose-300 text-xs font-medium transition cursor-pointer"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                     <span>Delete all my data</span>
@@ -345,8 +348,9 @@ export const HelpMenuModal: React.FC<HelpMenuModalProps> = ({ isOpen, onClose })
                   <li>Only your own account can read or write your records. Other students cannot see them.</li>
                   <li>There are no ads and no analytics. The site is hosted on Vercel, which keeps ordinary server logs.</li>
                   <li>Backup exports everything to a file you keep. “Delete all my data” removes your assignments, timetable blocks, grades, notes and PDFs from this device and from the cloud. Signed-in students can also delete the whole account (Your account, then Delete my account), which removes the profile and the sign-in account too.</li>
-                  <li>The full rules are on the Privacy, Terms, Children and parents, Storage and Accessibility pages, linked at the bottom of every screen. They are drafts that a lawyer has not checked yet.</li>
+                  <li>The full rules are on these pages. They are drafts that a lawyer has not checked yet.</li>
                 </ul>
+                <LegalLinks onNavigate={onClose} className="-mx-2 pt-1" />
               </div>
             </div>
           )}

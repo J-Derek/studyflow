@@ -1,14 +1,12 @@
 import React, { useState } from 'react';
+import { BrandMark } from './BrandMark';
 import {
   LayoutDashboard,
   CheckSquare,
   Calendar as CalendarIcon,
   Timer,
-  GraduationCap,
   Cloud,
-  Sun,
-  Moon,
-  Monitor,
+  Settings,
   Award,
   NotebookPen,
   PanelLeftClose,
@@ -19,6 +17,8 @@ import { useAccountView } from '../store/useAccountView';
 import { friendlyAuthMessage, signInOrLinkWithGoogle } from '../lib/authActions';
 import { cn } from '../utils/formatters';
 import { AccountMenu } from './AccountMenu';
+import { useI18n } from '../lib/i18n';
+import { LanguageToggle } from './LanguageToggle';
 import { Avatar } from './Avatar';
 import { SignInButton } from './SignInButton';
 
@@ -37,13 +37,10 @@ export const Sidebar: React.FC<SidebarProps> = ({ onOpenBackup, onOpenProfile, o
     setActiveTab,
     user,
     assignments,
-    customPhotoUrl,
-    theme,
-    themeMode,
-    setTheme,
-    setThemeMode
+    customPhotoUrl
   } = useStudyFlowStore();
   const account = useAccountView();
+  const { t } = useI18n();
   const isAnonymous = !account.signedIn;
   const userEmail = account.email;
   const userPhotoUrl = account.photoUrl;
@@ -63,12 +60,12 @@ export const Sidebar: React.FC<SidebarProps> = ({ onOpenBackup, onOpenProfile, o
   const pendingCount = assignments.filter((a) => a.status !== 'completed').length;
 
   const navItems = [
-    { id: 'dashboard' as const, label: 'Today', icon: LayoutDashboard },
-    { id: 'assignments' as const, label: 'Assignments', icon: CheckSquare, badge: pendingCount },
-    { id: 'calendar' as const, label: 'Timetable', icon: CalendarIcon },
-    { id: 'timer' as const, label: 'Focus Timer', icon: Timer },
-    { id: 'courses' as const, label: 'Courses', icon: Award },
-    { id: 'notes' as const, label: 'Notes', icon: NotebookPen }
+    { id: 'dashboard' as const, label: t('nav.today'), icon: LayoutDashboard },
+    { id: 'assignments' as const, label: t('nav.assignments'), icon: CheckSquare, badge: pendingCount },
+    { id: 'calendar' as const, label: t('nav.timetable'), icon: CalendarIcon },
+    { id: 'timer' as const, label: t('nav.timer'), icon: Timer },
+    { id: 'courses' as const, label: t('nav.courses'), icon: Award },
+    { id: 'notes' as const, label: t('nav.notes'), icon: NotebookPen }
   ];
 
   // Labels stay in the page for screen readers when the sidebar is collapsed.
@@ -99,9 +96,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ onOpenBackup, onOpenProfile, o
         {/* Brand header and collapse control */}
         <div className={cn('flex items-center', collapsed ? 'flex-col gap-2' : 'justify-between gap-2.5 px-2 py-1.5')}>
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="h-8 w-8 shrink-0 rounded-lg bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 flex items-center justify-center font-bold shadow-2xs">
-              <GraduationCap className="h-4 w-4" />
-            </div>
+            <BrandMark className="h-8 w-8 shrink-0" />
             {!collapsed && (
               <div className="min-w-0">
                 <span className="font-semibold text-sm text-zinc-900 dark:text-zinc-100 tracking-tight">StudyFlow</span>
@@ -113,59 +108,24 @@ export const Sidebar: React.FC<SidebarProps> = ({ onOpenBackup, onOpenProfile, o
           {toggle}
         </div>
 
-        {/* Theme: one switcher. Signed-in students have it in their account menu; guests (no menu) get it here. */}
-        {isAnonymous && (collapsed ? (
+        {/* Settings (theme, term, account). Signed-in students have it in their account menu; guests (no menu) get it here. */}
+        {isAnonymous && (
           <button
             type="button"
-            onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
-            aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
-            title={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
-            className="h-9 w-9 flex items-center justify-center rounded-lg text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer"
+            onClick={() => setActiveTab('settings')}
+            aria-label="Settings"
+            title="Settings"
+            className={cn(
+              'flex items-center gap-2 rounded-lg text-xs font-medium text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer',
+              collapsed ? 'h-9 w-9 justify-center' : 'mx-2 min-h-[44px] px-2 self-start'
+            )}
           >
-            {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+            <Settings className="h-4 w-4" aria-hidden="true" />
+            {!collapsed && <span>Settings</span>}
           </button>
-        ) : (
-          <div className="p-0.5 rounded-lg bg-zinc-100 dark:bg-zinc-800/90 border border-zinc-200/80 dark:border-zinc-700/80 flex items-center">
-            <button
-              onClick={() => setTheme('light')}
-              className={cn(
-                'flex-1 flex items-center justify-center gap-1.5 py-1 px-2 rounded-md text-xs font-medium transition-colors duration-150',
-                themeMode === 'light'
-                  ? 'bg-surface-light text-zinc-900 shadow-2xs border border-zinc-200/60'
-                  : 'text-zinc-600 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200'
-              )}
-            >
-              <Sun className={cn('h-3 w-3', themeMode === 'light' ? 'text-amber-500 fill-amber-500' : 'text-zinc-600 dark:text-zinc-400')} />
-              <span>Light</span>
-            </button>
-            <button
-              onClick={() => setTheme('dark')}
-              className={cn(
-                'flex-1 flex items-center justify-center gap-1.5 py-1 px-2 rounded-md text-xs font-medium transition-colors duration-150',
-                themeMode === 'dark'
-                  ? 'bg-zinc-900 text-zinc-100 shadow-2xs border border-zinc-700/80'
-                  : 'text-zinc-600 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200'
-              )}
-            >
-              <Moon className={cn('h-3 w-3', themeMode === 'dark' ? 'text-blue-400 fill-blue-400' : 'text-zinc-600 dark:text-zinc-400')} />
-              <span>Dark</span>
-            </button>
-            <button
-              onClick={() => setThemeMode('system')}
-              aria-pressed={themeMode === 'system'}
-              title="Match this device's light or dark setting"
-              className={cn(
-                'flex-1 flex items-center justify-center gap-1.5 py-1 px-2 rounded-md text-xs font-medium transition-colors duration-150',
-                themeMode === 'system'
-                  ? 'bg-surface-light dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 shadow-2xs border border-zinc-200/60 dark:border-zinc-700/80'
-                  : 'text-zinc-600 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200'
-              )}
-            >
-              <Monitor className="h-3 w-3" />
-              <span>Device</span>
-            </button>
-          </div>
-        ))}
+        )}
+
+        {!collapsed && <LanguageToggle className="mx-2 self-start" />}
 
         {/* Navigation Links */}
         <nav className={cn('pt-1', collapsed ? 'space-y-1 flex flex-col items-center' : 'space-y-0.5')}>
@@ -257,7 +217,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ onOpenBackup, onOpenProfile, o
                   {displayName}
                 </p>
                 <p className="text-xs tabular-nums text-zinc-600 dark:text-zinc-400 truncate">
-                  {isAnonymous ? 'Not signed in' : userEmail || 'Cloud Student'}
+                  {isAnonymous ? 'Not signed in' : userEmail || 'Signed in'}
                 </p>
               </div>
               <span className="sr-only">, edit profile</span>

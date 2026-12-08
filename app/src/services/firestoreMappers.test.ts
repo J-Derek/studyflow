@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { assignmentToDoc, docToAssignment, docToSession, docToPeriod, periodToDoc, draftToDoc, docToDraft, MAX_DRAFT_BODY, docToNote, docToProfile, docToTimerPrefs, timerPrefsToDoc, MAX_NOTE_BODY, MAX_PHOTO_CHARS, noteToDoc, profileToDoc, sessionToDoc, validPhoto } from './firestoreMappers';
+import { assignmentChangesToUpdates, REMOVE_FIELD, assignmentToDoc, docToAssignment, docToSession, docToPeriod, periodToDoc, draftToDoc, docToDraft, MAX_DRAFT_BODY, docToNote, docToProfile, docToTimerPrefs, timerPrefsToDoc, MAX_NOTE_BODY, MAX_PHOTO_CHARS, noteToDoc, profileToDoc, sessionToDoc, validPhoto } from './firestoreMappers';
 import type { Assignment } from '../types';
 
 const base: Assignment = {
@@ -51,6 +51,23 @@ describe('assignmentToDoc', () => {
     }
     expect(docToAssignment('a1', assignmentToDoc(base)).kind).toBeUndefined();
   });
+  it('stores the weekly repeat and its series id, and reads them back', () => {
+    expect('repeat' in assignmentToDoc(base)).toBe(false);
+    expect('repeatOf' in assignmentToDoc(base)).toBe(false);
+    const doc = assignmentToDoc({ ...base, repeat: { every: 'week', until: '2027-01-31' }, repeatOf: 'a0' });
+    expect(doc.repeat).toEqual({ every: 'week', until: '2027-01-31' });
+    expect(doc.repeatOf).toBe('a0');
+    const back = docToAssignment('a1', doc);
+    expect(back.repeat).toEqual({ every: 'week', until: '2027-01-31' });
+    expect(back.repeatOf).toBe('a0');
+    expect(assignmentToDoc({ ...base, repeat: { every: 'week' } }).repeat).toEqual({ every: 'week' });
+  });
+  it('ignores an odd repeat from the cloud', () => {
+    expect(docToAssignment('a1', { ...assignmentToDoc(base), repeat: { every: 'day' } }).repeat).toBeUndefined();
+    expect(docToAssignment('a1', { ...assignmentToDoc(base), repeat: 'weekly' }).repeat).toBeUndefined();
+    expect(docToAssignment('a1', { ...assignmentToDoc(base), repeat: { every: 'week', until: 'soon' } }).repeat).toEqual({ every: 'week' });
+    expect(docToAssignment('a1', { ...assignmentToDoc(base), repeatOf: 5 }).repeatOf).toBeUndefined();
+  });
   it('treats an unknown or odd kind from the cloud as no kind', () => {
     expect(docToAssignment('a1', { ...assignmentToDoc(base), kind: 'homework' }).kind).toBeUndefined();
     expect(docToAssignment('a1', { ...assignmentToDoc(base), kind: 5 }).kind).toBeUndefined();
@@ -68,6 +85,14 @@ describe('sessionToDoc', () => {
   it('omits undefined colour', () => {
     const doc = sessionToDoc({ id: 's', title: 't', course: 'c', dayOfWeek: 1, startTime: '09:00', endTime: '10:00', type: 'lecture' });
     expect('color' in doc).toBe(false);
+  });
+  it('keeps the date of a one-off block, and leaves it out for a weekly one', () => {
+    const exam = { id: 's', title: 't', course: 'c', dayOfWeek: 3, startTime: '09:00', endTime: '12:00', type: 'exam' as const, date: '2026-11-18' };
+    expect(sessionToDoc(exam).date).toBe('2026-11-18');
+    expect(docToSession('s', sessionToDoc(exam)).date).toBe('2026-11-18');
+    expect('date' in sessionToDoc({ ...exam, date: undefined })).toBe(false);
+    expect(docToSession('s', { ...sessionToDoc(exam), date: 'next week' }).date).toBeUndefined();
+    expect(docToSession('s', { ...sessionToDoc(exam), date: 20261118 }).date).toBeUndefined();
   });
 });
 
@@ -134,6 +159,16 @@ describe('archived items and past semesters', () => {
     const p = { id: 'p1', name: 'Semester 1', label: 'term' as const, archivedAt: '2026-01-01T00:00:00.000Z', counts: { assignments: 3, sessions: 2, grades: 1, notes: 0 } };
     expect(docToPeriod('p1', periodToDoc(p))).toEqual(p);
     expect(docToPeriod('p', { name: 5, label: 'year', counts: { assignments: -4, sessions: 'x', grades: 2.9 } })).toMatchObject({ name: 'Past semester', label: 'semester', counts: { assignments: 0, sessions: 0, grades: 2, notes: 0 } });
+  });
+  it('keeps the grading scale and ignores anything else', () => {
+    const u = { name: 'A', university: 'U', program: 'P', semester: 'S' };
+    for (const gradingScale of ['us4', 'pct', 'uk', 'ke'] as const) {
+      expect(profileToDoc('uid', { ...u, gradingScale }, null).gradingScale).toBe(gradingScale);
+      expect(docToProfile({ name: 'A', gradingScale }).user.gradingScale).toBe(gradingScale);
+    }
+    expect('gradingScale' in profileToDoc('uid', u, null)).toBe(false);
+    expect(docToProfile({ name: 'A', gradingScale: 'gpa5' }).user.gradingScale).toBeUndefined();
+    expect(docToProfile({ name: 'A', gradingScale: 4 }).user.gradingScale).toBeUndefined();
   });
   it('keeps the profile word (semester, term, trimester) and ignores anything else', () => {
     const u = { name: 'A', university: 'U', program: 'P', semester: 'S' };
@@ -238,5 +273,39 @@ describe('note documents', () => {
     expect(back.title).toBe('Untitled note');
     expect(back.body).toBe('');
     expect(back.pinned).toBe(false);
+  });
+});
+
+describe('assignmentChangesToUpdates (field-level writes)', () => {
+  it('turns a checklist tick into the one subtask field plus the derived fields', () => {
+    expect(assignmentChangesToUpdates({ tickSubtask: { id: 's-a', completed: true }, status: 'in_progress', progress: 17, completedAt: null })).toEqual([
+      { path: ['subtasks', 's-a', 'completed'], value: true },
+      { path: ['status'], value: 'in_progress' },
+      { path: ['progress'], value: 17 },
+      { path: ['completedAt'], value: REMOVE_FIELD }
+    ]);
+  });
+  it('writes completedAt when there is one, and nothing for fields that did not change', () => {
+    expect(assignmentChangesToUpdates({ status: 'completed', progress: 100, completedAt: '2026-11-14T10:00:00.000Z' })).toEqual([
+      { path: ['status'], value: 'completed' },
+      { path: ['progress'], value: 100 },
+      { path: ['completedAt'], value: '2026-11-14T10:00:00.000Z' }
+    ]);
+    expect(assignmentChangesToUpdates({})).toEqual([]);
+  });
+  it('adds and removes a checklist item by its own path, so other items are never touched', () => {
+    expect(assignmentChangesToUpdates({ addSubtask: { id: 's-x', title: '  Read ch 4  ', completed: false, order: 3 }, progress: 20 })).toEqual([
+      { path: ['subtasks', 's-x'], value: { id: 's-x', title: 'Read ch 4', completed: false, order: 3 } },
+      { path: ['progress'], value: 20 }
+    ]);
+    expect(assignmentChangesToUpdates({ removeSubtask: 's-x' })).toEqual([{ path: ['subtasks', 's-x'], value: REMOVE_FIELD }]);
+  });
+  it('keeps what it writes inside what the cloud accepts, and never writes undefined', () => {
+    const u = assignmentChangesToUpdates({ addSubtask: { id: 's', title: 'x'.repeat(500), completed: false, order: 0 }, progress: 250, status: 'bogus' as never });
+    expect((u[0]!.value as { title: string }).title.length).toBeLessThanOrEqual(200);
+    expect(u.find((x) => x.path[0] === 'progress')!.value).toBe(100);
+    expect(u.some((x) => x.path[0] === 'status')).toBe(false);
+    expect(u.some((x) => x.value === undefined)).toBe(false);
+    expect(assignmentChangesToUpdates({ progress: Number.NaN }).some((x) => x.path[0] === 'progress')).toBe(false);
   });
 });

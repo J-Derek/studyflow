@@ -39,3 +39,23 @@ describe('pending guest merge', () => {
     expect(readPendingMerge('google-1')).toBeNull();
   });
 });
+
+describe('pending guest merge: writing and past semesters', () => {
+  it('keeps them for the retry', () => {
+    const data = new Map<string, string>();
+    vi.stubGlobal('localStorage', { getItem: (k: string) => data.get(k) ?? null, setItem: (k: string, v: string) => void data.set(k, v), removeItem: (k: string) => void data.delete(k) });
+    savePendingMerge({
+      uid: 'g',
+      assignments: [],
+      sessions: [],
+      grades: [],
+      drafts: [{ id: 'a1', body: 'essay', editedAt: 'z' }],
+      archived: { assignments: [asg as never], sessions: [], grades: [], notes: [] },
+      periods: [{ id: 'p1' } as never]
+    });
+    const got = readPendingMerge('g');
+    expect(got?.drafts).toHaveLength(1);
+    expect(got?.archived?.assignments).toHaveLength(1);
+    expect(got?.periods).toHaveLength(1);
+  });
+});

@@ -3,14 +3,21 @@ import type { Assignment, StudySession } from '../types';
 export interface IcsOptions {
   /** IANA zone the lectures happen in, e.g. "Africa/Nairobi". Defaults to the device zone. */
   timeZone?: string;
-  /** First and last day of term, YYYY-MM-DD. Events repeat weekly between them (inclusive). */
+  /** First and last day of term, YYYY-MM-DD. Weekly classes repeat between them (inclusive). */
   semesterStart?: string;
   semesterEnd?: string;
+  /** Leave weekly classes out altogether (a month that is wholly outside the semester). */
+  skipWeekly?: boolean;
+  /** Only one-off blocks (exams, reviews) dated between these days, YYYY-MM-DD, are exported. Missing means all of them. */
+  datedFrom?: string;
+  datedTo?: string;
   /** Rises by one on every export so calendars treat re-imports as updates, not duplicates. */
   sequence?: number;
-  /** Deadlines to export as events with reminders. Completed and sample ones are skipped. */
+  /** Assignments, exams and tests to export as events with reminders. Completed, archived, sample and other kinds are skipped. */
   assignments?: Assignment[];
   now?: Date;
+  /** Name of the downloaded file. */
+  fileName?: string;
 }
 
 const DAY_CODES = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'];
@@ -170,7 +177,13 @@ function parseTime(s: string): { h: number; m: number } | null {
  * 75 octets, and every text property is escaped.
  */
 export function generateICalendarFeed(allSessions: StudySession[], options: IcsOptions = {}): string {
-  const sessions = allSessions.filter((s) => !s.sample);
+  const own = allSessions.filter((s) => !s.sample);
+  // Weekly classes repeat inside the semester; a one-off block (an exam or a review) is one event on its own date.
+  const sessions = options.skipWeekly ? [] : own.filter((s) => !s.date);
+  const dated = own
+    .filter((s) => s.date && (!options.datedFrom || s.date >= options.datedFrom) && (!options.datedTo || s.date <= options.datedTo))
+    .map((s) => ({ s, on: parseYmd(s.date!) }))
+    .filter((x): x is { s: StudySession; on: { y: number; m: number; d: number } } => x.on !== null);
   const now = options.now ?? new Date();
   const zone = options.timeZone || Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
   const sequence = Math.max(0, Math.floor(options.sequence ?? 0));
@@ -182,7 +195,7 @@ export function generateICalendarFeed(allSessions: StudySession[], options: IcsO
   if (Date.UTC(end.y, end.m - 1, end.d) < Date.UTC(start.y, start.m - 1, start.d)) end = defaultEnd;
 
   const deadlines = (options.assignments ?? [])
-    .filter((a) => !a.sample && a.status !== 'completed')
+    .filter((a) => !a.sample && a.status !== 'completed' && !a.archivedPeriod && ['assignment', 'exam', 'test'].includes(a.kind ?? 'assignment'))
     .map((a) => ({ a, due: parseYmd(a.dueDate) }))
     .filter((x): x is { a: Assignment; due: { y: number; m: number; d: number } } => x.due !== null);
 
@@ -193,6 +206,11 @@ export function generateICalendarFeed(allSessions: StudySession[], options: IcsO
     windowFrom = Math.min(windowFrom, t - DAY_MS);
     windowTo = Math.max(windowTo, t + 2 * DAY_MS);
   }
+  for (const { on } of dated) {
+    const t = Date.UTC(on.y, on.m - 1, on.d);
+    windowFrom = Math.min(windowFrom, t - DAY_MS);
+    windowTo = Math.max(windowTo, t + 2 * DAY_MS);
+  }
 
   const lines: string[] = [
     'BEGIN:VCALENDAR',
@@ -200,7 +218,7 @@ export function generateICalendarFeed(allSessions: StudySession[], options: IcsO
     'PRODID:-//StudyFlow//Timetable//EN',
     'CALSCALE:GREGORIAN',
     'METHOD:PUBLISH',
-    `X-WR-CALNAME:${escapeIcsText('StudyFlow timetable')}`,
+    `X-WR-CALNAME:${escapeIcsText('StudyFlow')}`,
     `X-WR-TIMEZONE:${escapeIcsText(zone)}`,
     ...buildVTimezone(zone, windowFrom, windowTo)
   ];
@@ -236,6 +254,26 @@ export function generateICalendarFeed(allSessions: StudySession[], options: IcsO
     );
   }
 
+  for (const { s, on } of dated) {
+    const st = parseTime(s.startTime);
+    const en = parseTime(s.endTime);
+    if (!st || !en) continue;
+    const day = `${on.y}${pad(on.m)}${pad(on.d)}`;
+    lines.push(
+      'BEGIN:VEVENT',
+      `UID:${s.id.replace(/[^A-Za-z0-9._-]/g, '-')}@studyflow.app`,
+      `DTSTAMP:${dtstamp}`,
+      `SEQUENCE:${sequence}`,
+      `DTSTART;TZID=${zone}:${day}T${pad(st.h)}${pad(st.m)}00`,
+      `DTEND;TZID=${zone}:${day}T${pad(en.h)}${pad(en.m)}00`,
+      `SUMMARY:${escapeIcsText(`${s.title} (${s.course})`)}`,
+      `DESCRIPTION:${escapeIcsText(`StudyFlow ${s.type} for ${s.course}.`)}`,
+      `CATEGORIES:${escapeIcsText(s.type.toUpperCase())}`,
+      'STATUS:CONFIRMED',
+      'END:VEVENT'
+    );
+  }
+
   // Deadlines: a timed event (30 minutes) when there is a due time, otherwise an all-day event.
   // Each carries two display alarms so the phone or laptop calendar reminds the student.
   for (const { a, due } of deadlines) {
@@ -251,6 +289,15 @@ export function generateICalendarFeed(allSessions: StudySession[], options: IcsO
       'END:VALARM'
     ];
     const head = ['BEGIN:VEVENT', `UID:${uid}`, `DTSTAMP:${dtstamp}`, `SEQUENCE:${sequence}`];
+    // A weekly repeat goes to the calendar as one repeating event: to its end date, or for a year when it has none.
+    const stop = a.repeat?.until ? parseYmd(a.repeat.until) : null;
+    const rrule = !a.repeat
+      ? []
+      : !stop
+        ? ['RRULE:FREQ=WEEKLY;COUNT=52']
+        : t
+          ? [`RRULE:FREQ=WEEKLY;UNTIL=${utcStamp(zonedWallToInstant(stop.y, stop.m, stop.d, 23, 59, zone) + 59_000)}`]
+          : [`RRULE:FREQ=WEEKLY;UNTIL=${stop.y}${pad(stop.m)}${pad(stop.d)}`];
     const tail = [
       `SUMMARY:${summary}`,
       `DESCRIPTION:${escapeIcsText(`StudyFlow deadline for ${a.course || 'your course'}.`)}`,
@@ -263,6 +310,7 @@ export function generateICalendarFeed(allSessions: StudySession[], options: IcsO
         ...head,
         `DTSTART;TZID=${zone}:${day}T${pad(t.h)}${pad(t.m)}00`,
         `DTEND;TZID=${zone}:${day}T${pad(Math.floor(endMin / 60))}${pad(endMin % 60)}00`,
+        ...rrule,
         ...tail,
         ...alarm('-P1D', `Due tomorrow: ${a.title}`),
         ...alarm('-PT1H', `Due in 1 hour: ${a.title}`),
@@ -275,6 +323,7 @@ export function generateICalendarFeed(allSessions: StudySession[], options: IcsO
         `DTSTART;VALUE=DATE:${day}`,
         `DTEND;VALUE=DATE:${next.y}${pad(next.m)}${pad(next.d)}`,
         'TRANSP:TRANSPARENT',
+        ...rrule,
         ...tail,
         // 09:00 the day before, and 08:00 on the day itself (all-day events start at 00:00).
         ...alarm('-PT15H', `Due tomorrow: ${a.title}`),
@@ -288,6 +337,29 @@ export function generateICalendarFeed(allSessions: StudySession[], options: IcsO
   return lines.flatMap(foldLine).join('\r\n') + '\r\n';
 }
 
+/**
+ * The options for a calendar file of ONE month: classes repeat only between its first and last day (and inside the semester, when its dates
+ * are set), only exams, reviews and deadlines dated in it are listed, and the file is named after it. Finished and sample work is skipped by
+ * the generator, as in the full export.
+ */
+export function monthIcsOptions(year: number, month: number, base: IcsOptions): IcsOptions {
+  const pad2 = (n: number) => String(n).padStart(2, '0');
+  const from = `${year}-${pad2(month)}-01`;
+  const to = `${year}-${pad2(month)}-${pad2(new Date(Date.UTC(year, month, 0)).getUTCDate())}`;
+  const weeklyFrom = base.semesterStart && base.semesterStart > from ? base.semesterStart : from;
+  const weeklyTo = base.semesterEnd && base.semesterEnd < to ? base.semesterEnd : to;
+  return {
+    ...base,
+    semesterStart: weeklyFrom,
+    semesterEnd: weeklyTo,
+    skipWeekly: base.skipWeekly || weeklyFrom > weeklyTo,
+    datedFrom: from,
+    datedTo: to,
+    assignments: (base.assignments ?? []).filter((a) => a.dueDate >= from && a.dueDate <= to),
+    fileName: `StudyFlow_${year}-${pad2(month)}.ics`
+  };
+}
+
 /** Triggers a browser download of the .ics calendar file */
 export function downloadICalendarFile(sessions: StudySession[], options: IcsOptions = {}): void {
   const icsData = generateICalendarFeed(sessions, options);
@@ -295,7 +367,7 @@ export function downloadICalendarFile(sessions: StudySession[], options: IcsOpti
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
-  link.setAttribute('download', 'StudyFlow_Schedule.ics');
+  link.setAttribute('download', options.fileName || 'StudyFlow_Schedule.ics');
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);

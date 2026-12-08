@@ -26,6 +26,30 @@ describe('mergeById', () => {
     expect(mergeById<T>([r('a', 1)], [{ id: 'a', v: 2 }], () => false)).toEqual([{ id: 'a', v: 1 }]);
   });
 
+  it('a batch: the snapshot between two deletes does not bring the second back, and one between two restores does not drop the second', () => {
+    const justNow = (ids: string[]) => (id: string) => ids.includes(id);
+    // deleted b and c; the snapshot still shows c
+    expect(mergeById<T>([r('a', 1), r('c', 3)], [{ id: 'a', v: 1 }], () => false, justNow(['b', 'c']))).toEqual([{ id: 'a', v: 1 }]);
+    // restored b and c; the snapshot shows only b so far
+    expect(mergeById<T>([r('a', 1), r('b', 2, true)], [{ id: 'c', v: 3 }, { id: 'b', v: 2 }, { id: 'a', v: 1 }], justNow(['b', 'c']))).toEqual([
+      { id: 'a', v: 1 },
+      { id: 'b', v: 2 },
+      { id: 'c', v: 3 }
+    ]);
+    // deleted then put back by Undo a moment later: it stays
+    expect(mergeById<T>([r('b', 2, true)], [{ id: 'b', v: 2 }], justNow(['b']), justNow(['b']))).toEqual([{ id: 'b', v: 2 }]);
+    // without the marks, a missing item is gone and a listed one comes back (another device's changes)
+    expect(mergeById<T>([r('c', 3)], [{ id: 'b', v: 2 }])).toEqual([{ id: 'c', v: 3 }]);
+  });
+
+  it('an item archived here a moment ago is not brought back by an older snapshot, nor kept by the next one', () => {
+    const justNow = (ids: string[]) => (id: string) => ids.includes(id);
+    // the course was just moved to Past semesters: the list on screen no longer has it, but a snapshot from before the archive does
+    expect(mergeById<T>([r('g', 1), r('h', 2)], [{ id: 'h', v: 2 }], justNow(['g']))).toEqual([{ id: 'h', v: 2 }]);
+    // and the snapshot after it (without the course) leaves it gone
+    expect(mergeById<T>([r('h', 2)], [{ id: 'h', v: 2 }], justNow(['g']))).toEqual([{ id: 'h', v: 2 }]);
+  });
+
   it('remembers a write only for its short window', () => {
     let t = 1000;
     const recent = createRecentWrites(750, () => t);

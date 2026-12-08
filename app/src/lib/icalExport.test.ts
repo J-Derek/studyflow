@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import ICAL from 'ical.js';
-import { escapeIcsText, foldLine, generateICalendarFeed } from './icalExport';
+import { escapeIcsText, foldLine, generateICalendarFeed, monthIcsOptions } from './icalExport';
 import type { Assignment, StudySession } from '../types';
 
 const lecture = (over: Partial<StudySession> = {}): StudySession => ({
@@ -138,6 +138,35 @@ describe('deadline reminders', () => {
     expect(ics).toContain('TRIGGER:PT8H');
     expect(parse(ics).events).toHaveLength(1);
   });
+  it('repeats a weekly deadline until its end date, and one without an end for as long as the calendar allows', () => {
+    const ics = generateICalendarFeed([], { ...opts, assignments: [deadline({ dueTime: '14:00', repeat: { every: 'week', until: '2026-03-31' } })] });
+    const { events } = parse(ics);
+    expect(events).toHaveLength(1);
+    expect(ics).toMatch(/RRULE:FREQ=WEEKLY;UNTIL=20260331T\d{6}Z/);
+    const it = events[0].iterator();
+    let count = 0;
+    while (it.next() && count < 20) count++;
+    expect(count).toBe(4); // Mar 10, 17, 24, 31
+    const open = generateICalendarFeed([], { ...opts, assignments: [deadline({ repeat: { every: 'week' } })] });
+    expect(open).toContain('RRULE:FREQ=WEEKLY;COUNT=');
+    expect(generateICalendarFeed([], { ...opts, assignments: [deadline()] })).not.toContain('RRULE');
+  });
+  it('names the calendar StudyFlow, and skips archived work and reading or project kinds', () => {
+    const ics = generateICalendarFeed([], {
+      ...opts,
+      assignments: [deadline({ id: 'x1', kind: 'exam' }), deadline({ id: 'x2', kind: 'test' }), deadline({ id: 'x3', kind: 'reading' }), deadline({ id: 'x4', kind: 'project' }), deadline({ id: 'x5', archivedPeriod: 'p1' })]
+    });
+    expect(ics).toContain('X-WR-CALNAME:StudyFlow' + String.fromCharCode(13, 10));
+    expect(ics).toContain('UID:a-x1@studyflow.app');
+    expect(ics).toContain('UID:a-x2@studyflow.app');
+    for (const id of ['x3', 'x4', 'x5']) expect(ics).not.toContain(`UID:a-${id}@`);
+  });
+  it('keeps the same UID for the same assignment on every export', () => {
+    const a = generateICalendarFeed([], { ...opts, assignments: [deadline()] }).match(/UID:a-\w+@studyflow\.app/)?.[0];
+    const b = generateICalendarFeed([], { ...opts, assignments: [deadline()], sequence: 3 }).match(/UID:a-\w+@studyflow\.app/)?.[0];
+    expect(a).toBeDefined();
+    expect(a).toBe(b);
+  });
   it('skips completed and sample assignments', () => {
     const ics = generateICalendarFeed([], { ...opts, assignments: [deadline({ status: 'completed' }), deadline({ id: 'a2', sample: true })] });
     expect(ics).not.toContain('BEGIN:VEVENT');
@@ -147,5 +176,56 @@ describe('deadline reminders', () => {
     expect(ics).toContain('BEGIN:VTIMEZONE');
     for (const l of ics.split('\r\n')) expect(new TextEncoder().encode(l).length).toBeLessThanOrEqual(75);
     expect(parse(ics).events).toHaveLength(1);
+  });
+});
+
+describe('one month for the calendar', () => {
+  const NOVEMBER = { timeZone: 'Africa/Nairobi', now: NOW, assignments: [
+    deadline({ id: 'in', dueDate: '2026-11-18', title: 'Inside' }),
+    deadline({ id: 'before', dueDate: '2026-10-30', title: 'Before' }),
+    deadline({ id: 'after', dueDate: '2026-12-02', title: 'After' }),
+    deadline({ id: 'done', dueDate: '2026-11-10', title: 'Done', status: 'completed' })
+  ] };
+  it('keeps only the deadlines due in that month, runs classes between its first and last day, and names the file after the month', () => {
+    const opts = monthIcsOptions(2026, 11, NOVEMBER);
+    expect(opts.semesterStart).toBe('2026-11-01');
+    expect(opts.semesterEnd).toBe('2026-11-30');
+    expect(opts.fileName).toBe('StudyFlow_2026-11.ics');
+    expect(opts.assignments?.map((a) => a.id).sort()).toEqual(['done', 'in']);
+    const ics = generateICalendarFeed([lecture()], opts);
+    expect(ics).toContain('SUMMARY:Due: Inside (ENG 101)');
+    expect(ics).not.toContain('Before');
+    expect(ics).not.toContain('After');
+    expect(ics).not.toContain('Done'); // finished work is never exported
+    const { events } = parse(ics);
+    const it = events.find((e) => e.isRecurring())!.iterator();
+    const dates: string[] = [];
+    for (let t = it.next(); t && dates.length < 20; t = it.next()) dates.push(t.toString().slice(0, 10));
+    expect(dates.every((d) => d >= '2026-11-01' && d <= '2026-11-30')).toBe(true);
+    expect(dates.length).toBeGreaterThanOrEqual(4);
+  });
+});
+
+describe('one-off blocks and semester dates in the export', () => {
+  const exam = lecture({ id: 'x1', title: 'Algorithms final', type: 'exam', dayOfWeek: 3, date: '2026-12-02', startTime: '09:00', endTime: '12:00' });
+  const base = { timeZone: 'Africa/Nairobi', semesterStart: '2026-09-07', semesterEnd: '2026-11-27', now: NOW };
+  it('exports a dated block once, on its date, even after the semester ends', () => {
+    const ics = generateICalendarFeed([exam], base);
+    expect(ics).toContain('DTSTART;TZID=Africa/Nairobi:20261202T090000');
+    expect(ics).toContain('DTEND;TZID=Africa/Nairobi:20261202T120000');
+    const { events } = parse(ics);
+    expect(events).toHaveLength(1);
+    expect(events[0].isRecurring()).toBe(false);
+  });
+  it('a month file holds a dated block only when its date is in that month', () => {
+    expect(parse(generateICalendarFeed([exam], monthIcsOptions(2026, 12, base))).events).toHaveLength(1);
+    expect(parse(generateICalendarFeed([exam], monthIcsOptions(2026, 11, base))).events).toHaveLength(0);
+  });
+  it('a month file runs weekly classes only inside the semester', () => {
+    const nov = monthIcsOptions(2026, 11, base);
+    expect(nov.semesterStart).toBe('2026-11-01');
+    expect(nov.semesterEnd).toBe('2026-11-27');
+    // December is after the semester: no weekly classes at all
+    expect(parse(generateICalendarFeed([lecture()], monthIcsOptions(2026, 12, base))).events).toHaveLength(0);
   });
 });

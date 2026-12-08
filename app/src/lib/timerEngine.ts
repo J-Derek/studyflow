@@ -35,6 +35,19 @@ export function remainingSeconds(t: TimerState, now: number): number {
   return Math.ceil(remainingMs(t, now) / 1000);
 }
 
+/**
+ * How long until the shown number of seconds (rounded up) changes, plus a few milliseconds so the refresh lands just after the change.
+ * The scheduler waits exactly this long, so the clock moves on in step with Start instead of on a fixed beat that could leave it up to
+ * a second behind. A timer that is not running is simply checked once a second.
+ */
+export function msUntilNextSecond(t: TimerState, now: number): number {
+  if (t.status !== 'running') return 1000;
+  const left = remainingMs(t, now);
+  if (left <= 0) return 20;
+  const intoSecond = left % 1000;
+  return (intoSecond === 0 ? 1000 : intoSecond) + 20;
+}
+
 export function isFinished(t: TimerState, now: number): boolean {
   return t.status === 'running' && remainingMs(t, now) <= 0;
 }
@@ -102,6 +115,16 @@ export function sameRun(a: TimerState, b: TimerState, toleranceMs = 15_000): boo
 
 /** Longest length a student can choose, in minutes. */
 export const TIMER_LIMITS_MIN = { focus: 180, shortBreak: 60, longBreak: 90 } as const;
+
+/**
+ * Seconds to write on the focus-session record when a running block finishes. The account's rules only accept a session no longer than the
+ * time the cloud has seen the timer running, and the cloud's "running" clock restarts at every resume. So after a pause the record holds the
+ * time since the resume (the part the account has seen), not the whole block; an uninterrupted block still records its full length.
+ */
+export function focusSecondsToRecord(t: Pick<TimerState, 'durationSec' | 'elapsedBeforeMs'>): number {
+  const sinceResume = Math.floor((t.durationSec * 1000 - Math.max(0, t.elapsedBeforeMs)) / 1000);
+  return Math.max(1, Math.min(t.durationSec, sinceResume));
+}
 
 /** Whole minutes between 1 and `max`; anything that is not a number becomes 1. */
 export function clampMinutes(value: number, max: number): number {

@@ -14,6 +14,8 @@ export function friendlyAuthMessage(err: unknown): string | null {
       return 'Google sign-in does not work inside this app. Open StudyFlow in Chrome or Safari and try again.';
     case 'auth/popup-blocked':
       return 'Your browser blocked the Google sign-in window. Click the blocked pop-up icon at the right end of the address bar, choose "Always allow", then press Sign in again.';
+    case 'auth/delete-popup-blocked':
+      return 'Your browser blocked the Google window, so nothing was deleted. Allow pop-ups for this site (the icon at the end of the address bar, or turn off your ad blocker here), then press Delete again.';
     case 'auth/operation-not-supported-in-this-environment':
       return 'This browser cannot open Google sign-in. Open StudyFlow in Chrome or Safari and try again.';
     case 'auth/user-mismatch':

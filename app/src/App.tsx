@@ -10,16 +10,21 @@ import { HelpMenuModal } from './components/HelpMenuModal';
 import { AuthNotice } from './components/AuthNotice';
 import { SignInProgress } from './components/SignInProgress';
 import { AgeGateDialog } from './components/AgeGateDialog';
+import { ConfirmHost } from './components/ConfirmHost';
 import { CelebrateBurst } from './components/CelebrateBurst';
 import { CourseSuggestions } from './components/CourseSuggestions';
 import { SyncErrorToast } from './components/SyncErrorToast';
+import { TooltipHost } from './components/TooltipHost';
 import { OfflineBanner } from './components/OfflineBanner';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { NotFoundPage } from './pages/NotFound';
-import { LegalFooter } from './components/LegalFooter';
 import { LEGAL_TABS } from './store/studyFlowStore';
 import { useStudyFlowStore, getTabFromPath } from './store/studyFlowStore';
 import { startAuthSessionLazy } from './lib/authActions';
+import { assignmentIdFromPath, usePath } from './lib/route';
+import { pageTitle } from './lib/pageTitle';
+import { applyLook } from './utils/themeColor';
+import { resolveLook } from './utils/themePreference';
 
 // Code-split pages for performance optimization
 import { Dashboard } from './pages/Dashboard';
@@ -35,6 +40,8 @@ const preloadPages = () => {
   void import('./pages/Assignments').catch(() => undefined);
 };
 
+const SharedNotePage = lazy(() => import('./pages/SharedNotePage').then((m) => ({ default: m.SharedNotePage })));
+const SettingsPage = lazy(() => import('./pages/Settings').then((m) => ({ default: m.SettingsPage })));
 const LegalPage = lazy(() => import('./pages/LegalPage').then((m) => ({ default: m.LegalPage })));
 
 export function App() {
@@ -48,6 +55,43 @@ export function App() {
     return () => window.clearTimeout(t);
   }, []);
   const { activeTab, theme, themeMode, setThemeMode } = useStudyFlowStore();
+  // The visible height (with the on-screen keyboard taken off) as --vvh, so dialogs on a phone fit above the keyboard (see index.css).
+  useEffect(() => {
+    const vv = window.visualViewport;
+    if (!vv) return;
+    const set = () => document.documentElement.style.setProperty('--vvh', `${Math.round(vv.height)}px`);
+    set();
+    vv.addEventListener('resize', set);
+    vv.addEventListener('scroll', set);
+    return () => {
+      vv.removeEventListener('resize', set);
+      vv.removeEventListener('scroll', set);
+    };
+  }, []);
+  // While a text box has focus (the keyboard is up on a phone), bars fixed to the bottom step aside so they never ride on top of it.
+  useEffect(() => {
+    const typing = (el: EventTarget | null) =>
+      el instanceof HTMLElement && (el.isContentEditable || (el instanceof HTMLTextAreaElement) || (el instanceof HTMLInputElement && !['checkbox', 'radio', 'button', 'submit', 'range', 'color', 'file'].includes(el.type)));
+    const on = (e: FocusEvent) => {
+      if (typing(e.target)) document.documentElement.dataset.typing = 'true';
+    };
+    const off = () => {
+      delete document.documentElement.dataset.typing;
+    };
+    document.addEventListener('focusin', on);
+    document.addEventListener('focusout', off);
+    return () => {
+      document.removeEventListener('focusin', on);
+      document.removeEventListener('focusout', off);
+    };
+  }, []);
+  // The browser tab and history say which page this is; an assignment's own page uses its title.
+  const path = usePath();
+  const openAssignmentId = assignmentIdFromPath(path);
+  const openAssignmentTitle = useStudyFlowStore((s) => (openAssignmentId ? s.assignments.find((a) => a.id === openAssignmentId)?.title : undefined));
+  useEffect(() => {
+    document.title = pageTitle(activeTab, openAssignmentTitle);
+  }, [activeTab, openAssignmentTitle]);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isBackupOpen, setIsBackupOpen] = useState(false);
@@ -74,18 +118,10 @@ export function App() {
   // Guest-first anonymous auth and live Firestore sync, rebound whenever the signed-in user changes
   useEffect(() => startAuthSessionLazy(), []);
 
-  // Synchronize dark mode class, colorScheme, and dynamic theme-color meta
+  // Synchronize the look: dark class, palette, colorScheme and the theme-color meta
   useEffect(() => {
-    const isDark = theme === 'dark';
-    document.documentElement.classList.toggle('dark', isDark);
-    document.documentElement.style.colorScheme = isDark ? 'dark' : 'light';
-
-    document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.remove());
-    const meta = document.createElement('meta');
-    meta.name = 'theme-color';
-    meta.content = isDark ? '#090A0C' : '#F8F9FA';
-    document.head.appendChild(meta);
-  }, [theme]);
+    applyLook(resolveLook(themeMode, theme === 'dark'));
+  }, [theme, themeMode]);
 
   // In "match my device" mode, follow the device when it switches between light and dark.
   useEffect(() => {
@@ -191,6 +227,8 @@ export function App() {
             {activeTab === 'timer' && <FocusTimerPage />}
             {activeTab === 'courses' && <CoursesPage />}
             {activeTab === 'notes' && <NotesPage />}
+            {activeTab === 'settings' && <SettingsPage onOpenBackup={() => setIsBackupOpen(true)} />}
+            {activeTab === 'shared' && <SharedNotePage />}
             {activeTab === 'notfound' && <NotFoundPage />}
             {(LEGAL_TABS as string[]).includes(activeTab) && <LegalPage doc={activeTab as (typeof LEGAL_TABS)[number]} />}
           </Suspense>
@@ -198,7 +236,6 @@ export function App() {
         </main>
 
         {/* Privacy, terms and the other rules pages */}
-        <LegalFooter />
 
         {/* Mobile Navigation Bar */}
         <MobileNav />
@@ -251,6 +288,7 @@ export function App() {
 
         {/* The one-time age question before signing in */}
         <AgeGateDialog />
+        <ConfirmHost />
 
         {/* A happy burst when work is marked done */}
         <CelebrateBurst />
@@ -260,6 +298,7 @@ export function App() {
 
         {/* Tells the student when a change reached the screen but not their account */}
         <SyncErrorToast />
+        <TooltipHost />
       </div>
     </div>
   );

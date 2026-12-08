@@ -14,10 +14,15 @@ import {
   Download,
   Database,
   ArrowRight,
-  Sparkles
+  Sparkles,
+  FileText
 } from 'lucide-react';
 import { useStudyFlowStore } from '../store/studyFlowStore';
 import { exportTimetable } from '../lib/exportTimetable';
+import { filterCommands } from '../lib/commandSearch';
+import { localDateISO } from '../utils/limits';
+import { LEGAL_LINKS } from './LegalFooter';
+import { THEME_CHOICES } from './ThemePicker';
 
 interface CommandItem {
   id: string;
@@ -25,6 +30,8 @@ interface CommandItem {
   category: string;
   icon: React.ComponentType<{ className?: string }>;
   badge?: string;
+  /** What the query is matched against. Defaults to the label and category. */
+  text?: string;
   action: () => void;
 }
 
@@ -45,9 +52,10 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     assignments,
     sessions,
     grades,
+    notes,
     setActiveTab,
-    theme,
-    toggleTheme,
+    requestOpen,
+    setThemeMode,
     setTimerMode,
     startTimer
   } = useStudyFlowStore();
@@ -90,7 +98,13 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   const actionItems: CommandItem[] = [
     { id: 'act-new', label: 'Add an assignment', category: 'Actions', icon: Plus, action: () => { onClose(); onOpenAddModal(); } },
     { id: 'act-focus', label: 'Start a focus session', category: 'Actions', icon: Sparkles, action: () => { setActiveTab('timer'); setTimerMode('focus'); startTimer(); onClose(); } },
-    { id: 'act-theme', label: `Switch to ${theme === 'light' ? 'Dark' : 'Light'} Mode`, category: 'Actions', icon: theme === 'light' ? Moon : Sun, action: () => { toggleTheme(); onClose(); } },
+    ...THEME_CHOICES.map(({ mode, name }): CommandItem => ({
+      id: `act-theme-${mode}`,
+      label: mode === 'system' ? 'Theme: match my device' : `Theme: ${name}`,
+      category: 'Actions',
+      icon: mode === 'dark' || mode === 'dusk' ? Moon : Sun,
+      action: () => { setThemeMode(mode); onClose(); }
+    })),
     { id: 'act-ics', label: 'Download timetable for your calendar (.ics)', category: 'Actions', icon: Download, action: () => { exportTimetable(); onClose(); } },
     {
       id: 'act-backup',
@@ -114,7 +128,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
           const url = URL.createObjectURL(blob);
           const a = document.createElement('a');
           a.href = url;
-          a.download = `studyflow-data-${new Date().toISOString().split('T')[0]}.json`;
+          a.download = `studyflow-data-${localDateISO()}.json`;
           a.click();
           URL.revokeObjectURL(url);
           onClose();
@@ -123,7 +137,8 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     }
   ];
 
-  const assignmentItems: CommandItem[] = assignments.map((a) => ({
+  // Only while open: this component is always mounted, so one bad saved record must not take the whole app down.
+  const assignmentItems: CommandItem[] = (isOpen ? assignments : []).map((a) => ({
     id: `asg-${a.id}`,
     label: `${a.title} (${a.course.split('—')[0].trim()})`,
     category: 'Assignments',
@@ -135,12 +150,69 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     }
   }));
 
-  const allItems: CommandItem[] = [...navigationItems, ...actionItems, ...assignmentItems];
+  const noteItems: CommandItem[] = (isOpen ? notes : []).map((n) => ({
+    id: `note-${n.id}`,
+    label: n.title || 'Untitled note',
+    category: 'Notes',
+    icon: NotebookPen,
+    badge: n.course || undefined,
+    text: `${n.title} ${n.course} ${n.body}`,
+    action: () => {
+      setActiveTab('notes');
+      requestOpen({ kind: 'note', id: n.id });
+      onClose();
+    }
+  }));
 
-  const filteredItems = allItems.filter((item) =>
-    item.label.toLowerCase().includes(query.toLowerCase()) ||
-    item.category.toLowerCase().includes(query.toLowerCase())
-  );
+  const courseItems: CommandItem[] = (isOpen ? grades : []).map((c) => ({
+    id: `course-${c.id}`,
+    label: `${c.courseCode} ${c.courseName}`.trim(),
+    category: 'Courses',
+    icon: Award,
+    action: () => {
+      setActiveTab('courses');
+      requestOpen({ kind: 'course', id: c.id });
+      onClose();
+    }
+  }));
+
+  const classItems: CommandItem[] = (isOpen ? sessions : []).map((s) => ({
+    id: `class-${s.id}`,
+    label: s.title,
+    category: 'Timetable',
+    icon: Calendar,
+    badge: s.course || undefined,
+    text: `${s.title} ${s.course}`,
+    action: () => {
+      setActiveTab('calendar');
+      requestOpen({ kind: 'class', id: s.id });
+      onClose();
+    }
+  }));
+
+  const legalItems: CommandItem[] = LEGAL_LINKS.map((l) => ({
+    id: `legal-${l.tab}`,
+    label: l.label,
+    category: 'Legal',
+    icon: FileText,
+    action: () => {
+      setActiveTab(l.tab);
+      onClose();
+    }
+  }));
+
+  const allItems = [
+
+    ...navigationItems,
+    ...actionItems,
+    ...assignmentItems,
+    ...noteItems,
+    ...courseItems,
+    ...classItems,
+    ...legalItems
+  ].map((item) => ({ ...item, text: item.text ?? `${item.label} ${item.category}` }));
+
+  const filteredItems = filterCommands(allItems, query);
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'ArrowDown') {
@@ -183,8 +255,8 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
           <input
             ref={inputRef}
             type="text"
-            aria-label="Search assignments and commands"
-            placeholder="Type a command or search assignments..."
+            aria-label="Search and commands"
+            placeholder="Search notes, courses, classes or a command..."
             value={query}
             onChange={(e) => {
               setQuery(e.target.value);
@@ -201,7 +273,8 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         <div className="max-h-80 overflow-y-auto p-1.5 space-y-0.5">
           {filteredItems.length === 0 ? (
             <div className="py-8 text-center text-xs text-zinc-600 dark:text-zinc-400 tabular-nums">
-              No matching commands or assignments found.
+              Nothing matches. Try a note, course, class or page name.
+
             </div>
           ) : (
             filteredItems.map((item, index) => {
@@ -241,7 +314,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         </div>
 
         {/* Footer info bar */}
-        <div className="px-3.5 py-2 border-t border-zinc-100 dark:border-zinc-800/80 bg-zinc-50/60 dark:bg-zinc-850/60 flex items-center justify-between text-xs tabular-nums text-zinc-600 dark:text-zinc-400">
+        <div className="px-3.5 py-2 border-t border-zinc-100 dark:border-zinc-800/80 bg-zinc-50/60 dark:bg-zinc-850/60 hidden sm:flex items-center justify-between text-xs tabular-nums text-zinc-600 dark:text-zinc-400">
           <span>Navigate with <kbd className="px-1 py-0.5 rounded bg-zinc-200/50 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400">↑</kbd> <kbd className="px-1 py-0.5 rounded bg-zinc-200/50 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400">↓</kbd></span>
           <span>Select with <kbd className="px-1 py-0.5 rounded bg-zinc-200/50 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400">↵</kbd></span>
         </div>

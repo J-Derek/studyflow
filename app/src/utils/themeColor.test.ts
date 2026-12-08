@@ -35,14 +35,14 @@ describe('syncThemeColor', () => {
   });
 
   it('sets dark theme color #090A0C when dark is true', () => {
-    syncThemeColor(true, mockDoc);
+    syncThemeColor('dark', mockDoc);
     expect(mockMetas.length).toBe(1);
     expect(mockMetas[0].name).toBe('theme-color');
     expect(mockMetas[0].content).toBe('#090A0C');
   });
 
   it('sets light theme color #F8F9FA when dark is false', () => {
-    syncThemeColor(false, mockDoc);
+    syncThemeColor('light', mockDoc);
     expect(mockMetas.length).toBe(1);
     expect(mockMetas[0].name).toBe('theme-color');
     expect(mockMetas[0].content).toBe('#F8F9FA');
@@ -60,12 +60,12 @@ describe('syncThemeColor', () => {
 
     expect(mockMetas.length).toBe(2);
 
-    syncThemeColor(true, mockDoc);
+    syncThemeColor('dark', mockDoc);
     expect(mockMetas.length).toBe(1);
     expect(mockMetas[0].content).toBe('#090A0C');
   });
 
   it('safely handles null document (SSR / non-browser)', () => {
-    expect(() => syncThemeColor(true, null)).not.toThrow();
+    expect(() => syncThemeColor('dark', null)).not.toThrow();
   });
 });

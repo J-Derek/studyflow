@@ -7,21 +7,24 @@ import {
   Pencil,
   PenLine,
   Plus,
+  ChevronDown,
 } from 'lucide-react';
 import { EmptyIllustration } from '../components/EmptyIllustration';
 import { useStudyFlowStore } from '../store/studyFlowStore';
 import { useAccountView } from '../store/useAccountView';
-import { getDaysRemaining } from '../utils/formatters';
-import { calculateCumulativeGpa, getAcademicStanding } from '../utils/academicCalculations';
+import { formatFocusTime, getDaysRemaining, plural } from '../utils/formatters';
+import { overallResult } from '../utils/gradingScale';
+import { readStatsOpen, saveStatsOpen } from '../utils/todayStats';
 import type { Assignment } from '../types';
 import { AssignmentModal } from '../components/AssignmentModal';
 import { FirstDeadlineCard } from '../components/FirstDeadlineCard';
 import { KindBadge } from '../components/KindBadge';
+import { BusyWeekNotice } from '../components/BusyWeekNotice';
 import { WritingSpace } from '../components/WritingSpace';
 import { celebrate } from '../components/CelebrateBurst';
 import { kindOf } from '../utils/kinds';
-import { selectPendingDeadlines } from '../utils/calendarMonth';
-import { SignInButton } from '../components/SignInButton';
+import { classesOn, selectPendingDeadlines } from '../utils/calendarMonth';
+import { localDateISO } from '../utils/limits';
 import { GettingStartedChecklist } from '../components/GettingStartedChecklist';
 
 interface DashboardProps {
@@ -34,7 +37,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
   onOpenBackup
 }) => {
   const isAnonymous = !useAccountView().signedIn;
-  const { focusMinutes, guestNoticeDismissed, dismissGuestNotice, assignments, sessions, grades, pomodorosCompleted, setActiveTab, toggleAssignmentComplete } = useStudyFlowStore();
+  const { focusMinutes, guestNoticeDismissed, dismissGuestNotice, assignments, sessions, grades, user, pomodorosCompleted, setActiveTab, toggleAssignmentComplete } = useStudyFlowStore();
   const [isModalOpen, setIsModalOpen] = useState(false);
   // The assignment being edited from this screen (opens the same dialog as the Assignments page).
   const [editing, setEditing] = useState<Assignment | null>(null);
@@ -53,11 +56,16 @@ export const Dashboard: React.FC<DashboardProps> = ({
       previousCount.current = assignments.length;
       if (!madeJustNow) return;
       setJustSaved(newest.title);
-      const t = window.setTimeout(() => setJustSaved(null), 10000);
-      return () => window.clearTimeout(t);
+      return;
     }
     previousCount.current = assignments.length;
   }, [assignments]);
+  // The line goes after ten seconds. Its own timer, so a later change to the list cannot cancel it and leave it standing.
+  useEffect(() => {
+    if (!justSaved) return;
+    const t = window.setTimeout(() => setJustSaved(null), 10000);
+    return () => window.clearTimeout(t);
+  }, [justSaved]);
   const openAdd = () => (onOpenAddModal ? onOpenAddModal() : setIsModalOpen(true));
 
   // Statistics Computations
@@ -67,9 +75,8 @@ export const Dashboard: React.FC<DashboardProps> = ({
   const completionRate = totalAssignments > 0 ? Math.round((completedAssignments / totalAssignments) * 100) : 0;
 
   // Real-time Dynamic GPA & Academic Standing
-  const { gpaString, gpa, hasData: hasGpa } = calculateCumulativeGpa(grades);
-  const academicStanding = getAcademicStanding(gpa);
-  const focusHours = (focusMinutes / 60).toFixed(1);
+  const scale = user.gradingScale ?? 'us4';
+  const overall = overallResult(grades, scale);
   const todayLabel = new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
 
   // Urgent / Upcoming assignments sorted by due date
@@ -77,70 +84,66 @@ export const Dashboard: React.FC<DashboardProps> = ({
   const nextUp = urgentAssignments[0];
   const nextUpDue = nextUp ? getDaysRemaining(nextUp.dueDate) : { label: '', isUrgent: false };
 
-  // Today's Day of Week (0 = Sun, 1 = Mon, ..., 6 = Sat)
-  const currentDayOfWeek = new Date().getDay();
-  const todaysSessions = sessions.filter((s) => s.dayOfWeek === currentDayOfWeek);
+  // Weekly classes on today's weekday inside the semester, and any exam or review dated today (classesOn sorts by start time).
+  const todaysSessions = classesOn(sessions, localDateISO(), { start: user.semesterStart, end: user.semesterEnd });
+  // "HH:MM" now, to mark the class that is on right now. Times are stored as "HH:MM", so text comparison works.
+  const nowClock = new Date().toTimeString().slice(0, 5);
 
-  // Shown to a guest with nothing saved yet. It folds away (rather than vanishing) when they sign in.
-  const showSignInBanner = isAnonymous && assignments.length === 0;
+  // A brand-new student sees only the add form: no zero numbers and no empty lists until there is something to show.
+  const [statsOpen, setStatsOpen] = useState(readStatsOpen);
+  const brandNew = assignments.length === 0 && grades.length === 0 && pomodorosCompleted === 0;
+  const showLists = assignments.length > 0 || todaysSessions.length > 0;
 
   return (
     <div className="space-y-6 animate-fade-in pb-16">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div className="space-y-1">
-          <h1 className="text-3xl md:text-4xl font-semibold text-zinc-900 dark:text-zinc-50 tracking-tight">Today</h1>
+          <h1 className="sr-only md:not-sr-only text-3xl md:text-4xl font-semibold text-zinc-900 dark:text-zinc-50 tracking-tight">Today</h1>
           <p className="text-sm text-zinc-600 dark:text-zinc-400">
             {todayLabel}
             {' · '}
             {pendingAssignments.length === 0
-              ? 'Nothing due.'
+              ? 'Nothing due'
               : `${pendingAssignments.length} ${pendingAssignments.length === 1 ? 'assignment' : 'assignments'} to finish`}
             {todaysSessions.length > 0 && `, ${todaysSessions.length} ${todaysSessions.length === 1 ? 'class' : 'classes'} today`}
+            .
           </p>
         </div>
 
         <div className="flex items-center gap-2.5 flex-wrap">
-          <button
-            onClick={() => setActiveTab('timer')}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[44px] rounded-lg bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-750 text-zinc-800 dark:text-zinc-200 font-medium text-sm border border-zinc-200/80 dark:border-zinc-700/80 transition-colors active:scale-95 cursor-pointer"
-          >
-            <Flame className="h-4 w-4 text-zinc-600 dark:text-zinc-400" />
-            <span>Start focus timer</span>
-          </button>
+          <span className="sf-aura rounded-lg">
+            <button
+              onClick={() => setActiveTab('timer')}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[44px] rounded-lg bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-750 text-zinc-800 dark:text-zinc-200 font-medium text-sm transition-colors duration-150 active:scale-95 cursor-pointer"
+            >
+              <Flame className="h-4 w-4 text-orange-600 dark:text-amber-400" aria-hidden="true" />
+              <span>Start focus timer</span>
+            </button>
+          </span>
         </div>
       </div>
 
-      {isAnonymous && !guestNoticeDismissed && assignments.some((a) => !a.sample) && (
-        <div role="note" className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-lg border border-amber-200 dark:border-amber-900/60 bg-amber-50 dark:bg-amber-950/30 px-4 py-3 text-sm text-amber-900 dark:text-amber-200">
-          <p>Your assignments are saved to a guest account. Sign in with Google so you keep them if you clear this browser or switch phones.</p>
+      {isAnonymous && !guestNoticeDismissed && !justSaved && assignments.some((a) => !a.sample) && (
+        <div role="note" className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-surface-light dark:bg-surface-dark px-4 py-3 text-sm text-zinc-700 dark:text-zinc-300">
+          <p>
+            <span className="sm:hidden">Saved on this device only. Sign in to keep your deadlines.</span>
+            <span className="hidden sm:inline">Your deadlines are saved on this device only. Sign in with Google to keep them if you clear this browser or switch phones.</span>
+          </p>
           <div className="flex items-center gap-2 shrink-0">
             {onOpenBackup && (
-              <button type="button" onClick={onOpenBackup} className="px-3 py-1.5 min-h-[44px] rounded-md bg-amber-900 dark:bg-amber-200 text-white dark:text-amber-950 font-medium text-xs cursor-pointer">Sign in with Google</button>
+              <button type="button" onClick={onOpenBackup} className="px-3 py-1.5 min-h-[44px] rounded-md bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 font-medium text-xs cursor-pointer">Sign in with Google</button>
             )}
             <button type="button" onClick={dismissGuestNotice} className="px-3 py-1.5 min-h-[44px] rounded-md text-xs font-medium cursor-pointer hover:underline">Not now</button>
           </div>
         </div>
       )}
 
+      <BusyWeekNotice assignments={assignments} />
+
       {/* Zero State Activation Hero: Quick First Deadline Input */}
       {assignments.length === 0 && (
         <FirstDeadlineCard />
       )}
-
-      {/* First visit: make signing in obvious for students who already use StudyFlow elsewhere */}
-      <div
-        data-testid="signin-banner"
-        aria-hidden={!showSignInBanner}
-        inert={!showSignInBanner}
-        className={`flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-surface-light dark:bg-surface-dark px-4 overflow-hidden transition-[max-height,opacity,margin,padding,border-width] duration-300 ease-out motion-reduce:transition-none ${
-          showSignInBanner ? 'py-3 max-h-60 opacity-100' : 'max-h-0 opacity-0 !py-0 !mt-0 !border-0'
-        }`}
-      >
-        <p className="text-sm text-zinc-700 dark:text-zinc-300">Already use StudyFlow on another device? Sign in to see your plan here.</p>
-        <div className="sm:w-60 shrink-0">
-          <SignInButton />
-        </div>
-      </div>
 
       {/* One dominant thing first: what is due next. Everything else is quiet. */}
       {justSaved && (
@@ -158,6 +161,11 @@ export const Dashboard: React.FC<DashboardProps> = ({
             <span aria-hidden="true">·</span>
             <span className={`tabular-nums font-medium ${nextUpDue.isUrgent ? 'text-red-600 dark:text-red-400' : ''}`}>{nextUpDue.label}</span>
             {kindOf(nextUp) !== 'assignment' && <KindBadge kind={kindOf(nextUp)} />}
+            {nextUp.subtasks && nextUp.subtasks.length > 0 && (
+              <span className="text-sm text-zinc-600 dark:text-zinc-400 tabular-nums">
+                {nextUp.subtasks.filter((s) => s.completed).length} of {plural(nextUp.subtasks.length, 'step')} done
+              </span>
+            )}
           </p>
           {nextUp.notes && (
             <p className="mt-3 text-sm text-zinc-600 dark:text-zinc-400 whitespace-pre-wrap line-clamp-3">{nextUp.notes}</p>
@@ -194,7 +202,22 @@ export const Dashboard: React.FC<DashboardProps> = ({
         </section>
       )}
 
-      <dl className="flex flex-wrap gap-x-10 gap-y-4 px-1">
+      {!brandNew && (
+        <button
+          type="button"
+          aria-expanded={statsOpen}
+          aria-controls="today-stats"
+          onClick={() => {
+            saveStatsOpen(!statsOpen);
+            setStatsOpen(!statsOpen);
+          }}
+          className="-mt-2 inline-flex items-center gap-1.5 min-h-[44px] px-1 text-sm font-medium text-zinc-700 dark:text-zinc-300 cursor-pointer"
+        >
+          <ChevronDown className={`h-4 w-4 transition-transform ${statsOpen ? 'rotate-180' : ''}`} aria-hidden="true" />
+          Stats
+        </button>
+      )}
+      {!brandNew && statsOpen && <dl id="today-stats" className="flex flex-wrap gap-x-10 gap-y-4 px-1">
         <div>
           <dt className="text-sm text-zinc-600 dark:text-zinc-400">To do</dt>
           <dd className="font-display tabular-nums text-3xl font-semibold text-zinc-900 dark:text-zinc-50">{pendingAssignments.length}</dd>
@@ -205,13 +228,13 @@ export const Dashboard: React.FC<DashboardProps> = ({
         </div>
         <div>
           <dt className="text-sm text-zinc-600 dark:text-zinc-400">Focus sessions</dt>
-          <dd className="font-display tabular-nums text-3xl font-semibold text-zinc-900 dark:text-zinc-50">{pomodorosCompleted}<span className="ml-2 text-sm font-normal font-sans text-zinc-600 dark:text-zinc-400">about {focusHours} h</span></dd>
+          <dd className="font-display tabular-nums text-3xl font-semibold text-zinc-900 dark:text-zinc-50">{pomodorosCompleted}<span className="ml-2 text-sm font-normal font-sans text-zinc-600 dark:text-zinc-400">{formatFocusTime(focusMinutes)} focused</span></dd>
         </div>
         <div>
-          <dt className="text-sm text-zinc-600 dark:text-zinc-400">Projected GPA</dt>
-          <dd className="font-display tabular-nums text-3xl font-semibold text-zinc-900 dark:text-zinc-50">{hasGpa ? gpaString : '—'}<span className="ml-2 text-sm font-normal font-sans text-zinc-600 dark:text-zinc-400">{hasGpa ? academicStanding.standing : 'Add graded work in Grades'}</span></dd>
+          <dt className="text-sm text-zinc-600 dark:text-zinc-400">{scale === 'us4' ? 'Projected GPA' : 'Average so far'}</dt>
+          <dd className="font-display tabular-nums text-3xl font-semibold text-zinc-900 dark:text-zinc-50">{overall.hasData && !overall.withheld ? overall.value : '—'}<span className="ml-2 text-sm font-normal font-sans text-zinc-600 dark:text-zinc-400">{overall.hasData ? (overall.standing ?? overall.unit) : 'Add graded work in Courses'}</span></dd>
         </div>
-      </dl>
+      </dl>}
 
       {assignments.length > 0 && !assignments.some((a) => !a.sample && a.status === 'completed') && <GettingStartedChecklist
         onOpenAddModal={onOpenAddModal || (() => setIsModalOpen(true))}
@@ -220,7 +243,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
 
 
       {/* Main Content Split: Upcoming assignments and today's classes */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      {showLists && <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Left: upcoming assignments (2 cols) */}
         <div className="lg:col-span-2 space-y-3">
           <div className="flex items-center justify-between pb-1">
@@ -251,18 +274,21 @@ export const Dashboard: React.FC<DashboardProps> = ({
 
           <div className="rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-surface-light dark:bg-surface-dark overflow-hidden divide-y divide-zinc-200/70 dark:divide-zinc-800/70 shadow-2xs">
             {urgentAssignments.length === 0 ? (
-              <div className="p-8 text-center">
+              <div className="p-4 md:p-8 text-center">
                 {assignments.length === 0 ? (
                   <>
-                    <EmptyIllustration kind="assignments" className="h-24 w-32 mb-2" />
+                    <EmptyIllustration kind="assignments" className="hidden md:block h-24 w-32 mb-2" />
                     <h3 className="text-xs font-medium text-zinc-900 dark:text-zinc-100">No deadlines scheduled yet</h3>
                     <p className="text-xs text-zinc-600 dark:text-zinc-400 mt-0.5">Use the quick start card above or click “Add assignment” to begin.</p>
                   </>
                 ) : (
                   <>
-                    <EmptyIllustration kind="done" className="h-28 w-36 mb-2" />
-                    <h3 className="text-xs font-medium text-zinc-900 dark:text-zinc-100">All assignments cleared</h3>
-                    <p className="text-xs text-zinc-600 dark:text-zinc-400 mt-0.5">No urgent deadlines pending on your course.</p>
+                    <EmptyIllustration kind="done" className="hidden md:block h-28 w-36 mb-2" />
+                    <h3 className="text-xs font-medium text-zinc-900 dark:text-zinc-100 inline-flex items-center gap-1.5">
+                      <CheckCircle2 className="md:hidden h-4 w-4 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+                      All assignments cleared
+                    </h3>
+                    <p className="text-xs text-zinc-600 dark:text-zinc-400 mt-0.5">Nothing due soon.</p>
                   </>
                 )}
               </div>
@@ -353,12 +379,14 @@ export const Dashboard: React.FC<DashboardProps> = ({
 
           <div className="bg-surface-light dark:bg-surface-dark p-4 rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 space-y-3.5 shadow-2xs">
             {todaysSessions.length === 0 ? (
-              <div className="py-6 text-center">
-                <EmptyIllustration kind="sunrise" className="h-20 w-28 mb-1" />
+              <div className="py-2 md:py-6 text-center">
+                <EmptyIllustration kind="sunrise" className="hidden md:block h-20 w-28 mb-1" />
                 <p className="text-xs text-zinc-600 dark:text-zinc-400 tabular-nums">No lecture sessions scheduled today.</p>
               </div>
             ) : (
-              todaysSessions.map((session) => (
+              todaysSessions.map((session) => {
+                const isNow = nowClock >= session.startTime && nowClock < session.endTime;
+                return (
                 <div key={session.id} className="flex items-start gap-3 pb-3 border-b border-zinc-100 dark:border-zinc-800/80 last:border-0 last:pb-0">
                   <div className="w-14 shrink-0 text-right tabular-nums">
                     <span className="text-xs font-medium text-zinc-900 dark:text-zinc-100">{session.startTime}</span>
@@ -371,15 +399,17 @@ export const Dashboard: React.FC<DashboardProps> = ({
                         {session.course}
                       </span>
                       <span className="text-xs capitalize text-zinc-600 dark:text-zinc-400 tabular-nums">{session.type}</span>
+                      {isNow && <span className="text-xs font-medium text-emerald-800 dark:text-emerald-300">Now</span>}
                     </div>
                     <h3 className="text-xs font-medium text-zinc-900 dark:text-zinc-100 truncate">{session.title}</h3>
                   </div>
                 </div>
-              ))
+                );
+              })
             )}
           </div>
         </div>
-      </div>
+      </div>}
 
       <AssignmentModal
         isOpen={isModalOpen || (!!editing && editingStillExists)}

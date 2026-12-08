@@ -6,30 +6,50 @@ import {
   Circle, 
   Trash2, 
   Edit3, 
-  CheckSquare,
-  PenLine
+  CheckSquare
 } from 'lucide-react';
 import { EmptyIllustration } from '../components/EmptyIllustration';
 import { useStudyFlowStore } from '../store/studyFlowStore';
 import type { Assignment, Subtask } from '../types';
-import { getDaysRemaining } from '../utils/formatters';
+import { getDaysRemaining, plural } from '../utils/formatters';
 import { LIMITS } from '../utils/limits';
 import { AssignmentModal } from '../components/AssignmentModal';
-import { WritingSpace } from '../components/WritingSpace';
+import { AssignmentDetail } from '../components/AssignmentDetail';
+import { assignmentIdFromPath, assignmentPath, navigate, usePath } from '../lib/route';
+import { notesPreview } from '../utils/notesPreview';
 import { KindBadge } from '../components/KindBadge';
 import { celebrate } from '../components/CelebrateBurst';
 import { kindOf } from '../utils/kinds';
 import { progressInfo } from '../utils/progress';
+import { orderAssignmentsList } from '../utils/assignmentOrder';
+import { DANGER_ICON } from '../utils/dangerStyles';
+import { confirmAction } from '../lib/confirm';
+import { SelectCheck, SelectionBar, SelectToggle } from '../components/BulkSelect';
+import { groupByCourse } from '../utils/courses';
+
+/** Anything on a card that does its own job when clicked; a click there must not also open the card's details. */
+const OWN_CONTROLS = 'button, a, input, label, select, textarea, details';
 
 export const AssignmentsPage: React.FC = () => {
-  const { assignments, toggleAssignmentComplete, deleteAssignment, restoreAssignment, toggleSubtask, addSubtask } = useStudyFlowStore();
-  // The last deleted assignment stays recoverable for a few seconds.
-  const [justDeleted, setJustDeleted] = useState<Assignment | null>(null);
+  const { assignments, drafts, grades, toggleAssignmentComplete, updateAssignment, deleteAssignment, restoreAssignment, toggleSubtask, addSubtask } = useStudyFlowStore();
+  // /assignments/<id> shows that assignment's own page; the list keeps its search and filters for the way back.
+  const openId = assignmentIdFromPath(usePath());
+  // The last deleted assignment (or the last batch deleted together) stays recoverable for a few seconds, with one Undo.
+  const [justDeleted, setJustDeleted] = useState<Assignment[]>([]);
+  // The last batch marked done together, as it was before, for the same one Undo.
+  const [justDone, setJustDone] = useState<Assignment[]>([]);
+  // null: not selecting. Otherwise the ids ticked for deleting together.
+  const [selected, setSelected] = useState<Set<string> | null>(null);
   useEffect(() => {
-    if (!justDeleted) return;
-    const t = window.setTimeout(() => setJustDeleted(null), 8000);
+    if (justDeleted.length === 0) return;
+    const t = window.setTimeout(() => setJustDeleted([]), 8000);
     return () => window.clearTimeout(t);
   }, [justDeleted]);
+  useEffect(() => {
+    if (justDone.length === 0) return;
+    const t = window.setTimeout(() => setJustDone([]), 8000);
+    return () => window.clearTimeout(t);
+  }, [justDone]);
   const [newSubtaskInputs, setNewSubtaskInputs] = useState<Record<string, string>>({});
   const [addingFor, setAddingFor] = useState<string | null>(null);
 
@@ -39,8 +59,8 @@ export const AssignmentsPage: React.FC = () => {
   const [selectedStatus, setSelectedStatus] = useState<string>('all');
   const [modalOpen, setModalOpen] = useState(false);
   const [editingAssignment, setEditingAssignment] = useState<Assignment | null>(null);
-  // The assignment whose writing space is open.
-  const [writing, setWriting] = useState<Assignment | null>(null);
+  // A search that found nothing can become a new assignment with that title.
+  const [newTitle, setNewTitle] = useState<string | undefined>(undefined);
 
   const [currentPage, setCurrentPage] = useState(1);
   const ITEMS_PER_PAGE = 8;
@@ -56,13 +76,18 @@ export const AssignmentsPage: React.FC = () => {
     return list;
   }, [assignments]);
 
-  // Filter assignments
+  // Each assignment's notes, for the card preview and for search.
+  const notesById = useMemo(() => new Map(drafts.map((d) => [d.id, d.body])), [drafts]);
+
+  // Filter assignments, then order them: unfinished first (overdue, then by date, priority and time), finished last.
   const filteredAssignments = useMemo(() => {
-    return assignments.filter((a) => {
+    return orderAssignmentsList(assignments.filter((a) => {
+      const q = searchQuery.toLowerCase();
       const matchesSearch =
-        a.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        a.course.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        (a.notes && a.notes.toLowerCase().includes(searchQuery.toLowerCase()));
+        a.title.toLowerCase().includes(q) ||
+        a.course.toLowerCase().includes(q) ||
+        (a.notes ?? '').toLowerCase().includes(q) ||
+        (notesById.get(a.id) ?? '').toLowerCase().includes(q);
 
       const matchesCourse = selectedCourse === 'all' || a.course === selectedCourse;
       const matchesPriority = selectedPriority === 'all' || a.priority === selectedPriority;
@@ -74,27 +99,94 @@ export const AssignmentsPage: React.FC = () => {
           : a.status !== 'completed';
 
       return matchesSearch && matchesCourse && matchesPriority && matchesStatus;
-    });
-  }, [assignments, searchQuery, selectedCourse, selectedPriority, selectedStatus]);
+    }));
+  }, [assignments, notesById, searchQuery, selectedCourse, selectedPriority, selectedStatus]);
 
-  const totalPages = Math.max(1, Math.ceil(filteredAssignments.length / ITEMS_PER_PAGE));
+  // Under their course, in the order of the course list (most urgent first within each); no course, or one not in the list, under Other.
+  // Headings show once there is a course to tell apart, and again at the top of each page.
+  const { listed, groupOf, showHeadings } = useMemo(() => {
+    const groups = groupByCourse(filteredAssignments, grades);
+    return {
+      listed: groups.flatMap((g) => g.items),
+      groupOf: new Map(groups.flatMap((g) => g.items.map((a) => [a.id, g.label] as const))),
+      showHeadings: groups.some((g) => g.key !== 'other')
+    };
+  }, [filteredAssignments, grades]);
+  const totalPages = Math.max(1, Math.ceil(listed.length / ITEMS_PER_PAGE));
   const paginatedAssignments = useMemo(() => {
     const start = (currentPage - 1) * ITEMS_PER_PAGE;
-    return filteredAssignments.slice(start, start + ITEMS_PER_PAGE);
-  }, [filteredAssignments, currentPage]);
+    return listed.slice(start, start + ITEMS_PER_PAGE);
+  }, [listed, currentPage]);
 
   const handleEdit = (asg: Assignment) => {
     setEditingAssignment(asg);
     setModalOpen(true);
   };
 
+  const openPage = (asg: Assignment) => navigate(assignmentPath(asg.id));
+
+  // Only ticked assignments the filters still show count (Select all takes every page of them).
+  const chosen = selected ? filteredAssignments.filter((a) => selected.has(a.id)) : [];
+  const toggleSelected = (id: string) =>
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  const deleteChosen = async () => {
+    const batch = chosen;
+    const many = plural(batch.length, 'assignment');
+    if (!(await confirmAction({ title: `Delete ${many}?`, body: 'Their notes and checklists go too. You can undo this for a few seconds.', confirmLabel: `Delete ${many}` }))) return;
+    batch.forEach((a) => deleteAssignment(a.id));
+    setJustDone([]);
+    setJustDeleted(batch);
+    setSelected(null);
+  };
+  // Marking done is undone in one tap (no question first); ones already done are left as they are. The Undo bar says what happened
+  // (no celebration on top of it, which would cover it).
+  const markChosenDone = () => {
+    const batch = chosen.filter((a) => a.status !== 'completed');
+    batch.forEach((a) => toggleAssignmentComplete(a.id));
+    setJustDeleted([]);
+    setJustDone(batch);
+    setSelected(null);
+  };
+
+  // A click anywhere on a card opens its page, unless it landed on one of the card's own buttons, boxes or links.
+  const openFromCard = (e: React.MouseEvent<HTMLElement>, asg: Assignment) => {
+    if ((e.target as HTMLElement).closest(OWN_CONTROLS) !== null) return;
+    if ((window.getSelection()?.toString() ?? '') !== '') return; // selecting text to copy is not a tap
+    openPage(asg);
+  };
+  const openFromKey = (e: React.KeyboardEvent<HTMLElement>, asg: Assignment) => {
+    if (e.target !== e.currentTarget || (e.key !== 'Enter' && e.key !== ' ')) return;
+    e.preventDefault(); // Space would otherwise scroll the page
+    openPage(asg);
+  };
+
+  if (openId) return <AssignmentDetail id={openId} />;
 
   return (
     <div className="space-y-5 animate-fade-in pb-16">
-      <div>
-        <h1 className="text-3xl md:text-4xl font-semibold text-zinc-900 dark:text-zinc-50 tracking-tight">Assignments</h1>
-        <p className="text-sm text-zinc-600 dark:text-zinc-400">Everything due, in one list.</p>
+      <div className="flex items-end justify-between gap-3">
+        <div>
+        <h1 className="sr-only md:not-sr-only text-3xl md:text-4xl font-semibold text-zinc-900 dark:text-zinc-50 tracking-tight">Assignments</h1>
+        <p className="hidden md:block text-sm text-zinc-600 dark:text-zinc-400">Everything due, in one list.</p>
+        </div>
+        {assignments.length > 0 && !selected && <SelectToggle onClick={() => setSelected(new Set())} />}
       </div>
+
+      {selected && (
+        <SelectionBar
+          count={chosen.length}
+          total={filteredAssignments.length}
+          onSelectAll={() => setSelected(new Set(filteredAssignments.map((a) => a.id)))}
+          onCancel={() => setSelected(null)}
+          onDelete={deleteChosen}
+          onMarkDone={markChosenDone}
+        />
+      )}
 
       {/* Filter and Search Bar */}
       <div className="bg-surface-light dark:bg-surface-dark p-3.5 rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 shadow-2xs space-y-2.5 transition-colors">
@@ -131,15 +223,15 @@ export const AssignmentsPage: React.FC = () => {
 
         {/* Secondary Dropdown Filters */}
         <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-zinc-100 dark:border-zinc-800/80 text-xs">
-          <div className="flex flex-wrap items-center gap-3">
-            {/* Course filter */}
-            <div className="flex items-center gap-1.5">
-              <span className="text-zinc-600 dark:text-zinc-400 tabular-nums text-xs">Course:</span>
+          <div className="grid grid-cols-2 gap-2 w-full md:flex md:flex-wrap md:w-auto items-center md:gap-3 min-w-0 max-w-full">
+            {/* Course filter: a long course name shortens inside the card instead of pushing past it */}
+            <div className="flex items-center gap-1.5 min-w-0 max-w-full">
+              <span className="hidden md:inline text-zinc-600 dark:text-zinc-400 tabular-nums text-xs">Course:</span>
               <select
                 aria-label="Filter by course"
                 value={selectedCourse}
                 onChange={(e) => setSelectedCourse(e.target.value)}
-                className="min-h-[44px] md:min-h-0 px-2 py-0.5 rounded-md border border-zinc-200 dark:border-zinc-700 bg-surface-light dark:bg-zinc-800 text-xs tabular-nums text-zinc-700 dark:text-zinc-200 focus:outline-none"
+                className="min-h-[44px] md:min-h-0 min-w-0 w-full md:w-auto max-w-full truncate px-2 py-0.5 rounded-md border border-zinc-200 dark:border-zinc-700 bg-surface-light dark:bg-zinc-800 text-xs tabular-nums text-zinc-700 dark:text-zinc-200 focus:outline-none"
               >
                 <option value="all">All Courses ({assignments.length})</option>
                 {courses.map((c) => (
@@ -152,23 +244,23 @@ export const AssignmentsPage: React.FC = () => {
 
             {/* Priority filter */}
             <div className="flex items-center gap-1.5">
-              <span className="text-zinc-600 dark:text-zinc-400 tabular-nums text-xs">Priority:</span>
+              <span className="hidden md:inline text-zinc-600 dark:text-zinc-400 tabular-nums text-xs">Priority:</span>
               <select
                 aria-label="Filter by priority"
                 value={selectedPriority}
                 onChange={(e) => setSelectedPriority(e.target.value)}
-                className="min-h-[44px] md:min-h-0 px-2 py-0.5 rounded-md border border-zinc-200 dark:border-zinc-700 bg-surface-light dark:bg-zinc-800 text-xs tabular-nums text-zinc-700 dark:text-zinc-200 focus:outline-none"
+                className="min-h-[44px] md:min-h-0 w-full md:w-auto px-2 py-0.5 rounded-md border border-zinc-200 dark:border-zinc-700 bg-surface-light dark:bg-zinc-800 text-xs tabular-nums text-zinc-700 dark:text-zinc-200 focus:outline-none"
               >
-                <option value="all">All Priorities</option>
-                <option value="high">High Priority</option>
-                <option value="medium">Medium Priority</option>
-                <option value="low">Low Priority</option>
+                <option value="all">All priorities</option>
+                <option value="high">High priority</option>
+                <option value="medium">Medium priority</option>
+                <option value="low">Low priority</option>
               </select>
             </div>
           </div>
 
           <div className="text-xs tabular-nums text-zinc-600 dark:text-zinc-400">
-            {filteredAssignments.length} of {assignments.length} assignments
+            {filteredAssignments.length} of {plural(assignments.length, 'assignment')}
           </div>
         </div>
       </div>
@@ -186,10 +278,26 @@ export const AssignmentsPage: React.FC = () => {
               {assignments.length === 0 ? 'No assignments yet' : 'No assignments match filters'}
             </h2>
             <p className="text-xs text-zinc-600 dark:text-zinc-400 max-w-sm mx-auto mt-0.5">
-              {assignments.length === 0 
-                ? 'Add a problem set, paper, exam or reading to start tracking deadlines.' 
-                : 'Adjust your search filters or click "New Assignment" to add an assignments milestone.'}
+              {assignments.length === 0
+                ? 'Add a problem set, paper, exam or reading to start tracking deadlines.'
+                : 'Nothing matches. Try another search or filter.'}
             </p>
+            {assignments.length > 0 && searchQuery.trim() !== '' && (
+              <div className="mt-4 flex items-center justify-center">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditingAssignment(null);
+                    setNewTitle(searchQuery.trim().slice(0, LIMITS.assignmentTitle));
+                    setModalOpen(true);
+                  }}
+                  className="px-3.5 py-1.5 min-h-[44px] rounded-lg bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 text-xs font-medium hover:bg-zinc-800 dark:hover:bg-white/90 transition shadow-2xs cursor-pointer inline-flex items-center gap-1.5 max-w-full"
+                >
+                  <Plus className="h-3.5 w-3.5 shrink-0" />
+                  <span className="truncate">Add “{searchQuery.trim()}” as an assignment</span>
+                </button>
+              </div>
+            )}
             {assignments.length === 0 && (
               <div className="mt-4 flex items-center justify-center gap-2">
                 <button
@@ -203,28 +311,44 @@ export const AssignmentsPage: React.FC = () => {
             )}
           </div>
         ) : (
-          paginatedAssignments.map((asg) => {
+          paginatedAssignments.map((asg, i) => {
             const isCompleted = asg.status === 'completed';
             const { label, isUrgent } = getDaysRemaining(asg.dueDate);
             const effectiveSubtasks: Subtask[] = asg.subtasks ?? [];
             const progress = progressInfo(asg);
+            // One kind of note: the notes on the assignment's page (an older short note shows until the page folds it in).
+            const preview = notesPreview(notesById.get(asg.id) || asg.notes || '');
 
+            const group = groupOf.get(asg.id)!;
             return (
+              <React.Fragment key={asg.id}>
+              {showHeadings && (i === 0 || groupOf.get(paginatedAssignments[i - 1]!.id) !== group) && (
+                <h2 data-course-group={group} className="px-4 py-2 text-xs font-semibold uppercase tracking-wide text-zinc-600 dark:text-zinc-400 bg-zinc-50 dark:bg-zinc-900/40 [overflow-wrap:anywhere]">
+                  {group}
+                </h2>
+              )}
+              <div className="relative">
               <div
-                key={asg.id}
-                className={`p-3.5 transition-[opacity,background-color] duration-200 motion-reduce:transition-none hover:bg-zinc-50/70 dark:hover:bg-zinc-800/40 flex flex-col gap-2.5 ${
-                  isCompleted ? 'opacity-70 bg-zinc-50/30 dark:bg-zinc-900/30' : ''
+                inert={!!selected}
+                role="group"
+                aria-label={`Open details for "${asg.title}"`}
+                tabIndex={0}
+                onClick={(e) => openFromCard(e, asg)}
+                onKeyDown={(e) => openFromKey(e, asg)}
+                className={`p-3.5 cursor-pointer focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue-600 dark:focus-visible:outline-blue-400 transition-[background-color] duration-200 motion-reduce:transition-none hover:bg-zinc-50/70 dark:hover:bg-zinc-800/40 flex flex-col gap-1 md:gap-2.5 ${
+                  // finished: a muted background and the struck-through title; no fading, which dropped its text below 4.5:1 contrast
+                  isCompleted ? 'bg-zinc-50 dark:bg-zinc-900/60 border-l-4 border-l-emerald-600 dark:border-l-emerald-500' : ''
                 }`}
               >
                 {/* Main Assignment Row */}
-                <div className="flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-3 overflow-hidden min-w-0">
+                <div className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-x-3 gap-y-1">
+                  <div className="flex items-center gap-3 overflow-hidden min-w-0 max-w-full">
                     <button
                       onClick={() => {
                         toggleAssignmentComplete(asg.id);
                         if (!isCompleted) celebrate(asg.title);
                       }}
-                      className="p-3.5 -m-3.5 text-zinc-600 dark:text-zinc-400 hover:text-emerald-500 dark:hover:text-emerald-400 transition-colors shrink-0"
+                      className={`p-3.5 -m-3.5 text-zinc-600 dark:text-zinc-400 hover:text-emerald-500 dark:hover:text-emerald-400 transition-colors shrink-0 ${selected ? 'invisible' : ''}`}
                       title={isCompleted ? `Mark "${asg.title}" incomplete` : `Mark "${asg.title}" complete`}
                       aria-label={isCompleted ? `Mark "${asg.title}" incomplete` : `Mark "${asg.title}" complete`}
                     >
@@ -236,7 +360,7 @@ export const AssignmentsPage: React.FC = () => {
                     </button>
 
                     <div className="flex flex-wrap sm:flex-nowrap items-center gap-x-2 gap-y-1 min-w-0 sm:overflow-hidden">
-                      <span className="tabular-nums text-xs px-1.5 py-0.5 rounded bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 border border-zinc-200/60 dark:border-zinc-700/60 shrink-0">
+                      <span className="tabular-nums text-xs px-1.5 py-0.5 rounded bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 border border-zinc-200/60 dark:border-zinc-700/60 max-w-full [overflow-wrap:anywhere] sm:shrink-0 sm:max-w-[16rem] sm:truncate">
                         {asg.course.split('—')[0].trim()}
                       </span>
 
@@ -258,27 +382,39 @@ export const AssignmentsPage: React.FC = () => {
                   </div>
 
                   {/* Right Metadata & Controls */}
-                  <div className="flex items-center gap-3 shrink-0">
+                  <div className="flex items-center gap-3 shrink-0 ml-auto">
                     {/* Priority — monochrome text only */}
                     <span className="tabular-nums text-xs text-zinc-600 dark:text-zinc-400 hidden sm:inline capitalize">
                       {asg.priority}
                     </span>
 
-                    {/* Progress Percentage */}
-                    <div
-                      className="hidden lg:flex items-center gap-1.5 tabular-nums text-xs text-zinc-600 dark:text-zinc-400"
-                      title={progress.mode === 'checklist' ? progress.note : 'Progress you set yourself'}
-                    >
-                      <div className="w-12 bg-zinc-100 dark:bg-zinc-800 rounded-full h-1 overflow-hidden">
-                        <div
-                          className="bg-zinc-400 dark:bg-zinc-500 h-full rounded-full"
-                          style={{ width: `${progress.progress}%` }}
-                        />
+                    {/* Progress: a percentage from the checklist ticks, or the simple status in words when there is no checklist */}
+                    {isCompleted ? null : progress.mode === 'checklist' ? (
+                      <div
+                        className="hidden lg:flex items-center gap-1.5 tabular-nums text-xs text-zinc-600 dark:text-zinc-400"
+                        title={progress.note}
+                      >
+                        <div className="w-12 bg-zinc-100 dark:bg-zinc-800 rounded-full h-1 overflow-hidden">
+                          <div
+                            className="bg-zinc-400 dark:bg-zinc-500 h-full rounded-full"
+                            style={{ width: `${progress.progress}%` }}
+                          />
+                        </div>
+                        <span className="tabular-nums">{progress.progress}%</span>
                       </div>
-                      <span className="tabular-nums">{progress.progress}%</span>
-                    </div>
+                    ) : (
+                      <span data-testid="item-status" className="hidden lg:inline text-xs text-zinc-600 dark:text-zinc-400">
+                        {progress.note}
+                      </span>
+                    )}
 
-                    {/* Due Date — clean monospace */}
+                    {/* Due date, or "Done" once it is finished: "9d overdue" on finished work was wrong */}
+                    {isCompleted ? (
+                      <span data-testid="done-badge" className="inline-flex items-center gap-1 rounded-full bg-emerald-100 dark:bg-emerald-950/60 px-2 py-0.5 text-xs font-medium text-emerald-800 dark:text-emerald-300">
+                        <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                        Done
+                      </span>
+                    ) : (
                     <span
                       className={`tabular-nums text-xs  ${
                         isUrgent && !isCompleted
@@ -288,6 +424,7 @@ export const AssignmentsPage: React.FC = () => {
                     >
                       {label}
                     </span>
+                    )}
 
                     {/* Edit and Delete Actions */}
                     <div className="flex items-center gap-1">
@@ -302,9 +439,9 @@ export const AssignmentsPage: React.FC = () => {
                       <button
                         onClick={() => {
                           deleteAssignment(asg.id);
-                          setJustDeleted(asg);
+                          setJustDeleted([asg]);
                         }}
-                        className="min-h-[44px] min-w-[44px] -my-3 inline-flex items-center justify-center rounded text-zinc-600 dark:text-zinc-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition"
+                        className={`min-h-[44px] min-w-[44px] -my-3 inline-flex items-center justify-center rounded text-zinc-600 dark:text-zinc-400 ${DANGER_ICON} transition`}
                         title="Delete Assignment"
                         aria-label={`Delete assignment "${asg.title}"`}
                       >
@@ -314,42 +451,35 @@ export const AssignmentsPage: React.FC = () => {
                   </div>
                 </div>
 
-                <div className="pl-7 pr-2 flex items-center justify-between gap-3">
+                <div className="pl-7 pr-2">
                   <button
                     type="button"
-                    onClick={() => handleEdit(asg)}
+                    onClick={() => openPage(asg)}
                     className="text-left text-xs cursor-pointer min-h-[44px] flex items-center min-w-0"
                   >
-                    {asg.notes ? (
+                    {preview ? (
                       <>
-                        <span className="line-clamp-2 whitespace-pre-wrap text-zinc-700 dark:text-zinc-300">{asg.notes}</span>
-                        <span className="sr-only"> (edit note for {asg.title})</span>
+                        <span className="line-clamp-2 whitespace-pre-wrap text-zinc-700 dark:text-zinc-300">{preview}</span>
+                        <span className="sr-only"> (open notes for {asg.title})</span>
                       </>
                     ) : (
                       <>
-                        <span className="text-zinc-600 dark:text-zinc-400 underline-offset-2 hover:underline">Add a note</span>
+                        <span className="text-zinc-600 dark:text-zinc-400 underline-offset-2 hover:underline">Add notes</span>
                         <span className="sr-only"> to {asg.title}</span>
                       </>
                     )}
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => setWriting(asg)}
-                    aria-label={`Write for "${asg.title}"`}
-                    className="shrink-0 inline-flex items-center gap-1.5 min-h-[44px] px-2 rounded text-xs text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer"
-                  >
-                    <PenLine className="h-3.5 w-3.5" aria-hidden="true" />
-                    Write
-                  </button>
                 </div>
 
                 {(effectiveSubtasks.length > 0 || addingFor === asg.id) && (
-                  <div className="pl-7 pr-2 pt-2 border-t border-zinc-100 dark:border-zinc-800/60 space-y-1.5">
+                  <details open={addingFor === asg.id || undefined} className="pl-7 pr-2 border-t border-zinc-100 dark:border-zinc-800/60">
+                    <summary className="min-h-[44px] md:min-h-0 md:py-2 flex items-center cursor-pointer text-xs text-zinc-600 dark:text-zinc-400">
+                      {effectiveSubtasks.length > 0 ? `Checklist · ${effectiveSubtasks.filter((st) => st.completed).length} of ${effectiveSubtasks.length} done` : 'Checklist'}
+                    </summary>
+                    <div className="space-y-1.5 pb-2">
                     {effectiveSubtasks.length > 0 && (
                       <>
-                        <div className="text-xs text-zinc-600 dark:text-zinc-400">
-                          Checklist · {effectiveSubtasks.filter((st) => st.completed).length} of {effectiveSubtasks.length} done. Progress is worked out from these.
-                        </div>
+                        <div className="text-xs text-zinc-600 dark:text-zinc-400">Progress is worked out from these.</div>
                         <ul className="grid grid-cols-1 sm:grid-cols-3 gap-1">
                           {effectiveSubtasks.map((st) => (
                             <li key={st.id}>
@@ -396,7 +526,8 @@ export const AssignmentsPage: React.FC = () => {
                         className="min-h-[44px] md:min-h-0 w-full max-w-sm px-2.5 py-1.5 text-sm rounded border border-zinc-200 dark:border-zinc-800 bg-zinc-50/50 dark:bg-zinc-850 text-zinc-800 dark:text-zinc-200 placeholder:text-zinc-500 dark:placeholder:text-zinc-400 focus:outline-none focus:ring-1 focus:ring-blue-500"
                       />
                     )}
-                  </div>
+                    </div>
+                  </details>
                 )}
                 {!isCompleted && effectiveSubtasks.length === 0 && addingFor !== asg.id && (
                   <div className="pl-7">
@@ -410,6 +541,9 @@ export const AssignmentsPage: React.FC = () => {
                   </div>
                 )}
               </div>
+              {selected && <SelectCheck label={`Select assignment ${asg.title}`} checked={selected.has(asg.id)} onChange={() => toggleSelected(asg.id)} corner="left" />}
+              </div>
+              </React.Fragment>
             );
           })
         )}
@@ -445,17 +579,42 @@ export const AssignmentsPage: React.FC = () => {
         )}
       </div>
 
-      {justDeleted && (
+      {justDone.length > 0 && (
         <div
           role="status"
           className="sf-enter fixed left-1/2 -translate-x-1/2 bottom-20 md:bottom-6 z-40 flex items-center gap-4 rounded-lg bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 px-4 py-2.5 text-sm shadow-lg max-w-[calc(100vw-2rem)]"
         >
-          <span className="truncate">Deleted “{justDeleted.title}”</span>
+          <span className="truncate">Marked {plural(justDone.length, 'assignment')} done</span>
           <button
             type="button"
             onClick={() => {
-              restoreAssignment(justDeleted);
-              setJustDeleted(null);
+              // Only ones still done are put back (a student may have un-ticked one in the meantime). Without a checklist the status
+              // decides progress, so the old status is exact; with one, un-ticking recalculates from the checklist, as it always does.
+              const done = new Set(assignments.filter((a) => a.status === 'completed').map((a) => a.id));
+              for (const a of justDone.filter((x) => done.has(x.id))) {
+                if (a.subtasks?.length) toggleAssignmentComplete(a.id);
+                else updateAssignment(a.id, { status: a.status });
+              }
+              setJustDone([]);
+            }}
+            className="min-h-[44px] px-2 font-semibold underline underline-offset-2 cursor-pointer shrink-0"
+          >
+            Undo
+          </button>
+        </div>
+      )}
+
+      {justDeleted.length > 0 && (
+        <div
+          role="status"
+          className="sf-enter fixed left-1/2 -translate-x-1/2 bottom-20 md:bottom-6 z-40 flex items-center gap-4 rounded-lg bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 px-4 py-2.5 text-sm shadow-lg max-w-[calc(100vw-2rem)]"
+        >
+          <span className="truncate">{justDeleted.length === 1 ? `Deleted “${justDeleted[0]!.title}”` : `Deleted ${plural(justDeleted.length, 'assignment')}`}</span>
+          <button
+            type="button"
+            onClick={() => {
+              justDeleted.forEach(restoreAssignment);
+              setJustDeleted([]);
             }}
             className="min-h-[44px] px-2 font-semibold underline underline-offset-2 cursor-pointer shrink-0"
           >
@@ -466,11 +625,13 @@ export const AssignmentsPage: React.FC = () => {
 
       <AssignmentModal
         isOpen={modalOpen}
-        onClose={() => setModalOpen(false)}
+        onClose={() => {
+          setModalOpen(false);
+          setNewTitle(undefined);
+        }}
         assignmentToEdit={editingAssignment}
+        initialTitle={newTitle}
       />
-
-      {writing && <WritingSpace assignment={writing} onClose={() => setWriting(null)} />}
     </div>
   );
 };

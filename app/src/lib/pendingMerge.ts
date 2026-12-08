@@ -1,4 +1,4 @@
-import type { Assignment, CourseGrade, Note, StudySession } from '../types';
+import type { Assignment, CourseGrade, Draft, Note, Period, StudySession } from '../types';
 
 /**
  * When a guest signs in to a Google account that already exists, the guest's records are copied into
@@ -14,6 +14,9 @@ export interface PendingMerge {
   sessions: StudySession[];
   grades: CourseGrade[];
   notes?: Note[];
+  drafts?: Draft[];
+  archived?: { assignments: Assignment[]; sessions: StudySession[]; grades: CourseGrade[]; notes: Note[] };
+  periods?: Period[];
 }
 
 export function savePendingMerge(pending: PendingMerge): void {
@@ -39,7 +42,15 @@ export function readPendingMerge(uid: string): PendingMerge | null {
       assignments: Array.isArray(pending.assignments) ? pending.assignments : [],
       sessions: Array.isArray(pending.sessions) ? pending.sessions : [],
       grades: Array.isArray(pending.grades) ? pending.grades : [],
-      notes: Array.isArray(pending.notes) ? pending.notes : []
+      notes: Array.isArray(pending.notes) ? pending.notes : [],
+      drafts: Array.isArray(pending.drafts) ? pending.drafts : [],
+      archived: {
+        assignments: pending.archived?.assignments ?? [],
+        sessions: pending.archived?.sessions ?? [],
+        grades: pending.archived?.grades ?? [],
+        notes: pending.archived?.notes ?? []
+      },
+      periods: Array.isArray(pending.periods) ? pending.periods : []
     };
   } catch {
     return null;

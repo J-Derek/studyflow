@@ -1,64 +1,63 @@
-import React from 'react';
-import { ASSIGNMENT_KINDS, CLASS_TYPE_META, KIND_META } from '../utils/kinds';
-import { KindBadge } from './KindBadge';
+import React, { useState } from 'react';
+import { hintDone, markHintDone, KEY_SEEN_KEY } from '../utils/calendarHints';
+import { ASSIGNMENT_KINDS, CLASS_TYPE_META, DONE_DOT, KIND_META } from '../utils/kinds';
 
 /**
- * A key for anything on the screen that is not obvious. Closed by default so it does not crowd the page; the summary is a full-size
- * tap target. Which sections show depends on the page.
+ * The colour key: one plain style (a dot and its word) in two labelled groups. Classes are round dots, deadlines are square dots, and a
+ * finished deadline is grey. Each item keeps its longer meaning as a tooltip. Which groups show depends on the view.
+ * It is open for a new student, and stays folded behind its "Key" toggle once they have closed it.
  */
-export const Legend: React.FC<{ show: ('kinds' | 'classTypes' | 'priority' | 'progress' | 'month')[] }> = ({ show }) => (
-  <details data-testid="legend" className="rounded-lg border border-zinc-200/80 dark:border-zinc-800/80 bg-surface-light dark:bg-surface-dark text-xs">
-    <summary className="flex items-center min-h-[44px] px-3 cursor-pointer font-medium text-zinc-700 dark:text-zinc-300">What do the labels mean?</summary>
-    <div className="px-3 pb-3 space-y-3 text-zinc-700 dark:text-zinc-300">
-      {show.includes('kinds') && (
-        <div>
-          <p className="font-semibold mb-1">Kinds of deadline</p>
-          <ul className="space-y-1">
-            {ASSIGNMENT_KINDS.map((k) => (
-              <li key={k} className="flex items-center gap-2">
-                <KindBadge kind={k} />
-                <span className="text-zinc-600 dark:text-zinc-400">{KIND_META[k].hint}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-      {show.includes('classTypes') && (
-        <div>
-          <p className="font-semibold mb-1">Class colours</p>
-          <ul className="grid grid-cols-2 sm:grid-cols-5 gap-1.5">
-            {(Object.keys(CLASS_TYPE_META) as (keyof typeof CLASS_TYPE_META)[]).map((t) => (
-              <li key={t} className="flex items-center gap-1.5">
-                <span aria-hidden="true" className={`h-3 w-3 rounded-sm ${CLASS_TYPE_META[t].swatch}`} />
-                {CLASS_TYPE_META[t].label}
-              </li>
-            ))}
-          </ul>
-          <p className="mt-1 text-zinc-600 dark:text-zinc-400">An amber outline and a clash warning on a block mean two classes overlap in time.</p>
-        </div>
-      )}
-      {show.includes('month') && (
-        <div>
-          <p className="font-semibold mb-1">Month view</p>
-          <p className="text-zinc-600 dark:text-zinc-400">
-            A blue dot and a number: classes that day. A square and a number: deadlines due that day (red while something is still to do, green when all are done). Tap a day to see it.
-          </p>
-        </div>
-      )}
-      {show.includes('priority') && (
-        <div>
-          <p className="font-semibold mb-1">Priority</p>
-          <p className="text-zinc-600 dark:text-zinc-400">High, medium or low is shown as a word. It is a label you can filter by; it does not change the order or the reminders.</p>
-        </div>
-      )}
-      {show.includes('progress') && (
-        <div>
-          <p className="font-semibold mb-1">Progress</p>
-          <p className="text-zinc-600 dark:text-zinc-400">
-            With a checklist, progress is worked out from the items you tick and reaches 100% only when all are ticked. Without one, you set it yourself when you edit.
-          </p>
-        </div>
-      )}
+export const Legend: React.FC<{ show: ('kinds' | 'classTypes' | 'month')[] }> = ({ show }) => {
+  const [open, setOpen] = useState(() => !hintDone(KEY_SEEN_KEY));
+  return (
+  <details
+    open={open}
+    onToggle={(e) => {
+      const isOpen = e.currentTarget.open;
+      setOpen(isOpen);
+      if (!isOpen) markHintDone(KEY_SEEN_KEY);
+    }}
+    data-testid="legend"
+    role="group"
+    aria-label="Colour key"
+    className="rounded-lg border border-zinc-200/80 dark:border-zinc-800/80 bg-surface-light dark:bg-surface-dark px-3 py-0 open:py-2 text-xs text-zinc-700 dark:text-zinc-300 space-y-1"
+  >
+    <summary className="font-semibold cursor-pointer min-h-[44px] flex items-center">Key</summary>
+    {show.includes('classTypes') && (
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <span className="font-semibold w-16 shrink-0">Classes</span>
+        <ul aria-label="Class colours" className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          {(Object.keys(CLASS_TYPE_META) as (keyof typeof CLASS_TYPE_META)[]).map((t) => (
+            <li key={t} className="flex items-center gap-1.5">
+              <span aria-hidden="true" className={`h-2.5 w-2.5 rounded-full ${CLASS_TYPE_META[t].swatch}`} />
+              {CLASS_TYPE_META[t].label}
+            </li>
+          ))}
+        </ul>
+      </div>
+    )}
+    <div className="flex items-center gap-1.5">
+      <span className="font-semibold w-16 shrink-0">Holidays</span>
+      <span aria-hidden="true" className="h-0.5 w-3 rounded-full bg-zinc-500 dark:bg-zinc-400" />
+      Public holiday
     </div>
+    {show.includes('kinds') && (
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <span className="font-semibold w-16 shrink-0">Deadlines</span>
+        <ul aria-label="Kinds of deadline" className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          {ASSIGNMENT_KINDS.map((k) => (
+            <li key={k} title={KIND_META[k].hint} className="flex items-center gap-1.5">
+              <span aria-hidden="true" className={`h-2.5 w-2.5 rounded-[3px] ${KIND_META[k].dot}`} />
+              {KIND_META[k].label}
+            </li>
+          ))}
+          <li title="A finished deadline is grey" className="flex items-center gap-1.5 text-zinc-600 dark:text-zinc-400">
+            <span aria-hidden="true" className={`h-2.5 w-2.5 rounded-[3px] ${DONE_DOT}`} />
+            <span className="line-through">Done</span>
+          </li>
+        </ul>
+      </div>
+    )}
   </details>
-);
+  );
+};

@@ -20,6 +20,6 @@ The same as from everyone, and no more: the name, email and picture from their G
 
 ## Why we ask only for an age band
 
-We want to know enough to treat young users carefully without collecting more personal information. The age question is a self-declaration: it is a protection for honest users, not a check.
+We want to know enough to treat young users carefully without collecting more personal information. The student chooses the age band, and we do not check it. It protects honest users; it is not a check.
 
 See also [Privacy](/privacy).

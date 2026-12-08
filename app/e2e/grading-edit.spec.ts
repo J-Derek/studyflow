@@ -16,8 +16,9 @@ test('a student can change assessment names and weights, add and remove them', a
     })
   );
 
+  await page.locator('[data-course="LAW 101"]').click();
   // a score entered first must survive the edit
-  await page.getByLabel('Score for Midterm exam, percent').fill('80');
+  await page.getByLabel('Marks for Midterm exam, out of 30').fill('24');
 
   await page.getByRole('button', { name: 'Edit grading' }).click();
   await page.getByLabel('Name of assessment 1').fill('CAT 1');
@@ -42,13 +43,14 @@ test('a student can change assessment names and weights, add and remove them', a
   // shown in the course card, with the earlier score kept
   await expect(page.getByText('CAT 1', { exact: true })).toBeVisible();
   await expect(page.getByText('(15%)').first()).toBeVisible();
-  await expect(page.getByLabel('Score for CAT 1, percent')).toHaveValue('80');
-  await expect(page.getByLabel('Score for CAT 2, percent')).toBeVisible();
+  await expect(page.getByLabel('Marks for CAT 1, out of 15')).toHaveValue('12');
+  await expect(page.getByLabel('Marks for CAT 2, out of 15')).toBeVisible();
 
   // and it is still there after a reload
   await page.reload();
-  await expect(page.getByLabel('Score for CAT 1, percent')).toHaveValue('80');
-  await expect(page.getByLabel('Score for Practical, percent')).toBeVisible();
+  await page.locator('[data-course="LAW 101"]').click();
+  await expect(page.getByLabel('Marks for CAT 1, out of 15')).toHaveValue('12');
+  await expect(page.getByLabel('Marks for Practical, out of 30')).toBeVisible();
 });
 
 test('cancelling the edit changes nothing', async ({ page }) => {
@@ -60,12 +62,13 @@ test('cancelling the edit changes nothing', async ({ page }) => {
       assessments: [{ id: 'b1', name: 'Exam', weight: 100 }]
     })
   );
+  await page.locator('[data-course="MTH 201"]').click();
   await page.getByRole('button', { name: 'Edit grading' }).click();
   await page.getByLabel('Name of assessment 1').fill('Something else');
   // the last assessment cannot be removed
   await expect(page.getByRole('button', { name: /Remove assessment 1/ })).toBeDisabled();
   await page.getByRole('button', { name: 'Cancel' }).click();
-  await expect(page.getByLabel('Score for Exam, percent')).toBeVisible();
+  await expect(page.getByLabel('Marks for Exam, out of 100')).toBeVisible();
 });
 
 test('removing a scored assessment asks first, and all-zero weights cannot be saved', async ({ page }) => {
@@ -80,12 +83,13 @@ test('removing a scored assessment asks first, and all-zero weights cannot be sa
       ]
     })
   );
+  await page.locator('[data-course="CHE 110"]').click();
   await page.getByRole('button', { name: 'Edit grading' }).click();
-  await expect(page.getByText('Your score: 78%')).toBeVisible();
+  await expect(page.getByText('Your score: 31.2 / 40')).toBeVisible();
 
   // first press only asks; the score is still there
   await page.getByRole('button', { name: /^Remove assessment 1/ }).click();
-  await expect(page.getByText(/Press remove again to delete this assessment and its score \(78%\)/)).toBeVisible();
+  await expect(page.getByText(/Press remove again to delete this assessment and its score \(31\.2 \/ 40\)/)).toBeVisible();
   await expect(page.getByLabel('Name of assessment 1')).toHaveValue('CAT 1');
 
   // all weights at zero cannot be saved

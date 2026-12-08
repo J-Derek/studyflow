@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import type { Assessment, CourseGrade } from '../types';
 import { clampWeight, MAX_ASSESSMENTS, MAX_ASSESSMENT_NAME, totalWeight } from '../utils/assessments';
+import { formatMarks, percentToMarks } from '../utils/marks';
 
 interface DraftRow {
   id: string;
@@ -35,6 +36,8 @@ export const GradingEditor: React.FC<GradingEditorProps> = ({ course, onSave, on
   // A row that has a score asks for a second click before it is removed, so a score is never lost by accident.
   const [confirmId, setConfirmId] = useState<string | null>(null);
   const scoreOf = (id: string) => course.assessments.find((a) => a.id === id)?.score;
+  // Marks out of the weight being typed in this row (the stored score is a percentage)
+  const scoreMarks = (r: DraftRow) => `${formatMarks(percentToMarks(scoreOf(r.id) ?? 0, Number(r.weight) || 0))} / ${formatMarks(Number(r.weight) || 0)}`;
   const total = totalWeight(asAssessments());
   const update = (id: string, patch: Partial<DraftRow>) => setRows((rs) => rs.map((r) => (r.id === id ? { ...r, ...patch } : r)));
 
@@ -78,14 +81,14 @@ export const GradingEditor: React.FC<GradingEditorProps> = ({ course, onSave, on
                 setRows((rs) => rs.filter((x) => x.id !== r.id));
               }}
               aria-label={`${confirmId === r.id ? 'Confirm: remove' : 'Remove'} assessment ${i + 1}${r.name.trim() ? `, ${r.name.trim()}` : ''}${confirmId === r.id ? ' and its score' : ''}`}
-              className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg text-zinc-600 dark:text-zinc-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-zinc-600 cursor-pointer"
+              className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg text-zinc-600 dark:text-zinc-400 hover:text-rose-700 dark:hover:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/30 disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-zinc-600 cursor-pointer"
             >
               <Trash2 className="h-4 w-4" aria-hidden="true" />
             </button>
           </div>
           {scoreOf(r.id) !== undefined && (
             <p className={`text-xs ${confirmId === r.id ? 'text-rose-700 dark:text-rose-300' : 'text-zinc-600 dark:text-zinc-400'}`}>
-              {confirmId === r.id ? `Press remove again to delete this assessment and its score (${scoreOf(r.id)}%).` : `Your score: ${scoreOf(r.id)}%`}
+              {confirmId === r.id ? `Press remove again to delete this assessment and its score (${scoreMarks(r)}).` : `Your score: ${scoreMarks(r)}`}
             </p>
           )}
           </div>

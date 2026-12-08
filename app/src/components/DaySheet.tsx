@@ -2,8 +2,9 @@ import React, { useId } from 'react';
 import { CalendarPlus, Clock, Plus, X } from 'lucide-react';
 import type { Assignment, StudySession } from '../types';
 import { useDialog } from '../lib/useDialog';
-import { CLASS_TYPE_META, kindOf } from '../utils/kinds';
+import { CLASS_TYPE_META, DONE_DOT, KIND_META, kindOf } from '../utils/kinds';
 import { spokenDate } from './MonthGrid';
+import { holidayOn } from '../utils/kenyaHolidays';
 import { KindBadge } from './KindBadge';
 
 interface DaySheetProps {
@@ -24,6 +25,7 @@ export const DaySheet: React.FC<DaySheetProps> = ({ date, classes, deadlines, on
   const dialogRef = useDialog(date !== null, onClose);
   if (!date) return null;
   const [y, m, d] = date.split('-').map(Number);
+  const holiday = holidayOn(date);
   const weekday = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
 
   const row = 'w-full min-h-[44px] flex items-center gap-2 px-3 py-2 rounded-lg border border-zinc-200 dark:border-zinc-700 text-left text-sm hover:bg-zinc-50 dark:hover:bg-zinc-800 cursor-pointer';
@@ -51,6 +53,8 @@ export const DaySheet: React.FC<DaySheetProps> = ({ date, classes, deadlines, on
           </button>
         </div>
 
+        {holiday && <p data-testid="day-holiday" className="text-sm text-zinc-700 dark:text-zinc-300">Public holiday: {holiday}</p>}
+
         <section aria-label="Deadlines" className="space-y-2">
           <h3 className="text-xs font-semibold text-zinc-600 dark:text-zinc-400">Deadlines</h3>
           {deadlines.length === 0 ? (
@@ -60,11 +64,12 @@ export const DaySheet: React.FC<DaySheetProps> = ({ date, classes, deadlines, on
               {deadlines.map((a) => (
                 <li key={a.id}>
                   <button type="button" className={row} onClick={() => onEditDeadline(a)}>
+                    <span aria-hidden="true" className={`h-2.5 w-2.5 rounded-[3px] shrink-0 ${a.status === 'completed' ? DONE_DOT : KIND_META[kindOf(a)].dot}`} />
                     <span className={`flex-1 min-w-0 [overflow-wrap:anywhere] ${a.status === 'completed' ? 'line-through text-zinc-600 dark:text-zinc-400' : 'text-zinc-900 dark:text-zinc-100'}`}>
                       {a.title}
                       <span className="block text-xs text-zinc-600 dark:text-zinc-400 no-underline">{a.course.split('—')[0]!.trim()}{a.dueTime ? ` · ${a.dueTime}` : ''}{a.status === 'completed' ? ' · done' : ''}</span>
                     </span>
-                    {kindOf(a) !== 'assignment' && <KindBadge kind={kindOf(a)} />}
+                    {kindOf(a) !== 'assignment' && a.status !== 'completed' && <KindBadge kind={kindOf(a)} />}
                   </button>
                 </li>
               ))}
@@ -91,7 +96,7 @@ export const DaySheet: React.FC<DaySheetProps> = ({ date, classes, deadlines, on
                         {c.startTime} - {c.endTime} · {CLASS_TYPE_META[c.type]?.label ?? c.type}
                       </span>
                     </span>
-                    <span aria-hidden="true" className={`h-3 w-3 rounded-sm shrink-0 ${CLASS_TYPE_META[c.type]?.swatch ?? 'bg-zinc-400'}`} />
+                    <span aria-hidden="true" className={`h-2.5 w-2.5 rounded-full shrink-0 ${CLASS_TYPE_META[c.type]?.swatch ?? 'bg-zinc-400'}`} />
                   </button>
                 </li>
               ))}

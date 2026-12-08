@@ -1,4 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
+import { chooseNewCourse } from './coursePicker';
 import { expect, test, type Page } from '@playwright/test';
 
 type S = {
@@ -24,7 +25,7 @@ test('a student can write, read, edit, pin, search, delete and undo notes', asyn
   const dialog = page.getByRole('dialog');
   await expect(dialog.getByRole('button', { name: 'Save note' })).toBeDisabled(); // nothing written yet
   await dialog.getByLabel('Title').fill('Week 3: contract law');
-  await dialog.getByLabel('Course (optional)').fill('LAW 101');
+  await chooseNewCourse(page, dialog, 'LAW 101');
   await dialog.getByLabel('Note').fill('Offer, acceptance, consideration.\nSlides: https://example.com/week3.pdf.');
   await dialog.getByRole('button', { name: 'Save note' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -45,6 +46,7 @@ test('a student can write, read, edit, pin, search, delete and undo notes', asyn
   await page.getByRole('dialog').getByLabel('Title').fill('Week 3: contracts');
   await page.getByRole('dialog').getByRole('button', { name: 'Save note' }).click();
   await expect(page.getByRole('button', { name: /Week 3: contracts/ }).first()).toBeVisible();
+  await page.getByRole('dialog').getByRole('button', { name: 'Back', exact: true }).click();
 
   // a second note, then pinning moves it to the top
   await page.getByRole('button', { name: 'New note' }).click();
@@ -52,7 +54,9 @@ test('a student can write, read, edit, pin, search, delete and undo notes', asyn
   await page.getByRole('dialog').getByLabel('Note').fill('Past papers are on the portal.');
   await page.getByRole('dialog').getByRole('button', { name: 'Save note' }).click();
   const firstCardTitle = () => page.locator('ul li').first().innerText();
-  expect(await firstCardTitle()).toContain('Exam tips'); // newest first
+  // grouped by course: the LAW 101 note under LAW 101, the one with no course under Other (newest first within each)
+  await expect(page.getByRole('region', { name: 'LAW 101' })).toContainText('Week 3: contracts');
+  await expect(page.getByRole('region', { name: 'Other' })).toContainText('Exam tips');
   await page.getByRole('button', { name: /Pin note Week 3: contracts/ }).click();
   await expect(page.getByRole('button', { name: /Unpin note Week 3: contracts/ })).toHaveAttribute('aria-pressed', 'true');
   expect(await firstCardTitle()).toContain('Week 3: contracts');

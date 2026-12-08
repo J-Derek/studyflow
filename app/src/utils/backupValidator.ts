@@ -97,6 +97,12 @@ function isValidAssignment(item: unknown): item is Assignment {
   if (!VALID_PRIORITIES.has(a.priority as Priority)) return false;
   if (!VALID_STATUSES.has(a.status as AssignmentStatus)) return false;
   if (a.kind !== undefined && !isAssignmentKind(a.kind)) return false;
+  if (a.repeat !== undefined) {
+    const r = a.repeat as Record<string, unknown> | null;
+    if (!r || typeof r !== 'object' || Array.isArray(r) || r.every !== 'week') return false;
+    if (r.until !== undefined && (typeof r.until !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(r.until))) return false;
+  }
+  if (a.repeatOf !== undefined && (typeof a.repeatOf !== 'string' || a.repeatOf.length === 0 || a.repeatOf.length > 100)) return false;
   if (typeof a.progress !== 'number' || a.progress < 0 || a.progress > 100 || Number.isNaN(a.progress)) return false;
   if (a.status === 'completed' && a.progress !== 100) return false;
   if (a.notes !== undefined && (typeof a.notes !== 'string' || a.notes.length > 5000)) return false;
@@ -128,6 +134,7 @@ function isValidSession(item: unknown): item is StudySession {
   if (typeof s.startTime !== 'string' || !TIME_RE.test(s.startTime)) return false;
   if (typeof s.endTime !== 'string' || !TIME_RE.test(s.endTime)) return false;
   if (!['lecture', 'lab', 'study', 'review', 'exam'].includes(s.type as string)) return false;
+  if (s.date !== undefined && (typeof s.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(s.date))) return false;
 
   return true;
 }
@@ -179,6 +186,8 @@ function cleanAssignment(a: Assignment): Assignment {
     ...(isAssignmentKind(a.kind) && a.kind !== 'assignment' ? { kind: a.kind } : {}),
     progress: a.progress,
     ...(a.notes !== undefined ? { notes: a.notes } : {}),
+    ...(a.repeat ? { repeat: { every: 'week' as const, ...(a.repeat.until ? { until: a.repeat.until } : {}) } } : {}),
+    ...(a.repeatOf ? { repeatOf: a.repeatOf } : {}),
     ...(a.subtasks !== undefined
       ? { subtasks: a.subtasks.map((t) => ({ id: t.id, title: t.title.trim().slice(0, LIMITS.subtaskTitle), completed: t.completed })) }
       : {}),
@@ -197,6 +206,7 @@ function cleanSession(x: StudySession): StudySession {
     startTime: x.startTime,
     endTime: x.endTime,
     type: x.type,
+    ...(x.date ? { date: x.date } : {}),
     ...(typeof x.color === 'string' ? { color: x.color.slice(0, 50) } : {}),
     ...archivedTag(x.archivedPeriod)
   };

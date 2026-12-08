@@ -38,6 +38,7 @@ test('dark mode survives signing out and signing back in', async ({ page }) => {
   // sign out from the account menu: the app reloads into a fresh guest session, still dark
   await page.getByRole('button', { name: 'Account menu' }).first().click();
   await page.getByRole('dialog', { name: 'Account' }).getByRole('button', { name: 'Sign out', exact: true }).click();
+  await page.getByRole('alertdialog', { name: 'Sign out?' }).getByRole('button', { name: 'Sign out', exact: true }).click();
   await page.waitForFunction(() => {
     const s = (window as unknown as Partial<W>).__store?.getState();
     return !!s && !!s.userId && s.isAnonymous === true;
@@ -59,14 +60,14 @@ test('dark mode survives signing out and signing back in', async ({ page }) => {
 test('"Device" follows the phone or laptop setting, live, and is remembered', async ({ browser }) => {
   const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, colorScheme: 'dark' });
   const page = await context.newPage();
-  await page.goto('/');
+  await page.goto('/settings');
   await ready(page);
 
   // until the student chooses, the app stays light, as before
   await expect(page.locator('html')).not.toHaveClass(/dark/);
 
-  await page.getByRole('button', { name: 'Device' }).click();
-  await expect(page.getByRole('button', { name: 'Device' })).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: /^Device / }).click();
+  await expect(page.getByRole('button', { name: /^Device / })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('html')).toHaveClass(/dark/); // the device is dark
 
   // the device switches to light: the app follows without a reload
@@ -78,26 +79,26 @@ test('"Device" follows the phone or laptop setting, live, and is remembered', as
   // remembered after a reload
   await page.reload();
   await ready(page);
-  await expect(page.getByRole('button', { name: 'Device' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: /^Device / })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('html')).toHaveClass(/dark/);
 
   // choosing Light by hand stops following the device
-  await page.getByRole('button', { name: 'Light', exact: true }).click();
+  await page.getByRole('button', { name: /^Light / }).click();
   await page.emulateMedia({ colorScheme: 'light' });
   await page.emulateMedia({ colorScheme: 'dark' });
   await expect(page.locator('html')).not.toHaveClass(/dark/);
   await context.close();
 });
 
-test('on a phone, "Match my device" is in the profile dialog', async ({ browser }) => {
+test('on a phone, Settings is in the profile dialog and has "Device"', async ({ browser }) => {
   const context = await browser.newContext({ viewport: { width: 375, height: 800 }, colorScheme: 'dark' });
   const page = await context.newPage();
   await page.goto('/');
   await ready(page);
   await page.getByRole('button', { name: 'Edit profile' }).first().click();
-  const dialog = page.getByRole('dialog');
-  await dialog.getByRole('button', { name: 'Match my device' }).click();
-  await expect(dialog.getByRole('button', { name: 'Matching my device' })).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('dialog').getByRole('button', { name: 'Settings' }).click();
+  await page.getByRole('button', { name: /^Device / }).click();
+  await expect(page.getByRole('button', { name: /^Device / })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('html')).toHaveClass(/dark/);
   await context.close();
 });

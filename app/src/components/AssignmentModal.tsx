@@ -1,12 +1,20 @@
 import { useDialog } from '../lib/useDialog';
+import { CoursePicker } from './CoursePicker';
 import { KindPicker } from './KindPicker';
 import { kindOf } from '../utils/kinds';
+import { RepeatToggle } from './RepeatToggle';
 import { progressInfo } from '../utils/progress';
-import { celebrate } from './CelebrateBurst';
-import React, { useState } from 'react';
+import React, { useId, useState } from 'react';
 import { X, Calendar, Clock, BookOpen, AlertCircle } from 'lucide-react';
 import { useStudyFlowStore } from '../store/studyFlowStore';
-import type { Priority, Assignment, AssignmentKind } from '../types';
+import type { Priority, Assignment, AssignmentKind, Repeat } from '../types';
+
+/** The status a student picks for an unfinished item without a checklist. Done is the circle on the list (it celebrates). */
+type OpenStatus = 'pending' | 'in_progress';
+const OPEN_STATUSES: { value: OpenStatus; label: string }[] = [
+  { value: 'pending', label: 'Not started' },
+  { value: 'in_progress', label: 'In progress' }
+];
 import { DATE_MAX, DATE_MIN, LIMITS, isDateInRange, localDateISO } from '../utils/limits';
 
 interface AssignmentModalProps {
@@ -15,41 +23,48 @@ interface AssignmentModalProps {
   assignmentToEdit?: Assignment | null;
   /** For a new item: the due date to start with (for example the day tapped on the calendar). */
   initialDueDate?: string;
+  /** For a new item: the title to start with (for example what the student searched for and did not find). */
+  initialTitle?: string;
+  /** For a new item: the course to start with (for example the course page it was added from). */
+  initialCourse?: string;
 }
 
-export const AssignmentModal: React.FC<AssignmentModalProps> = ({ isOpen, onClose, assignmentToEdit, initialDueDate }) => {
+export const AssignmentModal: React.FC<AssignmentModalProps> = ({ isOpen, onClose, assignmentToEdit, initialDueDate, initialTitle, initialCourse }) => {
   const { addAssignment, updateAssignment } = useStudyFlowStore();
 
   const [title, setTitle] = useState('');
   const [course, setCourse] = useState('');
+  const [titleMissing, setTitleMissing] = useState(false);
   const [dueDate, setDueDate] = useState(localDateISO());
   const [dueTime, setDueTime] = useState('23:59');
   const [priority, setPriority] = useState<Priority>('medium');
-  const [notes, setNotes] = useState('');
-  const [progress, setProgress] = useState(0);
+  const [status, setStatus] = useState<OpenStatus>('pending');
+  const statusName = useId();
   const [kind, setKind] = useState<AssignmentKind>('assignment');
+  const [repeat, setRepeat] = useState<Repeat | undefined>(undefined);
 
   React.useEffect(() => {
+    setTitleMissing(false);
     if (assignmentToEdit) {
       setTitle(assignmentToEdit.title);
       setCourse(assignmentToEdit.course);
       setDueDate(assignmentToEdit.dueDate);
       setDueTime(assignmentToEdit.dueTime || '23:59');
       setPriority(assignmentToEdit.priority);
-      setNotes(assignmentToEdit.notes || '');
-      setProgress(assignmentToEdit.progress);
+      setStatus(assignmentToEdit.status === 'in_progress' ? 'in_progress' : 'pending');
       setKind(kindOf(assignmentToEdit));
+      setRepeat(assignmentToEdit.repeat);
     } else {
-      setTitle('');
-      setCourse('');
+      setTitle(initialTitle ?? '');
+      setCourse(initialCourse ?? '');
       setDueDate(initialDueDate && isDateInRange(initialDueDate) ? initialDueDate : localDateISO());
       setDueTime('23:59');
       setPriority('medium');
-      setNotes('');
-      setProgress(0);
+      setStatus('pending');
       setKind('assignment');
+      setRepeat(undefined);
     }
-  }, [assignmentToEdit, isOpen, initialDueDate]);
+  }, [assignmentToEdit, isOpen, initialDueDate, initialTitle, initialCourse]);
 
   const dialogRef = useDialog(isOpen, onClose);
 
@@ -57,33 +72,39 @@ export const AssignmentModal: React.FC<AssignmentModalProps> = ({ isOpen, onClos
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!title.trim() || !course.trim() || !isDateInRange(dueDate)) return;
+    if (!title.trim()) {
+      setTitleMissing(true);
+      return;
+    }
+    if (!isDateInRange(dueDate)) return;
 
     if (assignmentToEdit) {
       const hasChecklist = (assignmentToEdit.subtasks?.length ?? 0) > 0;
+      const isDone = assignmentToEdit.status === 'completed';
       updateAssignment(assignmentToEdit.id, {
         title: title.trim(),
-        course: course.trim(),
+        course: course.trim() || 'General',
         dueDate,
         dueTime,
         priority,
         kind,
-        notes,
-        // With a checklist the ticks decide progress, so the dialog does not send a number.
-        ...(hasChecklist ? {} : { progress })
+        repeat,
+        // Notes live on the assignment's own page; this dialog leaves them as they are.
+        // With a checklist the ticks decide progress. Without one the dialog sends the simple status (the store sets the progress that goes
+        // with it); a finished item stays finished until its circle on the list is un-ticked.
+        ...(hasChecklist || isDone ? {} : { status })
       });
-      if (!hasChecklist && progress === 100 && assignmentToEdit.status !== 'completed') celebrate(title.trim());
     } else {
       addAssignment({
         title: title.trim(),
-        course: course.trim(),
+        course: course.trim() || 'General',
         dueDate,
         dueTime,
         priority,
         kind,
+        ...(repeat ? { repeat } : {}),
         status: 'pending',
-        progress: 0,
-        notes
+        progress: 0
       });
     }
 
@@ -103,7 +124,7 @@ export const AssignmentModal: React.FC<AssignmentModalProps> = ({ isOpen, onClos
         <div className="flex items-center justify-between px-5 py-3.5 border-b border-zinc-100 dark:border-zinc-800">
           <div>
             <h2 id="assignment-modal-title" className="font-semibold text-zinc-900 dark:text-zinc-100 text-sm">
-              {assignmentToEdit ? 'Edit Assignment' : 'New assignment'}
+              {assignmentToEdit ? 'Edit assignment' : 'New assignment'}
             </h2>
             <p className="text-xs text-zinc-600 dark:text-zinc-400">Add the title, course and due date</p>
           </div>
@@ -111,43 +132,44 @@ export const AssignmentModal: React.FC<AssignmentModalProps> = ({ isOpen, onClos
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="p-2 rounded text-zinc-600 dark:text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors"
+            className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] -my-2 -mr-2 md:min-h-0 md:min-w-0 md:my-0 md:mr-0 p-2 rounded text-zinc-600 dark:text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-300 transition-colors"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
         {/* Form */}
-        <form onSubmit={handleSubmit} className="p-5 space-y-3.5">
+        <form onSubmit={handleSubmit} noValidate className="p-5 space-y-3.5">
           <div>
             <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1">
               Assignment title
             </label>
             <input
               type="text"
-              required
+              aria-required="true"
+              aria-invalid={titleMissing || undefined}
+              aria-describedby={titleMissing ? 'assignment-title-error' : undefined}
               maxLength={LIMITS.assignmentTitle}
               placeholder="e.g. Problem Set 2"
               value={title}
-              onChange={(e) => setTitle(e.target.value)}
+              onChange={(e) => {
+                setTitle(e.target.value);
+                if (e.target.value.trim()) setTitleMissing(false);
+              }}
               className="w-full px-3 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50/50 dark:bg-zinc-850 text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-500 dark:placeholder:text-zinc-400 text-xs focus:outline-none focus:ring-1 focus:ring-blue-500 transition-colors"
             />
+            {titleMissing && (
+              <p id="assignment-title-error" role="alert" className="mt-1 text-xs font-medium text-rose-700 dark:text-rose-300">
+                Give it a title so you can find it later.
+              </p>
+            )}
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1 flex items-center gap-1.5">
-              <BookOpen className="h-3 w-3 text-zinc-600 dark:text-zinc-400" /> Course
+            <label htmlFor="assignment-course" className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1 flex items-center gap-1.5">
+              <BookOpen className="h-3 w-3 text-zinc-600 dark:text-zinc-400" /> Course (optional)
             </label>
-            <input
-              type="text"
-              required
-              maxLength={LIMITS.assignmentCourse}
-              list="course-suggestions"
-              placeholder="e.g. CS 101 or Physics"
-              value={course}
-              onChange={(e) => setCourse(e.target.value)}
-              className="w-full px-3 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50/50 dark:bg-zinc-850 text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-500 dark:placeholder:text-zinc-400 text-xs tabular-nums focus:outline-none focus:ring-1 focus:ring-blue-500 transition-colors"
-            />
+            <CoursePicker id="assignment-course" value={course} onChange={setCourse} maxLength={LIMITS.assignmentCourse} className="w-full px-3 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50/50 dark:bg-zinc-850 text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-500 dark:placeholder:text-zinc-400 text-xs tabular-nums focus:outline-none focus:ring-1 focus:ring-blue-500 transition-colors" />
           </div>
 
           <div className="grid grid-cols-2 gap-3">
@@ -192,7 +214,7 @@ export const AssignmentModal: React.FC<AssignmentModalProps> = ({ isOpen, onClos
                     type="button"
                     key={p}
                     onClick={() => setPriority(p)}
-                    className={`py-1.5 rounded-md text-xs tabular-nums capitalize border transition-colors ${
+                    className={`min-h-[44px] md:min-h-0 py-1.5 rounded-md text-xs tabular-nums capitalize border transition-colors ${
                       isSelected
                         ? p === 'high'
                           ? 'bg-rose-50 dark:bg-rose-950/80 border-rose-300 dark:border-rose-800 text-rose-700 dark:text-rose-300 font-semibold'
@@ -211,6 +233,8 @@ export const AssignmentModal: React.FC<AssignmentModalProps> = ({ isOpen, onClos
 
           <KindPicker value={kind} onChange={setKind} />
 
+          <RepeatToggle value={repeat} onChange={setRepeat} />
+
           {assignmentToEdit && (assignmentToEdit.subtasks?.length ?? 0) > 0 && (
             <div data-testid="checklist-progress" className="rounded-lg bg-zinc-50 dark:bg-zinc-800/60 px-3 py-2 text-xs text-zinc-700 dark:text-zinc-300">
               <p className="font-medium tabular-nums">Progress {progressInfo(assignmentToEdit).progress}%</p>
@@ -218,53 +242,46 @@ export const AssignmentModal: React.FC<AssignmentModalProps> = ({ isOpen, onClos
             </div>
           )}
 
-          {assignmentToEdit && (assignmentToEdit.subtasks?.length ?? 0) === 0 && (
-            <div>
-              <div className="flex justify-between items-center mb-1">
-                <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 tabular-nums">
-                  Progress ({progress}%)
-                </label>
-              </div>
-              <input
-                type="range"
-                aria-label="Progress, percent"
-                min="0"
-                max="100"
-                step="5"
-                value={progress}
-                onChange={(e) => setProgress(Number(e.target.value))}
-                className="w-full accent-blue-600 h-1.5 bg-zinc-200 dark:bg-zinc-700 rounded-lg cursor-pointer"
-              />
-              <p className="mt-1 text-xs text-zinc-600 dark:text-zinc-400">Set by you. Add a checklist on the Assignments page and it will be worked out from the ticks instead.</p>
-            </div>
+          {assignmentToEdit && (assignmentToEdit.subtasks?.length ?? 0) === 0 && assignmentToEdit.status === 'completed' && (
+            <p data-testid="item-done" className="rounded-lg bg-zinc-50 dark:bg-zinc-800/60 px-3 py-2 text-xs text-zinc-700 dark:text-zinc-300">
+              Done. To reopen it, tap its circle on the list.
+            </p>
           )}
 
-          <div>
-            <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1">
-              Notes (optional)
-            </label>
-            <textarea
-              rows={4}
-              maxLength={LIMITS.assignmentNotes}
-              placeholder="What to include, page numbers, what the lecturer said…"
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              className="w-full px-3 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50/50 dark:bg-zinc-850 text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-500 dark:placeholder:text-zinc-400 text-xs focus:outline-none focus:ring-1 focus:ring-blue-500 transition resize-none"
-            />
-          </div>
+          {assignmentToEdit && (assignmentToEdit.subtasks?.length ?? 0) === 0 && assignmentToEdit.status !== 'completed' && (
+            <div>
+              <p id={`${statusName}-label`} className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1.5">
+                Status
+              </p>
+              <div role="radiogroup" aria-labelledby={`${statusName}-label`} className="flex flex-wrap gap-1.5">
+                {OPEN_STATUSES.map((s) => (
+                  <label
+                    key={s.value}
+                    className="inline-flex items-center justify-center min-h-[44px] px-3 rounded-lg border border-zinc-200 dark:border-zinc-700 text-xs font-medium text-zinc-700 dark:text-zinc-200 cursor-pointer hover:bg-zinc-50 dark:hover:bg-zinc-800 has-[:checked]:bg-zinc-900 has-[:checked]:text-white has-[:checked]:border-zinc-900 dark:has-[:checked]:bg-zinc-100 dark:has-[:checked]:text-zinc-900 dark:has-[:checked]:border-zinc-100 focus-within:ring-2 focus-within:ring-blue-500"
+                  >
+                    <input type="radio" name={statusName} value={s.value} checked={status === s.value} onChange={() => setStatus(s.value)} className="sr-only" />
+                    {s.label}
+                  </label>
+                ))}
+              </div>
+              <p className="mt-1.5 text-xs text-zinc-600 dark:text-zinc-400">
+                Tick its circle on the list when it is done. Add a checklist on the Assignments page and progress is worked out from the ticks.
+              </p>
+            </div>
+          )}
 
           {/* Modal Actions */}
           <div className="pt-2.5 flex items-center justify-end gap-2 border-t border-zinc-100 dark:border-zinc-800">
             <button
               type="button"
               onClick={onClose}
-              className="px-3 py-1.5 rounded-md text-xs font-medium text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition"
+              className="min-h-[44px] md:min-h-0 px-3 py-1.5 rounded-md text-xs font-medium text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition"
             >
               Cancel
             </button>
             <button
               type="submit"
-              className="px-3.5 py-1.5 rounded-md text-xs font-medium text-white bg-blue-600 hover:bg-blue-700 transition shadow-2xs"
+              className="min-h-[44px] md:min-h-0 px-3.5 py-1.5 rounded-md text-xs font-medium text-white bg-blue-600 hover:bg-blue-700 transition shadow-2xs"
             >
               {assignmentToEdit ? 'Save changes' : 'Add assignment'}
             </button>

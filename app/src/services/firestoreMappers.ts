@@ -1,10 +1,13 @@
-import type { Assignment, CourseGrade, Draft, Note, Period, StudySession, Subtask, UserPreferences } from '../types';
+import { isShareId } from '../utils/shareNote';
+import type { Assignment, AssignmentStatus, CourseGrade, Draft, Note, Period, StudySession, Subtask, UserPreferences } from '../types';
 import { isPeriodLabel } from '../utils/periods';
 import { isAssignmentKind } from '../utils/kinds';
+import { isGradingScale } from '../utils/gradingScale';
 import { sanitizeTimerPrefs, type TimerPrefs } from '../utils/devicePrefs';
 import type { AgeRecord } from '../utils/ageGate';
 import { clampScore } from '../utils/academicCalculations';
 import { clampWeight } from '../utils/assessments';
+import { LIMITS, clampText } from '../utils/limits';
 
 type Doc = Record<string, unknown>;
 
@@ -29,6 +32,8 @@ export function assignmentToDoc(a: Assignment): Doc {
   // 'assignment' is what a missing kind means, so only the other kinds are stored (older app versions never see an unknown key).
   if (isAssignmentKind(a.kind) && a.kind !== 'assignment') out.kind = a.kind;
   if (a.notes) out.notes = a.notes;
+  if (a.repeat?.every === 'week') out.repeat = { every: 'week', ...(a.repeat.until && DATE_RE.test(a.repeat.until) ? { until: a.repeat.until } : {}) };
+  if (a.repeatOf) out.repeatOf = a.repeatOf.slice(0, 100);
   if (a.completedAt) out.completedAt = a.completedAt;
   if (a.sample) out.sample = true;
   Object.assign(out, archivedField(a.archivedPeriod));
@@ -41,6 +46,49 @@ export function assignmentToDoc(a: Assignment): Doc {
     });
     out.subtasks = map;
   }
+  return out;
+}
+
+/** Marks a field to be deleted from the stored document (the caller turns it into Firestore's deleteField()). */
+export const REMOVE_FIELD = Symbol('remove-field');
+
+/**
+ * A small change to one assignment: a tick, finishing it, adding or removing one checklist step. Written as field updates (not the
+ * whole document) so two devices changing DIFFERENT fields, or different steps of the same checklist, both keep their change.
+ */
+export interface AssignmentFieldChanges {
+  tickSubtask?: { id: string; completed: boolean };
+  addSubtask?: { id: string; title: string; completed: boolean; order: number };
+  removeSubtask?: string;
+  status?: AssignmentStatus;
+  progress?: number;
+  /** null removes it. */
+  completedAt?: string | null;
+}
+
+export interface FieldUpdate {
+  path: string[];
+  value: unknown;
+}
+
+const STATUSES: AssignmentStatus[] = ['pending', 'in_progress', 'completed'];
+
+/** The field paths and values that apply a change. Values are kept inside what the rules accept; nothing is ever undefined. */
+export function assignmentChangesToUpdates(c: AssignmentFieldChanges): FieldUpdate[] {
+  const out: FieldUpdate[] = [];
+  if (c.tickSubtask) out.push({ path: ['subtasks', c.tickSubtask.id, 'completed'], value: c.tickSubtask.completed === true });
+  if (c.addSubtask) {
+    const s = c.addSubtask;
+    out.push({
+      path: ['subtasks', s.id],
+      value: { id: s.id, title: clampText(s.title, LIMITS.subtaskTitle), completed: s.completed === true, order: Math.max(0, Math.floor(s.order) || 0) }
+    });
+  }
+  if (c.removeSubtask) out.push({ path: ['subtasks', c.removeSubtask], value: REMOVE_FIELD });
+  if (c.status && STATUSES.includes(c.status)) out.push({ path: ['status'], value: c.status });
+  if (typeof c.progress === 'number' && Number.isFinite(c.progress)) out.push({ path: ['progress'], value: Math.min(100, Math.max(0, c.progress)) });
+  if (c.completedAt === null) out.push({ path: ['completedAt'], value: REMOVE_FIELD });
+  else if (typeof c.completedAt === 'string' && c.completedAt) out.push({ path: ['completedAt'], value: c.completedAt.slice(0, 50) });
   return out;
 }
 
@@ -60,6 +108,16 @@ function readSubtasks(raw: unknown): Subtask[] | undefined {
   return undefined;
 }
 
+function readRepeat(raw: unknown, repeatOf: unknown): Pick<Assignment, 'repeat' | 'repeatOf'> {
+  const out: Pick<Assignment, 'repeat' | 'repeatOf'> = {};
+  if (raw && typeof raw === 'object' && (raw as { every?: unknown }).every === 'week') {
+    const until = (raw as { until?: unknown }).until;
+    out.repeat = { every: 'week', ...(typeof until === 'string' && DATE_RE.test(until) ? { until } : {}) };
+  }
+  if (typeof repeatOf === 'string' && repeatOf.length > 0 && repeatOf.length <= 100) out.repeatOf = repeatOf;
+  return out;
+}
+
 export function docToAssignment(id: string, data: Doc): Assignment {
   const subtasks = readSubtasks(data.subtasks);
   return {
@@ -74,6 +132,7 @@ export function docToAssignment(id: string, data: Doc): Assignment {
     progress: typeof data.progress === 'number' && Number.isFinite(data.progress) ? data.progress : 0,
     notes: typeof data.notes === 'string' ? data.notes : undefined,
     subtasks,
+    ...readRepeat(data.repeat, data.repeatOf),
     createdAt: typeof data.createdAt === 'string' ? data.createdAt : new Date().toISOString(),
     completedAt: typeof data.completedAt === 'string' ? data.completedAt : undefined,
     sample: data.sample === true ? true : undefined,
@@ -91,6 +150,7 @@ export function sessionToDoc(s: StudySession): Doc {
     endTime: s.endTime,
     type: s.type
   };
+  if (s.date && DATE_RE.test(s.date)) out.date = s.date;
   if (s.color) out.color = s.color;
   if (s.sample) out.sample = true;
   Object.assign(out, archivedField(s.archivedPeriod));
@@ -108,6 +168,7 @@ export function docToSession(id: string, data: Doc): StudySession {
     startTime: typeof data.startTime === 'string' ? data.startTime : '09:00',
     endTime: typeof data.endTime === 'string' ? data.endTime : '10:00',
     type: types.find((t) => t === data.type) ?? 'study',
+    date: typeof data.date === 'string' && DATE_RE.test(data.date) ? data.date : undefined,
     color: typeof data.color === 'string' ? data.color : undefined,
     sample: data.sample === true ? true : undefined,
     ...archivedField(data.archivedPeriod)
@@ -192,6 +253,7 @@ export function profileToDoc(uid: string, user: UserPreferences, photo: string |
   if (user.timeZone) out.timeZone = user.timeZone.slice(0, 64);
   if (validPhoto(photo)) out.photo = photo;
   if (isPeriodLabel(user.periodLabel)) out.periodLabel = user.periodLabel;
+  if (isGradingScale(user.gradingScale)) out.gradingScale = user.gradingScale;
   if (age) out.ageConfirmed = ageToDoc(age);
   return out;
 }
@@ -257,6 +319,7 @@ export function docToProfile(data: Doc): { user: Partial<UserPreferences>; photo
   user.semesterEnd = end && DATE_RE.test(end) ? end : undefined;
   user.timeZone = zone || undefined;
   if (isPeriodLabel(data.periodLabel)) user.periodLabel = data.periodLabel;
+  if (isGradingScale(data.gradingScale)) user.gradingScale = data.gradingScale;
   const photo = str(data.photo);
   return { user, photo: validPhoto(photo) ? photo : null };
 }
@@ -308,7 +371,8 @@ export function noteToDoc(n: Note): Doc {
     createdAt: n.createdAt,
     editedAt: n.editedAt,
     ...archivedField(n.archivedPeriod),
-    archived: !!n.archivedPeriod // lets the app load current items only (rules: bool)
+    archived: !!n.archivedPeriod, // lets the app load current items only (rules: bool)
+    ...(n.shareId && isShareId(n.shareId) ? { shareId: n.shareId } : {})
   };
 }
 
@@ -323,6 +387,7 @@ export function docToNote(id: string, data: Doc): Note {
     pinned: data.pinned === true,
     createdAt: created,
     editedAt: str(data.editedAt, created),
-    ...archivedField(data.archivedPeriod)
+    ...archivedField(data.archivedPeriod),
+    ...(typeof data.shareId === 'string' && isShareId(data.shareId) ? { shareId: data.shareId } : {})
   };
 }

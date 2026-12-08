@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { focusSecondsToRecord } from '../src/lib/timerEngine';
 import { resolve } from 'node:path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
@@ -60,6 +61,7 @@ const asg = (over: Record<string, unknown> = {}) => ({
   status: 'pending',
   progress: 0,
   createdAt: '2026-11-01T10:00:00.000Z',
+  archived: false,
   updatedAt: serverTimestamp(),
   ...over
 });
@@ -71,6 +73,7 @@ const ses = (over: Record<string, unknown> = {}) => ({
   startTime: '09:00',
   endTime: '10:30',
   type: 'lecture',
+  archived: false,
   updatedAt: serverTimestamp(),
   ...over
 });
@@ -255,6 +258,21 @@ describe('assignments: shape', () => {
     await assertFails(setDoc(doc(asAlice(), 'users', ALICE, 'assignments', 'a1'), asg({ kind: 5, updatedAt: serverTimestamp() })));
     await assertFails(setDoc(doc(asAlice(), 'users', ALICE, 'assignments', 'a1'), asg({ kind: ['exam'], updatedAt: serverTimestamp() })));
   });
+  it('accepts a weekly repeat with an optional end date and a series id, and rejects anything else', async () => {
+    const put = (over: Record<string, unknown>) => setDoc(doc(asAlice(), 'users', ALICE, 'assignments', 'a1'), asg({ ...over, updatedAt: serverTimestamp() }));
+    await assertSucceeds(put({ repeat: { every: 'week' } }));
+    await assertSucceeds(put({ repeat: { every: 'week', until: '2027-01-31' }, repeatOf: 'a0' }));
+    await assertSucceeds(put({ repeatOf: 'a0' }));
+    await assertFails(put({ repeat: { every: 'day' } }));
+    await assertFails(put({ repeat: {} }));
+    await assertFails(put({ repeat: 'weekly' }));
+    await assertFails(put({ repeat: { every: 'week', until: 'soon' } }));
+    await assertFails(put({ repeat: { every: 'week', until: 5 } }));
+    await assertFails(put({ repeat: { every: 'week', extra: 1 } }));
+    await assertFails(put({ repeatOf: 5 }));
+    await assertFails(put({ repeatOf: '' }));
+    await assertFails(put({ repeatOf: 'x'.repeat(101) }));
+  });
   it('still accepts an assignment with no kind (everything made before kinds existed)', async () => {
     await assertSucceeds(setDoc(doc(asAlice(), 'users', ALICE, 'assignments', 'a1'), asg({ updatedAt: serverTimestamp() })));
   });
@@ -326,6 +344,48 @@ describe('assignments: timestamps and updates', () => {
   });
 });
 
+describe('assignments: field-level updates (one tick, one step)', () => {
+  const sub = (id: string, completed: boolean, order: number) => ({ id, title: `Step ${id}`, completed, order });
+  const seedWithSteps = () =>
+    setDoc(aDoc(asAlice()), asg({ subtasks: { s1: sub('s1', false, 0), s2: sub('s2', false, 1), s3: sub('s3', false, 2) } }));
+  it('accepts a tick that touches one subtask and the derived fields, and nothing else changes', async () => {
+    await assertSucceeds(seedWithSteps());
+    await assertSucceeds(updateDoc(aDoc(asAlice()), 'subtasks.s2.completed', true, 'progress', 33, 'status', 'in_progress', 'updatedAt', serverTimestamp()));
+    const data = (await getDoc(aDoc(asAlice()))).data()!;
+    expect(data.subtasks.s2.completed).toBe(true);
+    expect(data.subtasks.s1.completed).toBe(false);
+    expect(data.subtasks.s3.completed).toBe(false);
+    expect(data.title).toBe('Essay');
+  });
+  it('accepts two ticks of different items written one after the other, as two devices would', async () => {
+    await assertSucceeds(seedWithSteps());
+    await assertSucceeds(updateDoc(aDoc(asAlice()), 'subtasks.s1.completed', true, 'progress', 33, 'status', 'in_progress', 'updatedAt', serverTimestamp()));
+    await assertSucceeds(updateDoc(aDoc(asAlice()), 'subtasks.s3.completed', true, 'progress', 33, 'status', 'in_progress', 'updatedAt', serverTimestamp()));
+    const s = (await getDoc(aDoc(asAlice()))).data()!.subtasks;
+    expect([s.s1.completed, s.s2.completed, s.s3.completed]).toEqual([true, false, true]);
+  });
+  it('accepts finishing (status, progress, completedAt) and un-finishing (completedAt removed)', async () => {
+    await assertSucceeds(seedWithSteps());
+    await assertSucceeds(updateDoc(aDoc(asAlice()), 'status', 'completed', 'progress', 100, 'completedAt', '2026-11-14T10:00:00.000Z', 'updatedAt', serverTimestamp()));
+    await assertSucceeds(updateDoc(aDoc(asAlice()), 'status', 'in_progress', 'progress', 66, 'completedAt', deleteField(), 'updatedAt', serverTimestamp()));
+    expect((await getDoc(aDoc(asAlice()))).data()!.completedAt).toBeUndefined();
+  });
+  it('accepts adding and removing a single step', async () => {
+    await assertSucceeds(seedWithSteps());
+    await assertSucceeds(updateDoc(aDoc(asAlice()), 'subtasks.s4', sub('s4', false, 3), 'updatedAt', serverTimestamp()));
+    await assertSucceeds(updateDoc(aDoc(asAlice()), 'subtasks.s1', deleteField(), 'updatedAt', serverTimestamp()));
+    expect(Object.keys((await getDoc(aDoc(asAlice()))).data()!.subtasks).sort()).toEqual(['s2', 's3', 's4']);
+  });
+  it('still refuses a partial update that is stale, leaves the document invalid, or belongs to someone else', async () => {
+    await assertSucceeds(seedWithSteps());
+    await assertFails(updateDoc(aDoc(asAlice()), 'subtasks.s1.completed', true)); // no fresh updatedAt
+    await assertFails(updateDoc(aDoc(asAlice()), 'status', 'completed', 'progress', 50, 'updatedAt', serverTimestamp())); // completed needs 100
+    await assertFails(updateDoc(aDoc(asAlice()), 'progress', 140, 'updatedAt', serverTimestamp()));
+    await assertFails(updateDoc(aDoc(asAlice()), 'title', deleteField(), 'updatedAt', serverTimestamp()));
+    await assertFails(updateDoc(aDoc(asBob()), 'subtasks.s1.completed', true, 'updatedAt', serverTimestamp()));
+  });
+});
+
 describe('notes', () => {
   const note = (over: Record<string, unknown> = {}) => ({
     id: 'n1',
@@ -335,6 +395,7 @@ describe('notes', () => {
     pinned: false,
     createdAt: '2026-11-01T08:00:00.000Z',
     editedAt: '2026-11-01T08:00:00.000Z',
+    archived: false,
     updatedAt: serverTimestamp(),
     ...over
   });
@@ -410,8 +471,8 @@ describe('past semesters (archiving)', () => {
     const id = 'p-2026-11-09-ab3x';
     await assertSucceeds(setDoc(doc(asAlice(), 'users', ALICE, 'assignments', 'a1'), asg({ archivedPeriod: id })));
     await assertSucceeds(setDoc(doc(asAlice(), 'users', ALICE, 'sessions', 's1'), ses({ archivedPeriod: id })));
-    await assertSucceeds(setDoc(doc(asAlice(), 'users', ALICE, 'grades', 'g1'), { id: 'g1', courseCode: 'C', courseName: 'N', credits: 3, targetLetter: 'A', color: '#000', assessments: [], updatedAt: serverTimestamp(), archivedPeriod: id }));
-    await assertSucceeds(setDoc(doc(asAlice(), 'users', ALICE, 'notes', 'n1'), { id: 'n1', title: 'T', body: '', course: '', pinned: false, createdAt: 'z', editedAt: 'z', updatedAt: serverTimestamp(), archivedPeriod: id }));
+    await assertSucceeds(setDoc(doc(asAlice(), 'users', ALICE, 'grades', 'g1'), { id: 'g1', courseCode: 'C', courseName: 'N', credits: 3, targetLetter: 'A', color: '#000', assessments: [], updatedAt: serverTimestamp(), archivedPeriod: id, archived: true }));
+    await assertSucceeds(setDoc(doc(asAlice(), 'users', ALICE, 'notes', 'n1'), { id: 'n1', title: 'T', body: '', course: '', pinned: false, createdAt: 'z', editedAt: 'z', updatedAt: serverTimestamp(), archivedPeriod: id, archived: true }));
     await assertFails(setDoc(doc(asAlice(), 'users', ALICE, 'assignments', 'a1'), asg({ archivedPeriod: 5 })));
     await assertFails(setDoc(doc(asAlice(), 'users', ALICE, 'assignments', 'a1'), asg({ archivedPeriod: '' })));
     await assertFails(setDoc(doc(asAlice(), 'users', ALICE, 'assignments', 'a1'), asg({ archivedPeriod: 'x'.repeat(61) })));
@@ -429,12 +490,30 @@ describe('past semesters (archiving)', () => {
       await assertFails(setDoc(doc(asAlice(), 'users', ALICE, 'assignments', 'a1'), asg({ archived: bad })));
       await assertFails(setDoc(doc(asAlice(), 'users', ALICE, 'notes', 'n1'), note({ archived: bad })));
     }
-    // documents written by an older app version (no flag) are still accepted, and can be given the flag later by an update
-    await assertSucceeds(setDoc(doc(asAlice(), 'users', ALICE, 'assignments', 'old'), asg({ id: 'old' })));
-    await assertSucceeds(updateDoc(doc(asAlice(), 'users', ALICE, 'assignments', 'old'), { archived: false, updatedAt: serverTimestamp() }));
+    // the flag is required (audit F7): a write without it, as an old app version would send, is refused, so it shows as
+    // "couldn't save" instead of becoming a record the current-items lists never return
+    const { archived: _a, ...noFlag } = asg({ id: 'old' });
+    await assertFails(setDoc(doc(asAlice(), 'users', ALICE, 'assignments', 'old'), noFlag));
+    const { archived: _s, ...sessionNoFlag } = ses({ id: 's-old' });
+    await assertFails(setDoc(doc(asAlice(), 'users', ALICE, 'sessions', 's-old'), sessionNoFlag));
+    // a document stored before the flag existed can still be given it (the app's one-time backfill does exactly this)
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), 'users', ALICE, 'assignments', 'legacy'), noFlag);
+    });
+    await assertSucceeds(updateDoc(doc(asAlice(), 'users', ALICE, 'assignments', 'legacy'), { archived: false, updatedAt: serverTimestamp() }));
+    // but an update that keeps it flagless is refused
+    await assertFails(updateDoc(doc(asAlice(), 'users', ALICE, 'assignments', 'legacy'), { title: 'Edited without the flag' }));
     // listing current items only is allowed (with a limit), as is listing the archived ones
     await assertSucceeds(getDocs(query(collection(asAlice(), 'users', ALICE, 'assignments'), where('archived', '==', false), limit(500))));
     await assertSucceeds(getDocs(query(collection(asAlice(), 'users', ALICE, 'assignments'), where('archived', '==', true), limit(500))));
+  });
+  it('accepts one of the four grading scales on the profile, and nothing else', async () => {
+    const user = (over: Record<string, unknown> = {}) => ({ uid: ALICE, name: 'A', university: 'U', program: 'P', semester: 'S', updatedAt: serverTimestamp(), ...over });
+    for (const gradingScale of ['us4', 'pct', 'uk', 'ke']) await assertSucceeds(setDoc(doc(asAlice(), 'users', ALICE), user({ gradingScale })));
+    await assertSucceeds(setDoc(doc(asAlice(), 'users', ALICE), user()));
+    await assertFails(setDoc(doc(asAlice(), 'users', ALICE), user({ gradingScale: 'gpa5' })));
+    await assertFails(setDoc(doc(asAlice(), 'users', ALICE), user({ gradingScale: 4 })));
+    await assertFails(setDoc(doc(asAlice(), 'users', ALICE), user({ gradingScale: ['uk'] })));
   });
   it('accepts a semester, term or trimester label on the profile, and nothing else', async () => {
     const user = (over: Record<string, unknown> = {}) => ({ uid: ALICE, name: 'A', university: 'U', program: 'P', semester: 'S', updatedAt: serverTimestamp(), ...over });
@@ -481,6 +560,11 @@ describe('sessions (timetable)', () => {
     await assertFails(setDoc(sDoc(asAlice(), 's4'), ses({ id: 's4', startTime: '9am' })));
     await assertFails(setDoc(sDoc(asAlice(), 's5'), ses({ id: 's5', type: 'party' })));
     await assertFails(setDoc(sDoc(asAlice(), 's6'), ses({ id: 's6', hacked: 1 })));
+  });  it('accepts the date of a one-off block (YYYY-MM-DD) and refuses anything else', async () => {
+    await assertSucceeds(setDoc(sDoc(asAlice(), 'e1'), ses({ id: 'e1', type: 'exam', dayOfWeek: 3, date: '2026-12-02' })));
+    await assertFails(setDoc(sDoc(asAlice(), 'e2'), ses({ id: 'e2', type: 'exam', date: '2 Dec 2026' })));
+    await assertFails(setDoc(sDoc(asAlice(), 'e3'), ses({ id: 'e3', type: 'exam', date: 20261202 })));
+    await assertFails(setDoc(sDoc(asAlice(), 'e4'), ses({ id: 'e4', type: 'exam', date: '2026-12-02T09:00' })));
   });
 });
 
@@ -488,7 +572,7 @@ describe('grades', () => {
   const grade = (over: Record<string, unknown> = {}) => ({
     id: 'g1', courseCode: 'CS 301', courseName: 'Algorithms', credits: 3, targetLetter: 'A', color: '#6366F1',
     assessments: [{ id: 'x1', name: 'Midterm', weight: 40, score: 82 }, { id: 'x2', name: 'Final exam', weight: 60 }],
-    updatedAt: serverTimestamp(), ...over
+    archived: false, updatedAt: serverTimestamp(), ...over
   });
   const gDoc = (db: Db, id = 'g1') => doc(db, 'users', ALICE, 'grades', id);
   it('accepts a valid course and its owner can read it back', async () => {
@@ -629,6 +713,19 @@ describe('focusSessions: forged creation is blocked', () => {
     b.set(timerDoc(db), idle(3));
     await assertSucceeds(b.commit());
   });
+  it('a block that was paused and resumed: the full length is refused, the time since the resume is accepted', async () => {
+    // 15 of 25 minutes were used before the pause; the account's clock for the run restarted at the resume, 10 minutes ago.
+    await seedRunningTimer(2, 600 * 1000);
+    const db = asAlice();
+    const full = writeBatch(db);
+    full.set(fsDoc(db, 'run-2'), session({ durationSeconds: 1500 }));
+    full.set(timerDoc(db), idle(3));
+    await assertFails(full.commit());
+    const resumed = writeBatch(db);
+    resumed.set(fsDoc(db, 'run-2'), session({ durationSeconds: focusSecondsToRecord({ durationSec: 1500, elapsedBeforeMs: 900 * 1000 }) }));
+    resumed.set(timerDoc(db), idle(3));
+    await assertSucceeds(resumed.commit());
+  });
   it('binds the session id to the timer rev (one session per run)', async () => {
     await seedRunningTimer(2);
     const db = asAlice();
@@ -669,5 +766,178 @@ describe('get/exists call budget on the largest batch', () => {
     });
     b.set(timerDoc(db), { rev: 5, status: 'idle', mode: 'focus', durationSeconds: 1500, updatedAt: serverTimestamp() });
     await assertSucceeds(b.commit());
+  });
+});
+
+describe('notes shared by link', () => {
+  const ID = 'Abc123_-Abc123_-Abc123';
+  const shared = (over: Record<string, unknown> = {}) => ({
+    title: 'Week 3',
+    body: 'Offer, acceptance, consideration.',
+    course: 'LAW 101',
+    sharedAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+    ...over
+  });
+  const marker = (over: Record<string, unknown> = {}) => ({ id: ID, noteId: 'n1', sharedAt: serverTimestamp(), ...over });
+  const sDoc = (db: Db, id = ID) => doc(db, 'sharedNotes', id);
+  const mDoc = (db: Db, uid = ALICE, id = ID) => doc(db, 'users', uid, 'shares', id);
+  const share = (db: Db, uid = ALICE, id = ID, data = shared(), m = marker({ id })) => {
+    const b = writeBatch(db);
+    b.set(sDoc(db, id), data);
+    b.set(mDoc(db, uid, id), m);
+    return b.commit();
+  };
+
+  it('lets a student share a note, and anyone with the link read it, signed in or not', async () => {
+    await assertSucceeds(share(asAlice()));
+    await assertSucceeds(getDoc(sDoc(anon())));
+    await assertSucceeds(getDoc(sDoc(asBob())));
+    await assertSucceeds(getDoc(mDoc(asAlice())));
+    await assertFails(getDoc(mDoc(asBob())));
+  });
+
+  it('refuses a guest (anonymous sign-in), who could lose the link after signing in to another account', async () => {
+    const guest = env.authenticatedContext(ALICE, { firebase: { sign_in_provider: 'anonymous' } }).firestore();
+    await assertFails(share(guest));
+    const google = env.authenticatedContext(ALICE, { firebase: { sign_in_provider: 'google.com' } }).firestore();
+    await assertSucceeds(share(google));
+  });
+
+  it('never lets anyone list shared notes', async () => {
+    await assertSucceeds(share(asAlice()));
+    await assertFails(getDocs(query(collection(anon(), 'sharedNotes'), limit(10))));
+    await assertFails(getDocs(query(collection(asBob(), 'sharedNotes'), limit(10))));
+    await assertFails(getDocs(query(collection(asAlice(), 'sharedNotes'), limit(10))));
+  });
+
+  it('needs a signed-in student and the owner marker in the same write', async () => {
+    await assertFails(setDoc(sDoc(anon()), shared()));
+    await assertFails(setDoc(sDoc(asAlice()), shared())); // no marker
+    await assertFails(setDoc(mDoc(asAlice()), marker())); // marker without the shared copy
+    await assertFails(share(asBob(), ALICE)); // a marker in someone else's account
+  });
+
+  it('rejects a short id, extra or missing fields, a uid or email, a client clock and an oversized body', async () => {
+    await assertFails(share(asAlice(), ALICE, 'short-id-123'));
+    await assertFails(share(asAlice(), ALICE, ID, shared({ ownerUid: ALICE })));
+    await assertFails(share(asAlice(), ALICE, ID, shared({ email: 'a@example.com' })));
+    await assertFails(share(asAlice(), ALICE, ID, shared({ sharedAt: Timestamp.fromMillis(0) })));
+    await assertFails(share(asAlice(), ALICE, ID, shared({ updatedAt: Timestamp.fromMillis(0) })));
+    await assertFails(share(asAlice(), ALICE, ID, shared({ title: '' })));
+    await assertFails(share(asAlice(), ALICE, ID, shared({ body: 'x'.repeat(100001) })));
+    await assertFails(share(asAlice(), ALICE, ID, shared({ sharedBy: 'x'.repeat(101) })));
+    await assertFails(share(asAlice(), ALICE, ID, shared(), marker({ id: 'other-id-other-id-other' })));
+    await assertSucceeds(share(asAlice(), ALICE, ID, shared({ body: 'x'.repeat(100000), sharedBy: 'Alice', course: '' })));
+  });
+
+  it('lets only the owner update or stop sharing, and nobody take over an existing link', async () => {
+    await assertSucceeds(share(asAlice()));
+    // Bob cannot claim the id (the shared copy already exists), overwrite it or delete it
+    await assertFails(share(asBob(), BOB));
+    await assertFails(setDoc(sDoc(asBob()), shared({ body: 'changed' })));
+    await assertFails(deleteDoc(sDoc(asBob())));
+    await assertFails(deleteDoc(sDoc(anon())));
+    // Alice updates it (server clock, sharedAt kept) and then stops sharing
+    await assertFails(updateDoc(sDoc(asAlice()), { body: 'v2', sharedAt: serverTimestamp(), updatedAt: serverTimestamp() }));
+    await assertSucceeds(updateDoc(sDoc(asAlice()), { body: 'v2', updatedAt: serverTimestamp() }));
+    const alice = asAlice();
+    const b = writeBatch(alice);
+    b.delete(sDoc(alice));
+    b.delete(mDoc(alice));
+    await assertSucceeds(b.commit());
+    await assertSucceeds(getDoc(sDoc(anon()))); // reading a missing link is allowed; it is simply not there
+    expect((await getDoc(sDoc(anon()))).exists()).toBe(false);
+  });
+
+  it('a marker left behind after an isolated delete lets its owner later delete a stranger\'s copy at the same id', async () => {
+    // Alice shares, then deletes only the public copy (a hand-crafted write; the app always deletes both together).
+    await assertSucceeds(share(asAlice()));
+    await assertSucceeds(deleteDoc(sDoc(asAlice())));
+    // Her marker is still there, so the id looks free: Bob claims it for his own note.
+    await assertSucceeds(share(asBob(), BOB, ID, shared({ title: 'Bob\'s notes' }), marker({ id: ID, noteId: 'bobNote' })));
+    expect((await getDoc(sDoc(anon()))).data()?.title).toBe('Bob\'s notes');
+    // Alice's stale marker still passes the delete rule and removes Bob's live copy.
+    await assertSucceeds(deleteDoc(sDoc(asAlice())));
+    expect((await getDoc(sDoc(anon()))).exists()).toBe(false);
+  });
+
+  it('accepts a share id on a note, and rejects a malformed one', async () => {
+    const note = (over: Record<string, unknown> = {}) => ({
+      id: 'n1', title: 'Week 3', body: 'x', course: '', pinned: false, createdAt: '2026-11-01T08:00:00.000Z', editedAt: '2026-11-01T08:00:00.000Z',
+      archived: false, updatedAt: serverTimestamp(), ...over
+    });
+    await assertSucceeds(setDoc(doc(asAlice(), 'users', ALICE, 'notes', 'n1'), note({ shareId: ID })));
+    await assertFails(setDoc(doc(asAlice(), 'users', ALICE, 'notes', 'n1'), note({ shareId: 'x' })));
+    await assertFails(setDoc(doc(asAlice(), 'users', ALICE, 'notes', 'n1'), note({ shareId: 42 })));
+  });
+});
+
+describe('courses shared by link', () => {
+  const ID = 'Crs123_-Crs123_-Crs123';
+  const shared = (over: Record<string, unknown> = {}) => ({
+    code: 'BIO 110',
+    name: 'Cell Biology',
+    parts: ['notes', 'deadlines'],
+    notes: [{ title: 'Mitosis', body: 'Prophase first' }],
+    deadlines: [{ title: 'Lab report', dueDate: '2030-01-15', kind: 'assignment', done: false }],
+    sharedAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+    ...over
+  });
+  const marker = (over: Record<string, unknown> = {}) => ({ id: ID, courseId: 'c1', sharedAt: serverTimestamp(), ...over });
+  const cDoc = (db: Db, id = ID) => doc(db, 'sharedCourses', id);
+  const mDoc = (db: Db, uid = ALICE, id = ID) => doc(db, 'users', uid, 'shares', id);
+  const share = (db: Db, uid = ALICE, id = ID, data = shared(), m = marker({ id })) => {
+    const b = writeBatch(db);
+    b.set(cDoc(db, id), data);
+    b.set(mDoc(db, uid, id), m);
+    return b.commit();
+  };
+
+  it('lets a signed-in student share a course, anyone with the link read it, and nobody list them', async () => {
+    await assertSucceeds(share(asAlice()));
+    await assertSucceeds(getDoc(cDoc(anon())));
+    await assertFails(getDocs(query(collection(anon(), 'sharedCourses'), limit(10))));
+    await assertFails(getDocs(query(collection(asAlice(), 'sharedCourses'), limit(10))));
+    const guest = env.authenticatedContext(BOB, { firebase: { sign_in_provider: 'anonymous' } }).firestore();
+    await assertFails(share(guest, BOB));
+  });
+
+  it('needs the owner marker, and the marker names exactly one of a note or a course', async () => {
+    await assertFails(setDoc(cDoc(asAlice()), shared())); // no marker
+    await assertFails(share(asBob(), ALICE)); // a marker in someone else's account
+    await assertFails(share(asAlice(), ALICE, ID, shared(), marker({ noteId: 'n1' }))); // both
+    await assertFails(share(asAlice(), ALICE, ID, shared(), { id: ID, sharedAt: serverTimestamp() })); // neither
+  });
+
+  it('rejects unknown parts or fields, a uid or email, a client clock and lists over their caps', async () => {
+    await assertFails(share(asAlice(), ALICE, ID, shared({ parts: ['notes', 'files'] })));
+    await assertFails(share(asAlice(), ALICE, ID, shared({ ownerUid: ALICE })));
+    await assertFails(share(asAlice(), ALICE, ID, shared({ email: 'a@example.com' })));
+    await assertFails(share(asAlice(), ALICE, ID, shared({ sharedAt: Timestamp.fromMillis(0) })));
+    await assertFails(share(asAlice(), ALICE, ID, shared({ notes: Array.from({ length: 51 }, () => ({ title: 'x', body: '' })) })));
+    await assertFails(share(asAlice(), ALICE, ID, shared({ grades: 'A' })));
+    await assertSucceeds(share(asAlice(), ALICE, ID, shared({ parts: ['grades'], notes: [], grades: { target: 'A', assessments: [] }, sharedBy: 'Alice' })));
+  });
+
+  it('lets only the owner update or stop sharing, and a course id cannot reuse a note link', async () => {
+    await assertSucceeds(share(asAlice()));
+    await assertFails(setDoc(cDoc(asBob()), shared({ name: 'changed' })));
+    await assertFails(deleteDoc(cDoc(asBob())));
+    await assertSucceeds(updateDoc(cDoc(asAlice()), { name: 'Cells', updatedAt: serverTimestamp() }));
+    const alice = asAlice();
+    const b = writeBatch(alice);
+    b.delete(cDoc(alice));
+    b.delete(mDoc(alice));
+    await assertSucceeds(b.commit());
+    expect((await getDoc(cDoc(anon()))).exists()).toBe(false);
+    // a note shared at an id blocks a course at the same id (the marker would already exist)
+    const bob = asBob();
+    const nb = writeBatch(bob);
+    nb.set(doc(bob, 'sharedNotes', ID), { title: 'n', body: '', course: '', sharedAt: serverTimestamp(), updatedAt: serverTimestamp() });
+    nb.set(mDoc(bob, BOB, ID), { id: ID, noteId: 'n1', sharedAt: serverTimestamp() });
+    await assertSucceeds(nb.commit());
+    await assertFails(share(asAlice()));
   });
 });

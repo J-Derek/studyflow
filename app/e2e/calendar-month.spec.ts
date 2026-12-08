@@ -1,5 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
+import { chooseNewCourse } from './coursePicker';
 import { expect, test, type Page } from '@playwright/test';
+import { settleTransitions } from './themeSettle';
 
 /** PR7: week and month views, deadlines on the timetable, tap a day, quick add. */
 type S = {
@@ -92,7 +94,7 @@ test('tapping a day lists its classes and deadlines, and a deadline can be added
   const dialog = page.getByRole('dialog');
   await expect(dialog.locator('input[type=date]')).toHaveValue(iso(target));
   await dialog.getByPlaceholder('e.g. Problem Set 2').fill('CAT 2');
-  await dialog.getByPlaceholder('e.g. CS 101 or Physics').fill('ACS 443');
+  await chooseNewCourse(page, dialog, 'ACS 443');
   await dialog.locator('label').filter({ hasText: /^Test$/ }).click();
   await dialog.getByRole('button', { name: 'Add assignment' }).click();
   await expect(dialog).toHaveCount(0);
@@ -115,7 +117,7 @@ test('on a phone: day buttons are at least 44px, the day sheet fits, and there a
 
   for (const theme of ['light', 'dark'] as const) {
     await page.evaluate((t) => (window as unknown as W).__store.getState().setTheme(t), theme);
-    await page.waitForTimeout(300);
+    await settleTransitions(page);
     const axe = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
     expect(axe.violations.map((v) => `${theme} ${v.id}: ${v.nodes.map((n) => n.html.slice(0, 90)).join(' | ')}`)).toEqual([]);
   }
@@ -130,4 +132,20 @@ test('on a phone: day buttons are at least 44px, the day sheet fits, and there a
   for (const b of await sheet.locator('button').all()) expect((await b.boundingBox())!.height, await b.innerText()).toBeGreaterThanOrEqual(44);
   const axe = await new AxeBuilder({ page }).include('[data-testid="day-sheet"]').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
   expect(axe.violations.map((v) => v.id)).toEqual([]);
+});
+
+test('a public holiday shows by name in the week, as a mark in the month, and in the day sheet, at 360px', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-12-10T10:00:00'));
+  await page.setViewportSize({ width: 360, height: 740 });
+  await setup(page);
+  await page.getByRole('group', { name: 'Calendar view' }).getByRole('button', { name: 'week' }).click();
+  await page.getByTestId('day-strip').getByRole('button', { name: /Sat/ }).click();
+  await expect(page.getByTestId('week-holiday')).toHaveText('Jamhuri Day');
+  await page.getByRole('button', { name: 'month', exact: true }).click();
+  const cell = page.locator('[data-date="2026-12-12"]');
+  await expect(cell.getByTestId('holiday-mark')).toHaveCount(1);
+  await expect(cell).toHaveAccessibleName(/public holiday: Jamhuri Day/);
+  await cell.click();
+  await expect(page.getByTestId('day-holiday')).toContainText('Jamhuri Day');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });

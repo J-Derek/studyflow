@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { chooseNewCourse } from './coursePicker';
 
 for (const [name, width, height] of [['phone', 375, 760], ['desktop', 1280, 800]] as const) {
   test(`a new student can add, edit and add more straight from Today (${name})`, async ({ browser }) => {
@@ -14,7 +15,7 @@ for (const [name, width, height] of [['phone', 375, 760], ['desktop', 1280, 800]
     // 1) add the first assignment with the quick card
     await page.getByPlaceholder(/Problem Set 2/).fill('Essay on Kenyan law');
     await page.getByRole('button', { name: 'More options' }).click();
-    await page.getByPlaceholder(/CS 101/).first().fill('LAW 101');
+    await chooseNewCourse(page, page.getByTestId('first-screen'), 'LAW 101');
     await page.getByRole('button', { name: /Save deadline/ }).click();
 
     // it is shown right away, with a message saying where to change it
@@ -39,21 +40,18 @@ for (const [name, width, height] of [['phone', 375, 760], ['desktop', 1280, 800]
   });
 }
 
-test('a short note can be added to an assignment and is shown afterwards', async ({ page }) => {
+test('a note can be added to an assignment on its page and is shown on its card afterwards', async ({ page }) => {
   await page.goto('/');
   await page.waitForFunction(() => !!(window as unknown as { __store?: { getState: () => { userId: string | null } } }).__store?.getState().userId);
   await page.getByPlaceholder(/Problem Set 2/).fill('Lab report');
   await page.getByRole('button', { name: 'More options' }).click();
-  await page.getByPlaceholder(/CS 101/).first().fill('PHY 210');
+  await chooseNewCourse(page, page.getByTestId('first-screen'), 'PHY 210');
   await page.getByRole('button', { name: /Save deadline/ }).click();
 
-  await page.getByRole('button', { name: 'Edit', exact: true }).click();
-  await page.getByRole('dialog').getByPlaceholder(/lecturer said/).fill('Include the error analysis. Lecturer wants graphs in colour.');
-  await page.getByRole('dialog').getByRole('button', { name: /Save changes/ }).click();
-  await expect(page.getByText('Include the error analysis.').first()).toBeVisible(); // on Today
-
-  await page.getByRole('link', { name: 'Assignments' }).first().click().catch(() => undefined);
   await page.goto('/assignments');
-  await expect(page.getByText('Include the error analysis.').first()).toBeVisible(); // on Assignments
-  await expect(page.getByRole('button', { name: /edit note for Lab report/i })).toBeVisible();
+  await page.getByRole('button', { name: /Add notes to Lab report/ }).click();
+  await page.getByRole('textbox', { name: 'Notes' }).fill('Include the error analysis. Lecturer wants graphs in colour.');
+  await page.getByRole('button', { name: 'All assignments' }).click();
+  await expect(page.getByText('Include the error analysis.').first()).toBeVisible(); // on the card
+  await expect(page.getByRole('button', { name: /open notes for Lab report/i })).toBeVisible();
 });

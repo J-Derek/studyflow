@@ -11,7 +11,7 @@ interface EmptyIllustrationProps {
 // Shared colours. The line and card colours follow light and dark mode through Tailwind's dark: variants.
 const line = 'stroke-zinc-400 dark:stroke-zinc-500';
 const soft = 'stroke-zinc-300 dark:stroke-zinc-600';
-const card = 'fill-white dark:fill-zinc-900';
+const card = 'fill-surface-light dark:fill-zinc-900'; // the page's own surface, so the card suits Paper as well as Light
 
 /** Sets the CSS variables that offset an animation or give a stroke its length. */
 const vars = (v: Record<string, string>) => v as React.CSSProperties;

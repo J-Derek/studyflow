@@ -13,6 +13,7 @@ function lazy<K extends keyof Mod>(name: K) {
 }
 
 export const syncAssignmentToFirestore = lazy('syncAssignmentToFirestore');
+export const updateAssignmentFieldsInFirestore = lazy('updateAssignmentFieldsInFirestore');
 export const deleteAssignmentFromFirestore = lazy('deleteAssignmentFromFirestore');
 export const syncSessionToFirestore = lazy('syncSessionToFirestore');
 export const deleteSessionFromFirestore = lazy('deleteSessionFromFirestore');
@@ -24,6 +25,7 @@ export const syncTimerPrefs = lazy('syncTimerPrefs');
 export const syncNoteToFirestore = lazy('syncNoteToFirestore');
 export const deleteNoteFromFirestore = lazy('deleteNoteFromFirestore');
 export const syncPeriodToFirestore = lazy('syncPeriodToFirestore');
+export const deletePeriodFromFirestore = lazy('deletePeriodFromFirestore');
 export const commitArchive = lazy('commitArchive');
 export const syncDraftToFirestore = lazy('syncDraftToFirestore');
 export const deleteDraftFromFirestore = lazy('deleteDraftFromFirestore');

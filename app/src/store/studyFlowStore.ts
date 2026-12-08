@@ -17,9 +17,11 @@ import type {
   SoundscapeType,
   Subtask
 } from '../types';
-import { playSoundscape, stopSoundscape, playCompletionChime, setSoundscapeVolume as setAudioVolume } from '../lib/soundscapes';
+import { playSoundscape, stopSoundscape, playReliefCue, playNudgeCue, setSoundscapeVolume as setAudioVolume } from '../lib/soundscapes';
+import { browserCueDeps, cueFor, cueMessage, nextModeAfter, performCue, readCuesMuted, type CueKind } from '../lib/timerCues';
 import {
   syncAssignmentToFirestore,
+  updateAssignmentFieldsInFirestore,
   deleteAssignmentFromFirestore,
   syncSessionToFirestore,
   deleteSessionFromFirestore,
@@ -32,25 +34,30 @@ import {
   deleteDraftFromFirestore,
   commitArchive,
   syncPeriodToFirestore,
+  deletePeriodFromFirestore,
   syncGradeToFirestore,
   deleteGradeFromFirestore,
   pushTimerState,
   completeFocusSession
 } from '../services/cloud';
 import { calculateSubtaskProgress } from '../utils/subtasks';
-import { LIMITS, clampText } from '../utils/limits';
-import { syncThemeColor } from '../utils/themeColor';
-import { readSavedMode, resolveTheme, saveMode, systemPrefersDark, type ThemeMode } from '../utils/themePreference';
+import { LIMITS, clampText, localDateISO } from '../utils/limits';
+import { applyLook } from '../utils/themeColor';
+import { readSavedMode, resolveLook, resolveTheme, saveMode, systemPrefersDark, type ThemeMode } from '../utils/themePreference';
 import { isPlaceholderName } from '../utils/placeholderProfile';
 import { DEFAULT_SOUND, DEFAULT_TIMER_SETTINGS, DEFAULT_VOLUME, sanitizeTimerPrefs, takeLegacyDevicePrefs, type TimerPrefs } from '../utils/devicePrefs';
 import { reportSyncError } from '../lib/syncErrors';
-import { TIMER_LIMITS_MIN, complete as completeEngine, idleTimer, pause as pauseEngine, reset as resetEngine, start as startEngine, switchMode, type TimerState } from '../lib/timerEngine';
+import { TIMER_LIMITS_MIN, idleTimer, pause as pauseEngine, reset as resetEngine, start as startEngine, switchMode, type TimerState } from '../lib/timerEngine';
 import { buildSampleData, isLegacySeedId } from '../utils/sampleData';
 import { clampScore } from '../utils/academicCalculations';
-import { afterUncomplete } from '../utils/progress';
+import { afterUncomplete, statusProgress } from '../utils/progress';
+import { rollRepeats } from '../utils/repeat';
 import { newPeriodId, planArchive, type CarryChoice } from '../utils/periods';
-import { MAX_DRAFT_BODY } from '../services/firestoreMappers';
+import { MAX_DRAFT_BODY, type AssignmentFieldChanges } from '../services/firestoreMappers';
 import { normalizeAssessments } from '../utils/assessments';
+import { notifyPathChange } from '../lib/route';
+import { stopAllSharing, stopSharing } from '../services/sharedNotes';
+import { recentWrites } from '../services/mergeById';
 
 export type NavigationTab = 'dashboard' | 'assignments' | 'calendar' | 'timer' | 'courses' | 'notes';
 
@@ -58,24 +65,28 @@ export type NavigationTab = 'dashboard' | 'assignments' | 'calendar' | 'timer' |
 export type LegalTab = 'privacy' | 'terms' | 'children' | 'storage' | 'accessibility';
 export const LEGAL_TABS: LegalTab[] = ['privacy', 'terms', 'children', 'storage', 'accessibility'];
 
-/** The six pages, the legal pages, and what the app shows for an address it does not have. */
-export type AppTab = NavigationTab | LegalTab | 'notfound';
+/** The six pages, the legal pages, a note someone shared by link (/s/<id>), and what the app shows for an address it does not have. */
+export type AppTab = NavigationTab | LegalTab | 'settings' | 'shared' | 'notfound';
 
 export function getTabFromPath(path: string): AppTab {
   const clean = path.replace(/\/$/, '').toLowerCase();
   if (clean === '' || clean === '/') return 'dashboard';
-  if (clean === '/assignments') return 'assignments';
+  // An assignment's own page (/assignments/<id>) belongs to the Assignments tab.
+  if (clean === '/assignments' || /^\/assignments\/[^/]+$/.test(clean)) return 'assignments';
   if (clean === '/calendar') return 'calendar';
   if (clean === '/timer') return 'timer';
+  if (clean === '/settings') return 'settings';
   // "Grades" became "Courses"; the old address (bookmarks, links, the sitemap) still lands on the right page.
   if (clean === '/courses' || clean === '/grades') return 'courses';
-  if (clean === '/notes') return 'notes';
+  // A note's own page (/notes/<id>, or /notes/new) belongs to the Notes tab.
+  if (clean === '/notes' || /^\/notes\/[^/]+$/.test(clean)) return 'notes';
+  if (/^\/s\/[^/]+$/.test(clean)) return 'shared';
   const legal = LEGAL_TABS.find((t) => clean === `/${t}`);
   if (legal) return legal;
   return 'notfound';
 }
 
-export function getPathFromTab(tab: NavigationTab | LegalTab): string {
+export function getPathFromTab(tab: NavigationTab | LegalTab | 'settings'): string {
   if (tab === 'dashboard') return '/';
   return `/${tab}`;
 }
@@ -117,7 +128,10 @@ interface StudyFlowState {
 
   // Active Navigation Tab
   activeTab: AppTab;
-  setActiveTab: (tab: NavigationTab | LegalTab) => void;
+  setActiveTab: (tab: NavigationTab | LegalTab | 'settings') => void;
+  /** A search result the palette asked the page to open (a note, course or class). The page clears it once it has opened it. */
+  pendingOpen: { kind: 'note' | 'course' | 'class'; id: string } | null;
+  requestOpen: (target: { kind: 'note' | 'course' | 'class'; id: string } | null) => void;
 
   // Theme Mode
   /** The theme being shown right now. */
@@ -136,6 +150,8 @@ interface StudyFlowState {
   /** Puts a just-deleted assignment back (same id), for the Undo button. */
   restoreAssignment: (assignment: Assignment) => void;
   toggleAssignmentComplete: (id: string) => void;
+  /** Creates the next item of every weekly repeating deadline that is done or past its date (and stops the old one repeating). Safe to call any time. */
+  rollWeeklyRepeats: () => void;
 
   // Past semesters: what was archived (never deleted), and the periods it belongs to.
   periods: Period[];
@@ -155,6 +171,8 @@ interface StudyFlowState {
   addNote: (input: { title: string; body: string; course: string; pinned?: boolean }) => string;
   updateNote: (id: string, updates: Partial<Pick<Note, 'title' | 'body' | 'course' | 'pinned'>>, opts?: { touch?: boolean }) => void;
   deleteNote: (id: string) => void;
+  /** Records that a note is shared by link (its id) or no longer is (null). Does not change when the note was last edited. */
+  setNoteShareId: (id: string, shareId: string | null) => void;
   /** Puts a just-deleted note back (same id), for the Undo button. */
   restoreNote: (note: Note) => void;
   toggleSubtask: (assignmentId: string, subtaskId: string) => void;
@@ -183,6 +201,8 @@ interface StudyFlowState {
   nowMs: number;
   /** Set when a focus block finishes, so the page can celebrate. */
   focusCompletedAtMs: number | null;
+  /** The last block-end cue, shown as words until the student starts, resets or switches the timer. Not saved. */
+  lastCue: { kind: CueKind; message: string; atMs: number } | null;
   pomodorosCompleted: number;
   /** Minutes of focus completed. Counted as blocks finish, so changing the timer length never rewrites history. */
   focusMinutes: number;
@@ -211,6 +231,7 @@ interface StudyFlowState {
 // Friendly names for the things that can fail to save, used in the "couldn't save" message.
 const SYNC_WHAT: Record<string, string> = {
   syncAssignmentToFirestore: 'your assignment',
+  updateAssignmentFieldsInFirestore: 'your change to an assignment',
   deleteAssignmentFromFirestore: 'an assignment you deleted',
   syncSessionToFirestore: 'your class',
   deleteSessionFromFirestore: 'a class you deleted',
@@ -218,6 +239,9 @@ const SYNC_WHAT: Record<string, string> = {
   deleteGradeFromFirestore: 'a course you deleted',
   syncNoteToFirestore: 'your note',
   deleteNoteFromFirestore: 'a note you deleted',
+  stopSharing: 'stopping the link to a note you deleted',
+  stopAllSharing: 'stopping the links to your shared notes',
+  deletePeriodFromFirestore: 'a semester record you deleted',
   syncDraftToFirestore: 'your writing',
   commitArchive: 'the archive of your old semester',
   syncPeriodToFirestore: 'your semester record',
@@ -230,6 +254,11 @@ const SYNC_WHAT: Record<string, string> = {
 /** The handler for a failed cloud save: tell the student (with Retry when the save can simply be repeated). */
 const failed = (fn: string, retry?: () => Promise<unknown>) => (err: unknown) =>
   reportSyncError(SYNC_WHAT[fn] ?? 'your changes', err, retry);
+
+/** Saves just what changed on one assignment, so another device changing something else at the same moment keeps its change. */
+const syncFields = (uid: string, id: string, changes: AssignmentFieldChanges): void => {
+  updateAssignmentFieldsInFirestore(uid, id, changes).catch(failed('updateAssignmentFieldsInFirestore', () => updateAssignmentFieldsInFirestore(uid, id, changes)));
+};
 
 const defaultSettings: TimerSettings = DEFAULT_TIMER_SETTINGS;
 
@@ -322,6 +351,7 @@ export const useStudyFlowStore = create<StudyFlowState>()(
           soundscapeVolume: DEFAULT_VOLUME,
           timer: idleTimer('focus', defaultSettings.focusDuration),
           focusCompletedAtMs: null,
+          lastCue: null,
           user: {
             name: 'Student',
             university: 'Academic Workspace',
@@ -416,10 +446,15 @@ export const useStudyFlowStore = create<StudyFlowState>()(
         if (ledger.notes) {
           const keepN = new Set(ledger.notes.map((x) => x.id));
           const removedN = [...state.notes, ...state.archived.notes].filter((x) => !keepN.has(x.id));
-          set((st) => ({ notes: cur(ledger.notes ?? []), archived: { ...st.archived, notes: arc(ledger.notes ?? []) } }));
+          // A backup never carries a link (it may come from another account), so a kept note keeps the link it has now.
+          const linkOf = new Map([...state.notes, ...state.archived.notes].filter((x) => x.shareId).map((x) => [x.id, x.shareId]));
+          const notes = ledger.notes.map(({ shareId: _fromFile, ...x }) => (void _fromFile, linkOf.has(x.id) ? { ...x, shareId: linkOf.get(x.id) } : x));
+          set((st) => ({ notes: cur(notes), archived: { ...st.archived, notes: arc(notes) } }));
           if (uid) {
-            ledger.notes.forEach((x) => syncNoteToFirestore(uid, x).catch(failed('syncNoteToFirestore', () => syncNoteToFirestore(uid, x))));
+            notes.forEach((x) => syncNoteToFirestore(uid, x).catch(failed('syncNoteToFirestore', () => syncNoteToFirestore(uid, x))));
             removedN.forEach((x) => deleteNoteFromFirestore(uid, x.id).catch(failed('deleteNoteFromFirestore', () => deleteNoteFromFirestore(uid, x.id))));
+            // A removed note's link stops too, as when a note is deleted.
+            removedN.forEach(({ shareId: link }) => link && stopSharing(uid, link).catch(failed('stopSharing', () => stopSharing(uid, link))));
           }
         }
         if (uid) {
@@ -464,6 +499,9 @@ export const useStudyFlowStore = create<StudyFlowState>()(
           state.archived.sessions.forEach((x) => deleteSessionFromFirestore(uid, x.id).catch(failed('deleteSessionFromFirestore', () => deleteSessionFromFirestore(uid, x.id))));
           state.archived.grades.forEach((x) => deleteGradeFromFirestore(uid, x.id).catch(failed('deleteGradeFromFirestore', () => deleteGradeFromFirestore(uid, x.id))));
           state.archived.notes.forEach((x) => deleteNoteFromFirestore(uid, x.id).catch(failed('deleteNoteFromFirestore', () => deleteNoteFromFirestore(uid, x.id))));
+          state.periods.forEach((x) => deletePeriodFromFirestore(uid, x.id).catch(failed('deletePeriodFromFirestore', () => deletePeriodFromFirestore(uid, x.id))));
+          // From the account's share markers, so links of notes missing on this device stop too.
+          stopAllSharing(uid).catch(failed('stopAllSharing', () => stopAllSharing(uid)));
         }
         set({
           assignments: [],
@@ -479,13 +517,17 @@ export const useStudyFlowStore = create<StudyFlowState>()(
       },
 
       activeTab: typeof window !== 'undefined' ? getTabFromPath(window.location.pathname) : 'dashboard',
+      pendingOpen: null,
+      requestOpen: (target) => set({ pendingOpen: target }),
       setActiveTab: (tab) => {
         set({ activeTab: tab });
+
         if (typeof window !== 'undefined') {
           const targetPath = getPathFromTab(tab);
           if (window.location.pathname !== targetPath) {
             window.history.pushState({ tab }, '', targetPath);
           }
+          notifyPathChange(); // the Assignments tab follows the path (list or one assignment's page)
         }
       },
 
@@ -496,10 +538,7 @@ export const useStudyFlowStore = create<StudyFlowState>()(
         set((state) => {
           const next = state.theme === 'light' ? 'dark' : 'light';
           saveMode(next);
-          if (typeof document !== 'undefined') {
-            document.documentElement.classList.toggle('dark', next === 'dark');
-            syncThemeColor(next === 'dark');
-          }
+          applyLook(next);
           return { theme: next, themeMode: next };
         });
       },
@@ -507,18 +546,12 @@ export const useStudyFlowStore = create<StudyFlowState>()(
         const theme = resolveTheme(mode, systemPrefersDark());
         set({ themeMode: mode, theme });
         saveMode(mode);
-        if (typeof document !== 'undefined') {
-          document.documentElement.classList.toggle('dark', theme === 'dark');
-          syncThemeColor(theme === 'dark');
-        }
+        applyLook(resolveLook(mode, systemPrefersDark()));
       },
       setTheme: (theme) => {
         set({ theme, themeMode: theme });
         saveMode(theme);
-        if (typeof document !== 'undefined') {
-          document.documentElement.classList.toggle('dark', theme === 'dark');
-          syncThemeColor(theme === 'dark');
-        }
+        applyLook(theme);
       },
 
       assignments: [],
@@ -551,9 +584,19 @@ export const useStudyFlowStore = create<StudyFlowState>()(
               if (updates.title !== undefined) updated.title = clampText(updates.title, LIMITS.assignmentTitle);
               if (updates.course !== undefined) updated.course = clampText(updates.course, LIMITS.assignmentCourse);
               if (updates.notes !== undefined) updated.notes = updates.notes.slice(0, LIMITS.assignmentNotes);
-              // With a checklist the ticks decide progress; a number sent from outside is ignored (see utils/progress).
-              if (updates.progress !== undefined && a.subtasks && a.subtasks.length > 0) updated.progress = a.progress;
-              if (updates.progress !== undefined && !(a.subtasks && a.subtasks.length > 0)) {
+              const hasChecklist = !!(a.subtasks && a.subtasks.length > 0);
+              if (hasChecklist) {
+                // With a checklist the ticks decide progress and status; a number or status sent from outside is ignored (see utils/progress).
+                if (updates.progress !== undefined) updated.progress = a.progress;
+                if (updates.status !== undefined) {
+                  updated.status = a.status;
+                  updated.completedAt = a.completedAt;
+                }
+              } else if (updates.status !== undefined && updates.progress === undefined) {
+                // Without one, the simple status (not started, in progress, done) decides the stored progress.
+                updated.progress = statusProgress(updates.status);
+                updated.completedAt = updates.status === 'completed' ? (a.completedAt ?? new Date().toISOString()) : undefined;
+              } else if (updates.progress !== undefined) {
                 if (updates.progress === 100 && a.status !== 'completed') {
                   updated.status = 'completed';
                   updated.completedAt = new Date().toISOString();
@@ -573,6 +616,7 @@ export const useStudyFlowStore = create<StudyFlowState>()(
             return a;
           })
         }));
+        get().rollWeeklyRepeats();
       },
 
       deleteAssignment: (id) => {
@@ -630,6 +674,8 @@ export const useStudyFlowStore = create<StudyFlowState>()(
         const plan = planArchive({ assignments: state.assignments, sessions: state.sessions, grades: state.grades, notes: state.notes }, carry, id);
         const tag = <T extends object>(list: T[]): (T & { archivedPeriod: string })[] => list.map((x) => ({ ...x, archivedPeriod: id }));
         const archivedNow = { assignments: tag(plan.archive.assignments), sessions: tag(plan.archive.sessions), grades: tag(plan.archive.grades), notes: tag(plan.archive.notes) };
+        // Noted now, as they leave the lists: commitArchive starts a moment later, and a snapshot in between must not put them back.
+        for (const x of [...plan.archive.assignments, ...plan.archive.sessions, ...plan.archive.grades, ...plan.archive.notes, ...plan.keep.grades]) recentWrites.note(x.id);
         const period: Period = {
           id,
           name: name.trim().slice(0, 100) || state.user.semester || 'Past semester',
@@ -724,6 +770,9 @@ export const useStudyFlowStore = create<StudyFlowState>()(
         const removed = get().notes.find((n) => n.id === id);
         set((state) => ({ notes: state.notes.filter((n) => n.id !== id) }));
         const uid = get().userId;
+        // A deleted note is no longer shared: its link stops working (Undo brings the note back unshared).
+        const link = removed?.shareId;
+        if (uid && link) stopSharing(uid, link).catch(failed('stopSharing', () => stopSharing(uid, link)));
         if (uid) {
           deleteNoteFromFirestore(uid, id).catch((err) => {
             failed('deleteNoteFromFirestore')(err);
@@ -732,10 +781,41 @@ export const useStudyFlowStore = create<StudyFlowState>()(
         }
       },
 
-      restoreNote: (note) => {
+      setNoteShareId: (id, shareId) => {
+        let updated: Note | undefined;
+        set((state) => ({
+          notes: state.notes.map((n) => {
+            if (n.id !== id) return n;
+            const { shareId: _old, ...rest } = n;
+            void _old;
+            updated = shareId ? { ...rest, shareId } : rest;
+            return updated;
+          })
+        }));
+        const uid = get().userId;
+        const saved = updated as Note | undefined;
+        if (uid && saved) syncNoteToFirestore(uid, saved).catch(failed('syncNoteToFirestore', () => syncNoteToFirestore(uid, saved)));
+      },
+
+      restoreNote: (restored) => {
+        // Deleting stopped its link, so it comes back unshared.
+        const { shareId: _gone, ...note } = restored;
+        void _gone;
         set((state) => (state.notes.some((n) => n.id === note.id) ? state : { notes: [note, ...state.notes] }));
         const uid = get().userId;
         if (uid) syncNoteToFirestore(uid, note).catch(failed('syncNoteToFirestore', () => syncNoteToFirestore(uid, note)));
+      },
+
+      rollWeeklyRepeats: () => {
+        const { spawned, updated } = rollRepeats(get().assignments, localDateISO());
+        if (spawned.length === 0 && updated.length === 0) return;
+        set((state) => ({ assignments: [...spawned, ...state.assignments.map((a) => updated.find((u) => u.id === a.id) ?? a)] }));
+        const uid = get().userId;
+        if (uid) {
+          for (const a of [...updated, ...spawned]) {
+            syncAssignmentToFirestore(uid, a).catch(failed('syncAssignmentToFirestore', () => syncAssignmentToFirestore(uid, a)));
+          }
+        }
       },
 
       toggleAssignmentComplete: (id) => {
@@ -752,16 +832,13 @@ export const useStudyFlowStore = create<StudyFlowState>()(
                 completedAt: isCompleted ? undefined : new Date().toISOString()
               };
               const uid = get().userId;
-              if (uid) {
-                syncAssignmentToFirestore(uid, updated).catch((err) => {
-                  failed('syncAssignmentToFirestore', () => syncAssignmentToFirestore(uid, updated))(err);
-                });
-              }
+              if (uid) syncFields(uid, id, { status: updated.status, progress: updated.progress, completedAt: updated.completedAt ?? null });
               return updated;
             }
             return a;
           })
         }));
+        get().rollWeeklyRepeats();
       },
 
       toggleSubtask: (assignmentId, subtaskId) => {
@@ -781,12 +858,14 @@ export const useStudyFlowStore = create<StudyFlowState>()(
                 completedAt: allDone ? (a.completedAt || new Date().toISOString()) : undefined
               };
               const uid = get().userId;
-              if (uid) syncAssignmentToFirestore(uid, updated).catch(failed('syncAssignmentToFirestore', () => syncAssignmentToFirestore(uid, updated)));
+              const ticked = updatedSubtasks.find((st) => st.id === subtaskId);
+              if (uid && ticked) syncFields(uid, assignmentId, { tickSubtask: { id: subtaskId, completed: ticked.completed }, status, progress, completedAt: updated.completedAt ?? null });
               return updated;
             }
             return a;
           })
         }));
+        get().rollWeeklyRepeats();
       },
 
       addSubtask: (assignmentId, title) => {
@@ -812,7 +891,7 @@ export const useStudyFlowStore = create<StudyFlowState>()(
                 completedAt: allDone ? (a.completedAt || new Date().toISOString()) : undefined
               };
               const uid = get().userId;
-              if (uid) syncAssignmentToFirestore(uid, updated).catch(failed('syncAssignmentToFirestore', () => syncAssignmentToFirestore(uid, updated)));
+              if (uid) syncFields(uid, assignmentId, { addSubtask: { ...newSubtask, order: currentSubtasks.length }, status, progress, completedAt: updated.completedAt ?? null });
               return updated;
             }
             return a;
@@ -834,7 +913,7 @@ export const useStudyFlowStore = create<StudyFlowState>()(
                 completedAt: allDone ? (a.completedAt || new Date().toISOString()) : undefined
               };
               const uid = get().userId;
-              if (uid) syncAssignmentToFirestore(uid, updated).catch(failed('syncAssignmentToFirestore', () => syncAssignmentToFirestore(uid, updated)));
+              if (uid) syncFields(uid, assignmentId, { removeSubtask: subtaskId, status, progress, completedAt: updated.completedAt ?? null });
               return updated;
             }
             return a;
@@ -939,6 +1018,7 @@ export const useStudyFlowStore = create<StudyFlowState>()(
       timer: idleTimer('focus', defaultSettings.focusDuration),
       nowMs: Date.now(),
       focusCompletedAtMs: null,
+      lastCue: null,
       pomodorosCompleted: 0,
       focusMinutes: 0,
       soundscape: DEFAULT_SOUND,
@@ -946,6 +1026,7 @@ export const useStudyFlowStore = create<StudyFlowState>()(
       soundscapeVolume: DEFAULT_VOLUME,
 
       setTimerMode: (mode) => {
+        set({ lastCue: null });
         stopSoundscape();
         const next = switchMode(mode, durationFor(mode, get().timerSettings));
         set({ timer: next, nowMs: Date.now() });
@@ -956,6 +1037,7 @@ export const useStudyFlowStore = create<StudyFlowState>()(
       startTimer: () => {
         const { soundscape, breakSoundscape, soundscapeVolume, timer } = get();
         if (timer.status === 'running') return;
+        set({ lastCue: null });
         const sound = timer.mode === 'focus' ? soundscape : breakSoundscape;
         if (sound !== 'off') playSoundscape(sound, soundscapeVolume);
         const now = Date.now();
@@ -976,6 +1058,7 @@ export const useStudyFlowStore = create<StudyFlowState>()(
 
       resetTimer: () => {
         stopSoundscape();
+        set({ lastCue: null });
         const next = resetEngine(get().timer);
         set({ timer: next, nowMs: Date.now() });
         const uid = get().userId;
@@ -989,7 +1072,12 @@ export const useStudyFlowStore = create<StudyFlowState>()(
         stopSoundscape();
         const wasFocus = timer.mode === 'focus';
         const now = Date.now();
-        const next = completeEngine(timer);
+        // A block that ends hands over to the next one, ready (not started): a break after focus, focus after a break.
+        const focusDone = get().pomodorosCompleted + (wasFocus ? 1 : 0);
+        const upNext = nextModeAfter(timer.mode, focusDone);
+        const next = switchMode(upNext, durationFor(upNext, get().timerSettings));
+        const kind: CueKind = cueFor(timer.mode);
+        const message = cueMessage(kind, Math.round(next.durationSec / 60));
         set((state) => ({
           timer: next,
           nowMs: now,
@@ -997,10 +1085,14 @@ export const useStudyFlowStore = create<StudyFlowState>()(
           focusMinutes: wasFocus ? state.focusMinutes + Math.round(timer.durationSec / 60) : state.focusMinutes,
           focusCompletedAtMs: wasFocus ? now : state.focusCompletedAtMs
         }));
-        if (wasFocus) playCompletionChime();
+        set({ lastCue: { kind, message, atMs: now } });
+        performCue(kind, message, readCuesMuted(), browserCueDeps(playReliefCue, playNudgeCue));
         if (userId) {
-          if (wasFocus) completeFocusSession(userId, timer);
-          else pushTimerState(userId, next);
+          if (wasFocus) {
+            // The account first records the finished block (timer goes idle), then follows to the break.
+            completeFocusSession(userId, timer);
+            pushTimerState(userId, next);
+          } else pushTimerState(userId, next);
         }
       },
 

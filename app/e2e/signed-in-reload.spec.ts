@@ -14,6 +14,8 @@ type W = {
 async function signIn(page: Page, email = `reload-${Date.now().toString(36)}@example.com`, existing = false): Promise<void> {
   await page.goto('/');
   await page.waitForFunction(() => !!(window as unknown as Partial<W>).__store?.getState().userId);
+  // __auth is added by a separate import: calling it too early fails silently and no pop-up ever opens.
+  await page.waitForFunction(() => !!(window as unknown as Partial<W>).__auth);
   const popupPromise = page.waitForEvent('popup');
   void page.evaluate(() => (window as unknown as W).__auth.signInOrLinkWithGoogle()).catch(() => undefined);
   const popup = await popupPromise;
@@ -107,7 +109,17 @@ test('signing in to an existing account says "Signing you in…" until the plan 
       .getState()
       .addAssignment({ title: 'PROGRESS-ACCOUNT-1', course: 'TEST 101', dueDate: '2030-01-15', priority: 'medium', status: 'pending', progress: 0 })
   );
-  await p1.waitForFunction(() => !(window as unknown as { __store: { getState: () => { isSyncing: boolean } } }).__store.getState().isSyncing);
+  // Wait until the emulator really holds the record. "isSyncing is false" is not enough: it is false just after the add too, before the
+  // write is queued, and closing the page then loses the record (the account loads empty and the plan never shows).
+  const uid = await p1.evaluate(() => (window as unknown as W).__store.getState().userId as string);
+  await expect
+    .poll(async () => {
+      const res = await fetch(`http://127.0.0.1:8080/v1/projects/studyflow-e2e/databases/(default)/documents/users/${uid}/assignments`, {
+        headers: { Authorization: 'Bearer owner' }
+      });
+      return JSON.stringify(await res.json());
+    })
+    .toContain('PROGRESS-ACCOUNT-1');
   await first.close();
 
   // A guest on another device signs in to it: records move, the device is cleared, the page reloads.

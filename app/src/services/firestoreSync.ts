@@ -2,6 +2,8 @@ import {
   collection,
   doc,
   setDoc,
+  updateDoc,
+  FieldPath,
   deleteDoc,
   writeBatch,
   onSnapshot,
@@ -20,19 +22,18 @@ import {
 import { db } from '../lib/firebase';
 import type { Assignment, CourseGrade, Draft, Note, Period, StudySession } from '../types';
 import { useStudyFlowStore } from '../store/studyFlowStore';
-import { fromCloud, sameRun, type TimerState } from '../lib/timerEngine';
-import { ageToDoc, assignmentToDoc, docToAssignment, docToDraft, docToPeriod, draftToDoc, periodToDoc, docToGrade, docToNote, docToProfile, docToSession, gradeToDoc, noteToDoc, profileToDoc, sessionToDoc, docToTimerPrefs, timerPrefsToDoc } from './firestoreMappers';
-import { RECENT_WRITE_MS, createRecentWrites, mergeById } from './mergeById';
+import { focusSecondsToRecord, fromCloud, sameRun, type TimerState } from '../lib/timerEngine';
+import type { PendingMerge } from '../lib/pendingMerge';
+import { REMOVE_FIELD, assignmentChangesToUpdates, type AssignmentFieldChanges, ageToDoc, assignmentToDoc, docToAssignment, docToDraft, docToPeriod, draftToDoc, periodToDoc, docToGrade, docToNote, docToProfile, docToSession, gradeToDoc, noteToDoc, profileToDoc, sessionToDoc, docToTimerPrefs, timerPrefsToDoc } from './firestoreMappers';
+import { RECENT_WRITE_MS, mergeById, recentDeletes, recentWrites } from './mergeById';
 import { isDefaultTimerPrefs, type TimerPrefs } from '../utils/devicePrefs';
-import { cleanUpProfile } from '../utils/placeholderProfile';
+import { cleanUpProfile, isPlaceholderName } from '../utils/placeholderProfile';
 import { cleanAgeRecord, readDeviceAge } from '../utils/ageGate';
 import { isLegacySeedId } from '../utils/sampleData';
 import { announceAccountLoaded } from '../lib/signInProgress';
 
 const LIST_CAP = 500;
 
-/** Items this device wrote a moment ago: a snapshot worked out just before such a write must not put the old version back (see mergeById). */
-const recentWrites = createRecentWrites();
 
 let activeUnsubscribes: Unsubscribe[] = [];
 
@@ -282,10 +283,15 @@ export function initFirestoreSync(uid: string): () => void {
 
       if (data && typeof data.name === 'string') {
         const remote = docToProfile(data);
-        useStudyFlowStore.setState((st) => ({
-          user: { ...st.user, ...remote.user },
-          customPhotoUrl: remote.photo ?? st.customPhotoUrl
-        }));
+        // This device saved its profile a moment ago and the snapshot is still unconfirmed: it can be the echo of an EARLIER save (the
+        // account's first profile, say) arriving just after the student saved semester dates, and would put the old profile back. What is
+        // on screen is newer; the confirming snapshot (its server time differs, so it always fires) is applied.
+        if (!(snap.metadata.hasPendingWrites && recentWrites.wroteJustNow(userDocRef.path))) {
+          useStudyFlowStore.setState((st) => ({
+            user: { ...st.user, ...remote.user },
+            customPhotoUrl: remote.photo ?? st.customPhotoUrl
+          }));
+        }
         // This device has a picture the stored profile lacks: share it (once).
         if (remote.photo === null && useStudyFlowStore.getState().customPhotoUrl && !photoShared) {
           photoShared = true;
@@ -390,9 +396,18 @@ export function initFirestoreSync(uid: string): () => void {
       }
       draftsSeeded = true;
 
-      const remote: Draft[] = [];
-      snapshot.forEach((d) => remote.push(docToDraft(d.id, d.data())));
-      if (isCurrentUser(uid)) useStudyFlowStore.setState({ drafts: remote });
+      // Same rule as the other lists (see mergeById): a snapshot that was worked out before this device's latest save must not put the
+      // older text back, or Full screen would open on text from before the last keystrokes.
+      const remote: { item: Draft; pendingWrite: boolean }[] = [];
+      snapshot.forEach((d) => remote.push({ item: docToDraft(d.id, d.data()), pendingWrite: d.metadata.hasPendingWrites }));
+      const apply = () => {
+        if (!isCurrentUser(uid)) return;
+        useStudyFlowStore.setState((st) => {
+          return { drafts: mergeById(remote, st.drafts, recentWrites.wroteJustNow) };
+        });
+      };
+      apply();
+      holdBackThenApply('drafts', remote, apply, syncGeneration);
     },
     (err) => console.warn('Firestore drafts listener warning (using offline cache):', err.message)
   );
@@ -442,13 +457,15 @@ export function initFirestoreSync(uid: string): () => void {
         const apply = () => {
           if (!isCurrentUser(uid)) return;
           useStudyFlowStore.setState((st) => {
-            const merged = mergeById(remote, filtered ? st.assignments : [...st.assignments, ...st.archived.assignments], recentWrites.wroteJustNow).sort((a, b) => a.dueDate.localeCompare(b.dueDate));
+            const merged = mergeById(remote, filtered ? st.assignments : [...st.assignments, ...st.archived.assignments], recentWrites.wroteJustNow, recentDeletes.wroteJustNow).sort((a, b) => a.dueDate.localeCompare(b.dueDate));
             const { current, archived } = splitArchived(merged);
             return filtered ? { assignments: current } : { assignments: current, archived: { ...st.archived, assignments: archived } };
           });
         };
         apply();
         holdBackThenApply('assignments', remote, apply, syncGeneration);
+        // The account's own data is here now, so a repeating deadline that is done or past its date can safely make its next one.
+        if (!snapshot.metadata.fromCache || filtered) useStudyFlowStore.getState().rollWeeklyRepeats();
       },
       (err) => console.warn('Firestore assignments listener warning (using offline cache):', err.message)
     );
@@ -481,7 +498,7 @@ export function initFirestoreSync(uid: string): () => void {
         const apply = () => {
           if (!isCurrentUser(uid)) return;
           useStudyFlowStore.setState((st) => {
-            const merged = mergeById(remote, filtered ? st.notes : [...st.notes, ...st.archived.notes], recentWrites.wroteJustNow).sort((a, b) => b.editedAt.localeCompare(a.editedAt));
+            const merged = mergeById(remote, filtered ? st.notes : [...st.notes, ...st.archived.notes], recentWrites.wroteJustNow, recentDeletes.wroteJustNow).sort((a, b) => b.editedAt.localeCompare(a.editedAt));
             const { current, archived } = splitArchived(merged);
             return filtered ? { notes: current } : { notes: current, archived: { ...st.archived, notes: archived } };
           });
@@ -593,7 +610,28 @@ export async function syncAssignmentToFirestore(uid: string, assignment: Assignm
   });
 }
 
+/**
+ * Writes only the changed fields of one assignment (a tick, finishing it, adding or removing a checklist step). The rules check the whole
+ * stored document after the change, so every rule still applies. An assignment deleted elsewhere is not brought back: that is not an error.
+ */
+export async function updateAssignmentFieldsInFirestore(uid: string, assignmentId: string, changes: AssignmentFieldChanges): Promise<void> {
+  recentWrites.note(assignmentId);
+  const updates = assignmentChangesToUpdates(changes);
+  if (updates.length === 0) return;
+  const [first, ...rest] = updates;
+  const more: unknown[] = [];
+  for (const u of rest) more.push(new FieldPath(...u.path), u.value === REMOVE_FIELD ? deleteField() : u.value);
+  more.push('updatedAt', serverTimestamp());
+  try {
+    await updateDoc(doc(db, 'users', uid, 'assignments', assignmentId), new FieldPath(...first!.path), first!.value === REMOVE_FIELD ? deleteField() : first!.value, ...more);
+  } catch (err) {
+    if ((err as { code?: string })?.code === 'not-found') return;
+    throw err;
+  }
+}
+
 export async function deleteAssignmentFromFirestore(uid: string, assignmentId: string): Promise<void> {
+  recentDeletes.note(assignmentId);
   await deleteDoc(doc(db, 'users', uid, 'assignments', assignmentId));
 }
 
@@ -616,7 +654,9 @@ export async function syncProfile(uid: string): Promise<void> {
   for (const key of ['semesterStart', 'semesterEnd', 'timeZone', 'photo']) {
     if (data[key] === undefined) data[key] = deleteField();
   }
-  await setDoc(doc(db, 'users', uid), data, { merge: true });
+  const ref = doc(db, 'users', uid);
+  recentWrites.note(ref.path);
+  await setDoc(ref, data, { merge: true });
 }
 
 /** Stores the age answer from this device in the account (a merge, so nothing else in the profile moves). */
@@ -638,10 +678,14 @@ export async function cleanUpStoredProfile(uid: string, googleName: string | nul
   if (profileCleanedFor === uid) return;
   profileCleanedFor = uid;
   const ref = doc(db, 'users', uid);
+  const nameBefore = useStudyFlowStore.getState().user.name;
   const snap = await getDocFromServer(ref);
   if (!snap.exists() || !isCurrentUser(uid)) return;
   const stored = docToProfile(snap.data()).user;
-  const fixed = cleanUpProfile({ name: stored.name ?? '', university: stored.university ?? '', program: stored.program ?? '' }, googleName);
+  // The student may have typed their own name while the stored copy was being read (the read is a round trip): that name must win.
+  const nameNow = useStudyFlowStore.getState().user.name;
+  const typedMeanwhile = nameNow !== nameBefore && !isPlaceholderName(nameNow);
+  const fixed = cleanUpProfile({ name: stored.name ?? '', university: stored.university ?? '', program: stored.program ?? '' }, typedMeanwhile ? null : googleName);
   if (!fixed) return;
   await setDoc(ref, { ...fixed, updatedAt: serverTimestamp() }, { merge: true });
 }
@@ -681,46 +725,25 @@ export function planMerge<T extends { id: string }>(existingIds: Set<string>, gu
   return guestItems.filter((item) => !existingIds.has(item.id));
 }
 
-export async function mergeGuestDataIntoAccount(
-  uid: string,
-  guest: { assignments: Assignment[]; sessions: StudySession[]; grades?: CourseGrade[]; notes?: Note[] }
-): Promise<void> {
-  const guestGrades = guest.grades ?? [];
-  const guestNotes = guest.notes ?? [];
-  if (guest.assignments.length === 0 && guest.sessions.length === 0 && guestGrades.length === 0 && guestNotes.length === 0) return;
-  const [asgSnap, sesSnap, gradeSnap] = await Promise.all([
-    getDocs(query(collection(db, 'users', uid, 'assignments'), limit(LIST_CAP))),
-    getDocs(query(collection(db, 'users', uid, 'sessions'), limit(LIST_CAP))),
-    getDocs(query(collection(db, 'users', uid, 'grades'), limit(LIST_CAP)))
-  ]);
-  const newGrades = planMerge(new Set(gradeSnap.docs.map((d) => d.id)), guestGrades);
-  const newAssignments = planMerge(new Set(asgSnap.docs.map((d) => d.id)), guest.assignments);
-  const newSessions = planMerge(new Set(sesSnap.docs.map((d) => d.id)), guest.sessions);
-
-  const batch = writeBatch(db);
-  newGrades.slice(0, LIST_CAP).forEach((g) =>
-    batch.set(doc(db, 'users', uid, 'grades', g.id), { ...gradeToDoc(g), updatedAt: serverTimestamp() })
-  );
-  newAssignments.slice(0, LIST_CAP).forEach((a) =>
-    batch.set(doc(db, 'users', uid, 'assignments', a.id), { ...assignmentToDoc(a), updatedAt: serverTimestamp() })
-  );
-  newSessions.slice(0, LIST_CAP).forEach((x) =>
-    batch.set(doc(db, 'users', uid, 'sessions', x.id), { ...sessionToDoc(x), updatedAt: serverTimestamp() })
-  );
-  await batch.commit();
-
-  // Notes go in their own batch, so one collection can never block the others.
-  if (guestNotes.length > 0) {
-    const noteSnap = await getDocs(query(collection(db, 'users', uid, 'notes'), limit(LIST_CAP)));
-    const newNotes = planMerge(new Set(noteSnap.docs.map((d) => d.id)), guestNotes);
-    if (newNotes.length > 0) {
-      const noteBatch = writeBatch(db);
-      newNotes.slice(0, LIST_CAP).forEach((n) =>
-        noteBatch.set(doc(db, 'users', uid, 'notes', n.id), { ...noteToDoc(n), updatedAt: serverTimestamp() })
-      );
-      await noteBatch.commit();
+export async function mergeGuestDataIntoAccount(uid: string, guest: Omit<PendingMerge, 'uid'>): Promise<void> {
+  const old = guest.archived;
+  // Each id is asked for on the server: a list query stops at 500, and a missed document would be overwritten.
+  const copy = async <T extends { id: string }>(name: string, items: T[], toDoc: (item: T) => object) => {
+    const found = await Promise.all(items.map((x) => getDocFromServer(doc(db, 'users', uid, name, x.id))));
+    const fresh = planMerge(new Set(items.filter((_, n) => found[n].exists()).map((x) => x.id)), items);
+    for (let n = 0; n < fresh.length; n += 400) {
+      const batch = writeBatch(db);
+      fresh.slice(n, n + 400).forEach((x) => batch.set(doc(db, 'users', uid, name, x.id), { ...toDoc(x), updatedAt: serverTimestamp() }));
+      await batch.commit();
     }
-  }
+  };
+  await copy('grades', [...(guest.grades ?? []), ...(old?.grades ?? [])], gradeToDoc);
+  await copy('assignments', [...guest.assignments, ...(old?.assignments ?? [])], assignmentToDoc);
+  await copy('sessions', [...guest.sessions, ...(old?.sessions ?? [])], sessionToDoc);
+  await copy('notes', [...(guest.notes ?? []), ...(old?.notes ?? [])], noteToDoc);
+  await copy('drafts', guest.drafts ?? [], draftToDoc);
+  // Last, so a past semester never shows before its items are there.
+  await copy('semesters', guest.periods ?? [], periodToDoc);
 }
 
 function timerDocBody(t: TimerState, rev: number): Record<string, unknown> {
@@ -776,7 +799,8 @@ export function completeFocusSession(uid: string, t: TimerState): void {
   cloudStatus = 'idle';
   const batch = writeBatch(db);
   batch.set(doc(db, 'users', uid, 'focusSessions', `run-${runRev}`), {
-    durationSeconds: t.durationSec,
+    // After a pause and resume the cloud has only seen the time since the resume (see focusSecondsToRecord); more would be refused.
+    durationSeconds: focusSecondsToRecord(t),
     mode: 'focus',
     completedAt: serverTimestamp(),
     localDate: localDateString(new Date())
@@ -793,7 +817,12 @@ export async function syncNoteToFirestore(uid: string, note: Note): Promise<void
 }
 
 export async function deleteNoteFromFirestore(uid: string, noteId: string): Promise<void> {
+  recentDeletes.note(noteId);
   await deleteDoc(doc(db, 'users', uid, 'notes', noteId));
+}
+
+export async function deletePeriodFromFirestore(uid: string, periodId: string): Promise<void> {
+  await deleteDoc(doc(db, 'users', uid, 'semesters', periodId));
 }
 
 export async function syncPeriodToFirestore(uid: string, period: Period): Promise<void> {
@@ -802,8 +831,9 @@ export async function syncPeriodToFirestore(uid: string, period: Period): Promis
 
 /**
  * Writes an archive to the account in batches of 400 (Firestore allows 500 per batch). Every write sets a whole document, so running it
- * again after a failure simply writes the same values; nothing is ever deleted here. The period record goes in last, so a half-finished
- * archive never shows up as a past semester.
+ * again after a failure simply writes the same values; nothing is ever deleted here. The period record is the very last write of the very
+ * last batch, so a half-finished archive never shows up as a past semester, and it is committed together with the final items (not as a
+ * separate write afterwards, which left a gap where the items were saved but the semester was not yet).
  */
 export async function commitArchive(
   uid: string,
@@ -819,15 +849,18 @@ export async function commitArchive(
   for (const n of items.notes) ops.push((b) => b.set(doc(db, 'users', uid, 'notes', n.id), { ...noteToDoc(n), ...stamp }));
   // Courses that stay (their scores cleared for the new period)
   for (const g of keptGrades) ops.push((b) => b.set(doc(db, 'users', uid, 'grades', g.id), { ...gradeToDoc(g), ...stamp }));
+  ops.push((b) => b.set(doc(db, 'users', uid, 'semesters', period.id), { ...periodToDoc(period), ...stamp }));
+  // Like every other write: a snapshot worked out just before this one must not put an old version back on screen (a kept course's old score).
+  for (const x of [...items.assignments, ...items.sessions, ...items.grades, ...items.notes, ...keptGrades]) recentWrites.note(x.id);
   for (let i = 0; i < ops.length; i += 400) {
     const batch = writeBatch(db);
     ops.slice(i, i + 400).forEach((op) => op(batch));
     await batch.commit();
   }
-  await syncPeriodToFirestore(uid, period);
 }
 
 export async function syncDraftToFirestore(uid: string, draft: Draft): Promise<void> {
+  recentWrites.note(draft.id);
   await setDoc(doc(db, 'users', uid, 'drafts', draft.id), { ...draftToDoc(draft), updatedAt: serverTimestamp() });
 }
 

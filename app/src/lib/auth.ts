@@ -21,6 +21,7 @@ import { googleProfileOf } from '../utils/placeholderProfile';
 import { cleanUpStoredProfile, initFirestoreSync, mergeGuestDataIntoAccount, unsubscribeAllFirestoreSync } from '../services/firestoreSync';
 import { deleteAllFiles } from './localFiles';
 import { postAuthNotice } from './authNotice';
+import { confirmAction } from './confirm';
 import { clearSyncErrors } from './syncErrors';
 import { friendlyAuthMessage } from './authActions';
 import { markRedirectPending, takeRedirectPending, windowOpenIsReplaced } from '../utils/popupSupport';
@@ -29,9 +30,11 @@ import { withoutSample } from '../utils/sampleData';
 import { clearPendingMerge, readPendingMerge, savePendingMerge } from './pendingMerge';
 import { clearDeviceAge } from '../utils/ageGate';
 import { deleteAllUserData } from '../services/accountDeletion';
-import { MOVING_MESSAGE, markSigningInAcrossReload, setSignInProgress } from './signInProgress';
+import { LOADING_MESSAGE, MOVING_MESSAGE, markSigningInAcrossReload, setSignInProgress } from './signInProgress';
 
 export const STORAGE_KEY = 'studyflow_storage_v1';
+
+const UNSENT_WAIT_MS = 4000;
 
 const authBroadcast =
   typeof window !== 'undefined' && 'BroadcastChannel' in window ? new BroadcastChannel('studyflow_auth_channel') : null;
@@ -49,7 +52,7 @@ if (authBroadcast) {
  * Removes everything this browser holds for the previous user: listeners, in-memory store,
  * localStorage, sessionStorage, Cache Storage and (optionally) the Firestore IndexedDB cache.
  */
-export async function wipeLocalUserData(opts: { clearFirestoreCache: boolean; keepAge?: boolean }): Promise<void> {
+export async function wipeLocalUserData(opts: { clearFirestoreCache: boolean; forgetAge?: boolean }): Promise<void> {
   unsubscribeAllFirestoreSync();
   clearSyncErrors(); // the previous person's failed saves must not follow the next person
   useStudyFlowStore.getState().resetStore();
@@ -59,8 +62,9 @@ export async function wipeLocalUserData(opts: { clearFirestoreCache: boolean; ke
   } catch {
     /* storage unavailable */
   }
-  // The age answer belongs to the person who gave it. It stays only while a sign-in reloads the page (it is still to be stored in the account).
-  if (!opts.keepAge) clearDeviceAge();
+  // The age answer (a band, never a birth date) stays on this device through sign-out, so the question is asked once per device, not on
+  // every sign-in (Derek's decision). Deleting the account forgets it.
+  if (opts.forgetAge) clearDeviceAge();
   // PDFs attached to notes live only in this browser, so they must not outlive the signed-in student.
   await deleteAllFiles().catch(() => undefined);
   try {
@@ -127,7 +131,7 @@ let wiping = false;
 async function wipeAndReload(opts: { signingIn?: boolean } = {}): Promise<void> {
   wiping = true; // the page is about to reload; ignore any further auth events
   await waitForPendingWrites(db).catch(() => undefined);
-  await wipeLocalUserData({ clearFirestoreCache: true, keepAge: opts.signingIn === true });
+  await wipeLocalUserData({ clearFirestoreCache: true });
   // After the wipe (which empties sessionStorage): keep "Signing you in…" on screen across the reload.
   if (opts.signingIn) markSigningInAcrossReload();
   window.location.reload();
@@ -180,7 +184,7 @@ async function retryPendingMerge(uid: string): Promise<void> {
   const pending = readPendingMerge(uid);
   if (!pending) return;
   try {
-    await mergeGuestDataIntoAccount(uid, { assignments: pending.assignments, sessions: pending.sessions, grades: pending.grades, notes: pending.notes });
+    await mergeGuestDataIntoAccount(uid, pending);
     clearPendingMerge();
   } catch (err) {
     console.warn('Could not finish moving the guest records yet; will retry next time:', err);
@@ -305,15 +309,25 @@ async function mergeGuestIntoExistingAccount(error: unknown): Promise<User> {
 
   // Capture the guest's records before the account switch clears the store.
   const state = useStudyFlowStore.getState();
+  const sampleIds = new Set([...state.assignments, ...state.archived.assignments].filter((x) => x.sample).map((x) => x.id));
   const guestData = {
     assignments: withoutSample(state.assignments),
     sessions: withoutSample(state.sessions),
     grades: withoutSample(state.grades),
-    notes: state.notes
+    notes: state.notes,
+    drafts: state.drafts.filter((d) => !sampleIds.has(d.id)),
+    archived: {
+      assignments: withoutSample(state.archived.assignments),
+      sessions: withoutSample(state.archived.sessions),
+      grades: withoutSample(state.archived.grades),
+      notes: state.archived.notes
+    },
+    periods: state.periods
   };
   mergeInProgress = true;
   // Google's window has closed, but moving the records and reloading takes a few seconds more: say so.
-  setSignInProgress(MOVING_MESSAGE);
+  const hasGuestWork = [guestData, guestData.archived].some((d) => d.assignments.length + d.sessions.length + d.grades.length + d.notes.length > 0) || guestData.drafts.length > 0;
+  setSignInProgress(hasGuestWork ? MOVING_MESSAGE : LOADING_MESSAGE);
   let result: Awaited<ReturnType<typeof signInWithCredential>>;
   try {
     result = await signInWithCredential(auth, credential);
@@ -383,7 +397,12 @@ export async function completeRedirectSignIn(): Promise<void> {
 export async function deleteMyAccount(): Promise<void> {
   const user = auth.currentUser;
   if (!user || user.isAnonymous) throw new AuthGuidanceError('auth/no-account', 'There is no signed-in account to delete.');
-  await reauthenticateWithPopup(user, googleProvider, browserPopupRedirectResolver);
+  // No same-page fallback: a redirect would come back to a page that must then delete without being asked again.
+  const blocked = () => new AuthGuidanceError('auth/delete-popup-blocked', 'The Google window needed to delete the account was blocked.');
+  if (windowOpenIsReplaced()) throw blocked();
+  await reauthenticateWithPopup(user, googleProvider, browserPopupRedirectResolver).catch((err) => {
+    throw (err as { code?: string })?.code === 'auth/popup-blocked' ? blocked() : err;
+  });
   wiping = true; // ignore auth events while the account goes away
   try {
     await waitForPendingWrites(db).catch(() => undefined);
@@ -397,7 +416,7 @@ export async function deleteMyAccount(): Promise<void> {
     throw err;
   }
   authBroadcast?.postMessage('signout');
-  await wipeLocalUserData({ clearFirestoreCache: true });
+  await wipeLocalUserData({ clearFirestoreCache: true, forgetAge: true });
   window.location.reload();
 }
 
@@ -405,9 +424,27 @@ export async function deleteMyAccount(): Promise<void> {
  * Signs out, broadcasts to other tabs, wipes everything stored for this user on the device,
  * then reloads into a clean guest session.
  */
-export async function signOutUser(): Promise<void> {
+export async function signOutUser(): Promise<boolean> {
+  // Signing out clears the offline cache, so unsent work would be gone for good. waitForPendingWrites never resolves offline.
+  const sent = await Promise.race([
+    waitForPendingWrites(db).then(
+      () => true,
+      () => false
+    ),
+    new Promise<boolean>((r) => setTimeout(() => r(false), UNSENT_WAIT_MS))
+  ]);
+  if (
+    !sent &&
+    !(await confirmAction({
+      title: 'Some work has not reached your account',
+      body: 'Your latest changes are only on this device (you may be offline). Signing out now deletes them for good. Cancel, reconnect and wait for Saved to keep them.',
+      confirmLabel: 'Sign out and delete them'
+    }))
+  )
+    return false;
   authBroadcast?.postMessage('signout');
   await firebaseSignOut(auth);
   await wipeLocalUserData({ clearFirestoreCache: true });
   window.location.reload();
+  return true;
 }

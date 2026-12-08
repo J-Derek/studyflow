@@ -1,9 +1,17 @@
 import type { Assignment, StudySession } from '../types';
+import { kindOf, KIND_META } from './kinds';
 
 /**
  * The maths behind the month and week calendar. Dates are plain "YYYY-MM-DD" text in the student's own calendar (no time zones involved),
- * weeks start on Monday, and classes repeat every week on their day (the same rule the .ics export uses).
+ * weeks start on Monday, and classes repeat every week on their day (the same rule the .ics export uses), between the semester dates when
+ * the student has set them. A block with a `date` (an exam or a review) happens once, on that date only.
  */
+
+/** The semester's first and last day ("YYYY-MM-DD"). Either may be missing: then weekly classes have no limit on that side. */
+export interface Term {
+  start?: string;
+  end?: string;
+}
 export interface DayCell {
   /** "YYYY-MM-DD" */
   date: string;
@@ -61,17 +69,27 @@ export function monthGrid(year: number, month: number): DayCell[][] {
   return rows;
 }
 
-/** Classes that happen on one date (a class repeats every week on its day), earliest first. */
-export function classesOn(sessions: StudySession[], date: string): StudySession[] {
-  const dow = dayOfWeekOf(date);
-  return sessions.filter((s) => s.dayOfWeek === dow).sort((a, b) => a.startTime.localeCompare(b.startTime));
+/** True when `date` is inside the semester (or on the open side of a date that is not set). */
+export function inTerm(date: string, term?: Term): boolean {
+  return !(term?.start && date < term.start) && !(term?.end && date > term.end);
+}
+
+/** True when a block meets on `date`: a dated block on its own date, a weekly one on its weekday inside the semester. */
+export function meetsOn(s: Pick<StudySession, 'dayOfWeek' | 'date'>, date: string, term?: Term): boolean {
+  if (s.date) return s.date === date;
+  return s.dayOfWeek === dayOfWeekOf(date) && inTerm(date, term);
+}
+
+/** Classes that happen on one date, earliest first. */
+export function classesOn(sessions: StudySession[], date: string, term?: Term): StudySession[] {
+  return sessions.filter((s) => meetsOn(s, date, term)).sort((a, b) => a.startTime.localeCompare(b.startTime));
 }
 
 /** Every date from `from` to `to` (both included) that has at least one class, with its classes. */
-export function occurrencesInRange(sessions: StudySession[], from: string, to: string): Map<string, StudySession[]> {
+export function occurrencesInRange(sessions: StudySession[], from: string, to: string, term?: Term): Map<string, StudySession[]> {
   const out = new Map<string, StudySession[]>();
   for (let d = from; d <= to; d = addDays(d, 1)) {
-    const list = classesOn(sessions, d);
+    const list = classesOn(sessions, d, term);
     if (list.length > 0) out.set(d, list);
   }
   return out;
@@ -107,6 +125,98 @@ export function selectPendingDeadlines(assignments: Assignment[]): Assignment[] 
         (x.dueTime ?? '23:59').localeCompare(y.dueTime ?? '23:59') ||
         x.title.localeCompare(y.title)
     );
+}
+
+export interface BusyWeek {
+  /** How many exams, tests and projects fall in the window. */
+  count: number;
+  /** First and last due date inside the window ("YYYY-MM-DD"). */
+  from: string;
+  to: string;
+  /** "Busy week: 2 exams, 1 test, 18 to 22 Nov" */
+  label: string;
+}
+
+/** Number of heavy items (exam, test, project) within one 7-day window that makes a week "busy". */
+export const BUSY_WEEK_COUNT = 3;
+const HEAVY_KINDS = ['exam', 'test', 'project'];
+const SHORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+function shortRange(from: string, to: string): string {
+  const [, fm, fd] = from.split('-').map(Number);
+  const [, tm, td] = to.split('-').map(Number);
+  if (from === to) return `${fd} ${SHORT_MONTHS[fm - 1]}`;
+  if (fm === tm) return `${fd} to ${td} ${SHORT_MONTHS[tm - 1]}`;
+  return `${fd} ${SHORT_MONTHS[fm - 1]} to ${td} ${SHORT_MONTHS[tm - 1]}`;
+}
+
+/**
+ * The first stretch of 7 days (from `today` on) that holds 3 or more unfinished exams, tests or projects, or null. Overdue, finished and
+ * sample items do not count. A window starts on the due date of one of the items, so "18 to 22 Nov" is exactly the dates of the pile-up.
+ */
+export function findBusyWeek(assignments: Assignment[], today: string): BusyWeek | null {
+  const heavy = assignments
+    .filter((a) => a.status !== 'completed' && !a.sample && a.dueDate >= today && HEAVY_KINDS.includes(kindOf(a)))
+    .sort((x, y) => x.dueDate.localeCompare(y.dueDate));
+  for (let i = 0; i < heavy.length; i++) {
+    const end = addDays(heavy[i].dueDate, 6);
+    const inWindow = heavy.slice(i).filter((a) => a.dueDate <= end);
+    if (inWindow.length < BUSY_WEEK_COUNT) continue;
+    const from = inWindow[0].dueDate;
+    const to = inWindow[inWindow.length - 1].dueDate;
+    const counts = new Map<string, number>();
+    for (const a of inWindow) counts.set(kindOf(a), (counts.get(kindOf(a)) ?? 0) + 1);
+    const parts = HEAVY_KINDS.filter((k) => counts.has(k)).map((k) => {
+      const n = counts.get(k)!;
+      return `${n} ${KIND_META[k as keyof typeof KIND_META].label.toLowerCase()}${n === 1 ? '' : 's'}`;
+    });
+    return { count: inWindow.length, from, to, label: `Busy week: ${parts.join(', ')}, ${shortRange(from, to)}` };
+  }
+  return null;
+}
+
+export interface MonthSummary {
+  /** Deadlines due in the month. */
+  total: number;
+  pending: number;
+  done: number;
+  /** Unfinished exams, tests and projects due in the month. */
+  exams: number;
+  tests: number;
+  projects: number;
+  /** The day with the most unfinished deadlines, when that is two or more (the earliest on a tie). */
+  busiest: { date: string; count: number } | null;
+}
+
+/** First and last day of a month as "YYYY-MM-DD" (month is 1 to 12). */
+export function monthRange(year: number, month: number): { from: string; to: string } {
+  const last = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  return { from: isoDate(year, month, 1), to: isoDate(year, month, last) };
+}
+
+/** What a month holds, for the strip above the month grid. */
+export function monthSummary(deadlines: Map<string, Assignment[]>, year: number, month: number): MonthSummary {
+  const { from, to } = monthRange(year, month);
+  const out: MonthSummary = { total: 0, pending: 0, done: 0, exams: 0, tests: 0, projects: 0, busiest: null };
+  for (const [date, items] of [...deadlines.entries()].sort((a, b) => a[0].localeCompare(b[0]))) {
+    if (date < from || date > to) continue;
+    let pendingToday = 0;
+    for (const a of items) {
+      out.total++;
+      if (a.status === 'completed') {
+        out.done++;
+        continue;
+      }
+      out.pending++;
+      pendingToday++;
+      const k = kindOf(a);
+      if (k === 'exam') out.exams++;
+      else if (k === 'test') out.tests++;
+      else if (k === 'project') out.projects++;
+    }
+    if (pendingToday >= 2 && (!out.busiest || pendingToday > out.busiest.count)) out.busiest = { date, count: pendingToday };
+  }
+  return out;
 }
 
 /** "November 2026" */

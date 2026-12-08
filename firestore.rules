@@ -12,18 +12,18 @@ service cloud.firestore {
     //
     // /users/{userId}/assignments/{id}
     //   id, title, course, dueDate (YYYY-MM-DD), dueTime? (HH:mm), priority,
-    //   status, kind? ('assignment'|'exam'|'test'|'reading'|'project'; missing = assignment), progress (0..100), createdAt (client ISO string, immutable),
+    //   status, repeat? ({every: 'week', until? date}), repeatOf? (series id), kind? ('assignment'|'exam'|'test'|'reading'|'project'; missing = assignment), progress (0..100), createdAt (client ISO string, immutable),
     //   updatedAt (server time), notes?, completedAt?, sample? (bool),
     //   subtasks? (map keyed by subtask id, or legacy list; max 100)
     //
     // /users/{userId}/semesters/{periodId}
     //   id, name, label ('semester'|'term'|'trimester'), archivedAt (ISO text), counts {assignments, sessions, grades, notes}, updatedAt (server time)
-    //   Items archived into it carry archivedPeriod = this id (optional on assignments, sessions, grades, notes). They also carry archived (bool): false for current items, true once archived, so the app can load current items only.
+    //   Items archived into it carry archivedPeriod = this id (optional on assignments, sessions, grades, notes). They also carry archived (bool, required since 2026-11-13): false for current items, true once archived, so the app can load current items only.
     //
     // /users/{userId}/drafts/{assignmentId}
     //   id (= assignment id), body (Markdown, up to 200000 characters), format ('markdown'), editedAt (ISO text), updatedAt (server time)
     //
-    // /users/{userId}/sessions/{id}          (weekly timetable blocks)
+    // /users/{userId}/sessions/{id}          (timetable blocks: weekly, or once on `date`)
     //   id, title, course, dayOfWeek (0..6), startTime, endTime, type,
     //   updatedAt (server time), color?, sample? (bool)
     //
@@ -40,6 +40,17 @@ service cloud.firestore {
     // /users/{userId}/focusSessions/run-{rev}
     //   Created only in a batch with the timer going running -> idle, and only
     //   after enough server time has elapsed since the timer started.
+    //
+    // /users/{userId}/shares/{shareId}       (owner-only marker for a note shared by link)
+    //   id (= shareId), noteId, sharedAt (server time)
+    //
+    // /sharedNotes/{shareId}                  (public read-only copy of a note; anyone with the link can get it, nobody can list)
+    //   title, body (up to 100000 characters), course, sharedAt (server time), updatedAt (server time), sharedBy? (display name)
+    //   No uid or email: who owns it is the marker above, created in the same batch.
+    //
+    // /sharedCourses/{shareId}                (public read-only snapshot of one course; same link and marker scheme as notes)
+    //   code, name, parts (what the student ticked), sharedAt, updatedAt, sharedBy?, and only the ticked parts:
+    //   notes, deadlines, classes, grades. The marker for it carries courseId instead of noteId.
     //
     // Default: deny everything else.
     // ===============================================================
@@ -77,7 +88,7 @@ service cloud.firestore {
 
     function isValidUser(data, userId) {
       return data.keys().hasAll(['uid', 'name', 'university', 'program', 'semester', 'updatedAt']) &&
-             data.keys().hasOnly(['uid', 'name', 'university', 'program', 'semester', 'semesterStart', 'semesterEnd', 'timeZone', 'photo', 'updatedAt', 'onboarding', 'timerPrefs', 'ageConfirmed', 'periodLabel']) &&
+             data.keys().hasOnly(['uid', 'name', 'university', 'program', 'semester', 'semesterStart', 'semesterEnd', 'timeZone', 'photo', 'updatedAt', 'onboarding', 'timerPrefs', 'ageConfirmed', 'periodLabel', 'gradingScale']) &&
              data.uid is string && data.uid == userId &&
              validString(data.name, 1, 100) &&
              validString(data.university, 1, 150) &&
@@ -96,6 +107,7 @@ service cloud.firestore {
                 data.onboarding.dismissed is bool)) &&
              (!('timerPrefs' in data) || isValidTimerPrefs(data.timerPrefs)) &&
              (!('periodLabel' in data) || data.periodLabel in ['semester', 'term', 'trimester']) &&
+             (!('gradingScale' in data) || data.gradingScale in ['us4', 'pct', 'uk', 'ke']) &&
              (!('ageConfirmed' in data) || isValidAgeConfirmed(data.ageConfirmed));
     }
 
@@ -126,14 +138,24 @@ service cloud.firestore {
              p.soundscapeVolume is number && p.soundscapeVolume >= 0 && p.soundscapeVolume <= 1;
     }
 
+    // A weekly repeating deadline: repeat = {every: 'week', until?: 'YYYY-MM-DD'}.
+    function isValidRepeat(data) {
+      return !('repeat' in data) ||
+             (data.repeat is map &&
+              data.repeat.keys().hasAll(['every']) &&
+              data.repeat.keys().hasOnly(['every', 'until']) &&
+              data.repeat.every == 'week' &&
+              (!('until' in data.repeat) || validDate(data.repeat.until)));
+    }
+
     function isValidAssignment(data) {
       return data.keys().hasAll(['id', 'title', 'course', 'dueDate', 'priority', 'status', 'progress', 'createdAt', 'updatedAt']) &&
              data.keys().hasOnly([
                'id', 'title', 'course', 'dueDate', 'dueTime', 'priority', 'status',
-               'progress', 'notes', 'subtasks', 'createdAt', 'completedAt', 'updatedAt', 'sample', 'kind', 'archivedPeriod', 'archived'
+               'progress', 'notes', 'subtasks', 'createdAt', 'completedAt', 'updatedAt', 'sample', 'kind', 'archivedPeriod', 'archived', 'repeat', 'repeatOf'
              ]) &&
              optionalString(data, 'archivedPeriod', 1, 60) &&
-             (!('archived' in data) || data.archived is bool) &&
+             data.archived is bool &&
              validString(data.id, 1, 100) &&
              validString(data.title, 1, 250) &&
              validString(data.course, 1, 200) &&
@@ -145,6 +167,8 @@ service cloud.firestore {
              data.progress is number && data.progress >= 0 && data.progress <= 100 &&
              (data.status != 'completed' || data.progress == 100) &&
              optionalString(data, 'notes', 0, 5000) &&
+             isValidRepeat(data) &&
+             optionalString(data, 'repeatOf', 1, 100) &&
              (!('subtasks' in data) ||
                (data.subtasks is map && data.subtasks.size() <= 100) ||
                (data.subtasks is list && data.subtasks.size() <= 100)) &&
@@ -185,9 +209,10 @@ service cloud.firestore {
 
     function isValidNote(data) {
       return data.keys().hasAll(['id', 'title', 'body', 'course', 'pinned', 'createdAt', 'editedAt', 'updatedAt']) &&
-             data.keys().hasOnly(['id', 'title', 'body', 'course', 'pinned', 'createdAt', 'editedAt', 'updatedAt', 'archivedPeriod', 'archived']) &&
+             data.keys().hasOnly(['id', 'title', 'body', 'course', 'pinned', 'createdAt', 'editedAt', 'updatedAt', 'archivedPeriod', 'archived', 'shareId']) &&
              optionalString(data, 'archivedPeriod', 1, 60) &&
-             (!('archived' in data) || data.archived is bool) &&
+             (!('shareId' in data) || (data.shareId is string && isValidShareId(data.shareId))) &&
+             data.archived is bool &&
              validString(data.id, 1, 100) &&
              validString(data.title, 1, 200) &&
              data.body is string && data.body.size() <= 20000 &&
@@ -201,10 +226,12 @@ service cloud.firestore {
     function isValidSession(data) {
       return data.keys().hasAll(['id', 'title', 'course', 'dayOfWeek', 'startTime', 'endTime', 'type', 'updatedAt']) &&
              data.keys().hasOnly([
-               'id', 'title', 'course', 'dayOfWeek', 'startTime', 'endTime', 'type', 'color', 'updatedAt', 'sample', 'archivedPeriod', 'archived'
+               'id', 'title', 'course', 'dayOfWeek', 'startTime', 'endTime', 'type', 'date', 'color', 'updatedAt', 'sample', 'archivedPeriod', 'archived'
              ]) &&
+             // A one-off block (exam or review) has the date it happens on; without one the block repeats weekly.
+             (!('date' in data) || validDate(data.date)) &&
              optionalString(data, 'archivedPeriod', 1, 60) &&
-             (!('archived' in data) || data.archived is bool) &&
+             data.archived is bool &&
              validString(data.id, 1, 100) &&
              validString(data.title, 1, 200) &&
              validString(data.course, 1, 200) &&
@@ -221,7 +248,7 @@ service cloud.firestore {
       return data.keys().hasAll(['id', 'courseCode', 'courseName', 'credits', 'targetLetter', 'color', 'assessments', 'updatedAt']) &&
              data.keys().hasOnly(['id', 'courseCode', 'courseName', 'credits', 'targetLetter', 'color', 'assessments', 'updatedAt', 'sample', 'archivedPeriod', 'archived']) &&
              optionalString(data, 'archivedPeriod', 1, 60) &&
-             (!('archived' in data) || data.archived is bool) &&
+             data.archived is bool &&
              validString(data.id, 1, 100) &&
              validString(data.courseCode, 1, 50) &&
              validString(data.courseName, 1, 200) &&
@@ -270,6 +297,60 @@ service cloud.firestore {
              optionalString(data, 'assignmentId', 1, 100) &&
              optionalString(data, 'notes', 0, 2000) &&
              after.status == 'idle' && after.rev == timer.rev + 1;
+    }
+
+    // A note shared by link. shareId is a random id of 20 to 64 URL-safe characters.
+    function isValidShareId(shareId) {
+      return shareId.matches('^[A-Za-z0-9_-]{20,64}$');
+    }
+
+    function isValidSharedNote(data) {
+      return data.keys().hasAll(['title', 'body', 'course', 'sharedAt', 'updatedAt']) &&
+             data.keys().hasOnly(['title', 'body', 'course', 'sharedAt', 'updatedAt', 'sharedBy']) &&
+             validString(data.title, 1, 200) &&
+             data.body is string && data.body.size() <= 100000 &&
+             data.course is string && data.course.size() <= 50 &&
+             optionalString(data, 'sharedBy', 1, 100) &&
+             data.sharedAt is timestamp &&
+             isServerTime(data.updatedAt);
+    }
+
+    // A marker names either the note or the course it shares (exactly one of them).
+    function isValidShareMarker(data, shareId) {
+      return data.keys().hasAll(['id', 'sharedAt']) &&
+             (data.keys().hasOnly(['id', 'noteId', 'sharedAt']) && validString(data.get('noteId', null), 1, 100) ||
+              data.keys().hasOnly(['id', 'courseId', 'sharedAt']) && validString(data.get('courseId', null), 1, 100)) &&
+             data.id == shareId &&
+             isServerTime(data.sharedAt);
+    }
+
+    // The parts are snapshots the owner chose to publish; the lists are capped so one link stays a modest document.
+    function isValidSharedCourse(data) {
+      return data.keys().hasAll(['code', 'name', 'parts', 'sharedAt', 'updatedAt']) &&
+             data.keys().hasOnly(['code', 'name', 'parts', 'sharedAt', 'updatedAt', 'sharedBy', 'notes', 'deadlines', 'classes', 'grades']) &&
+             validString(data.code, 1, 20) &&
+             validString(data.name, 0, 80) &&
+             data.parts is list && data.parts.size() <= 4 &&
+             data.parts.hasOnly(['notes', 'deadlines', 'classes', 'grades']) &&
+             optionalString(data, 'sharedBy', 1, 100) &&
+             (!('notes' in data) || data.notes is list && data.notes.size() <= 50) &&
+             (!('deadlines' in data) || data.deadlines is list && data.deadlines.size() <= 200) &&
+             (!('classes' in data) || data.classes is list && data.classes.size() <= 100) &&
+             (!('grades' in data) || data.grades is map) &&
+             data.sharedAt is timestamp &&
+             isServerTime(data.updatedAt);
+    }
+
+    function sharedNotePath(shareId) {
+      return /databases/$(database)/documents/sharedNotes/$(shareId);
+    }
+
+    function sharedCoursePath(shareId) {
+      return /databases/$(database)/documents/sharedCourses/$(shareId);
+    }
+
+    function shareMarkerPath(shareId) {
+      return /databases/$(database)/documents/users/$(request.auth.uid)/shares/$(shareId);
     }
 
     // ---------------- Collections ----------------
@@ -362,6 +443,21 @@ service cloud.firestore {
         allow delete: if isOwner(userId);
       }
 
+      // Which shared notes are this student's. Created only together with the public copy (never for an id that already exists),
+      // so nobody can claim someone else's link.
+      match /shares/{shareId} {
+        allow get: if isOwner(userId);
+        allow list: if isOwner(userId) && request.query.limit <= 500;
+        allow create: if isOwner(userId) &&
+                         isValidShareId(shareId) &&
+                         isValidShareMarker(request.resource.data, shareId) &&
+                         !exists(sharedNotePath(shareId)) &&
+                         !exists(sharedCoursePath(shareId)) &&
+                         (existsAfter(sharedNotePath(shareId)) || existsAfter(sharedCoursePath(shareId)));
+        allow update: if false;
+        allow delete: if isOwner(userId);
+      }
+
       // Timer singleton with a rev counter used as compare-and-swap.
       match /liveState/{docId} {
         allow get: if isOwner(userId);
@@ -373,6 +469,41 @@ service cloud.firestore {
                          request.resource.data.rev == resource.data.rev + 1;
         allow delete: if isOwner(userId);
       }
+    }
+
+    // Read by anyone who has the link (one document at a time, no listing). Written only by the student who shared it.
+    match /sharedNotes/{shareId} {
+      allow get: if true;
+      allow list: if false;
+      // A guest cannot share: after signing in to an existing account the guest's marker would be left behind, and the link with it.
+      allow create: if request.auth != null &&
+                       request.auth.token.firebase.sign_in_provider != 'anonymous' &&
+                       isValidShareId(shareId) &&
+                       isValidSharedNote(request.resource.data) &&
+                       isServerTime(request.resource.data.sharedAt) &&
+                       existsAfter(shareMarkerPath(shareId));
+      allow update: if request.auth != null &&
+                       exists(shareMarkerPath(shareId)) &&
+                       isValidSharedNote(request.resource.data) &&
+                       immutable(['sharedAt']);
+      allow delete: if request.auth != null && exists(shareMarkerPath(shareId));
+    }
+
+    // A course shared by link: the same rules as a shared note, with its own shape.
+    match /sharedCourses/{shareId} {
+      allow get: if true;
+      allow list: if false;
+      allow create: if request.auth != null &&
+                       request.auth.token.firebase.sign_in_provider != 'anonymous' &&
+                       isValidShareId(shareId) &&
+                       isValidSharedCourse(request.resource.data) &&
+                       isServerTime(request.resource.data.sharedAt) &&
+                       existsAfter(shareMarkerPath(shareId));
+      allow update: if request.auth != null &&
+                       exists(shareMarkerPath(shareId)) &&
+                       isValidSharedCourse(request.resource.data) &&
+                       immutable(['sharedAt']);
+      allow delete: if request.auth != null && exists(shareMarkerPath(shareId));
     }
 
     match /{document=**} {

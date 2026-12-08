@@ -31,7 +31,8 @@ test.describe('guest notice', () => {
       })
     );
     const notice = page.getByRole('note');
-    await expect(notice).toContainText('saved to a guest account');
+    // the green "Saved" line shows first (about 10 seconds); the guest note follows it
+    await expect(notice).toContainText('saved on this device only', { timeout: 20_000 });
 
     await notice.getByRole('button', { name: 'Not now' }).click();
     await expect(page.getByRole('note')).toHaveCount(0);
@@ -49,6 +50,12 @@ test.describe('guest notice', () => {
   });
 });
 
+/** The Export menu is a closed details element until opened; a second export finds it already open. */
+async function openExportMenu(page: Page): Promise<void> {
+  const menu = page.getByTestId('export-menu');
+  if (!(await menu.evaluate((el) => (el as HTMLDetailsElement).open))) await menu.locator('summary').click();
+}
+
 test.describe('calendar export uses the profile settings', () => {
   test('downloads an .ics with the chosen zone and term dates', async ({ page }) => {
     await boot(page, '/calendar');
@@ -58,7 +65,8 @@ test.describe('calendar export uses the profile settings', () => {
       s.addSession({ title: 'Algorithms', course: 'CS 301', dayOfWeek: 1, startTime: '09:00', endTime: '10:30', type: 'lecture' });
     });
     const download = page.waitForEvent('download');
-    await page.getByRole('button', { name: /export/i }).first().click();
+    await openExportMenu(page);
+    await page.getByRole('button', { name: 'Download all' }).click();
     const file = await (await download).path();
     const ics = readFileSync(file as string, 'utf8');
 
@@ -69,6 +77,14 @@ test.describe('calendar export uses the profile settings', () => {
     expect(ics.endsWith('\r\n')).toBe(true);
   });
 
+  test('offers Deadlines and Classes checkboxes, both on, with the import how-to', async ({ page }) => {
+    await boot(page, '/calendar');
+    await page.getByTestId('export-menu').locator('summary').click();
+    await expect(page.getByRole('checkbox', { name: /^Deadlines/ })).toBeChecked();
+    await expect(page.getByRole('checkbox', { name: /^Classes/ })).toBeChecked();
+    await expect(page.getByText(/Settings, then Import and export/)).toBeVisible();
+  });
+
   test('a second export raises SEQUENCE', async ({ page }) => {
     await boot(page, '/calendar');
     await page.evaluate(() =>
@@ -76,7 +92,8 @@ test.describe('calendar export uses the profile settings', () => {
     );
     const exportOnce = async () => {
       const d = page.waitForEvent('download');
-      await page.getByRole('button', { name: /export/i }).first().click();
+      await openExportMenu(page);
+      await page.getByRole('button', { name: 'Download all' }).click();
       return readFileSync((await (await d).path()) as string, 'utf8');
     };
     const first = await exportOnce();

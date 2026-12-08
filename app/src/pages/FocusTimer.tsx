@@ -3,8 +3,6 @@ import {
   Play,
   Pause,
   RotateCcw,
-  Flame,
-  CheckCircle,
   Volume2,
   VolumeX,
   CloudRain,
@@ -14,106 +12,53 @@ import {
   Music,
   Music2,
   Moon,
-  Headphones
+  Headphones,
+  Pencil
 } from 'lucide-react';
 import { useStudyFlowStore } from '../store/studyFlowStore';
-import { formatTimeLeft } from '../utils/formatters';
-import { clampMinutes, remainingSeconds, TIMER_LIMITS_MIN } from '../lib/timerEngine';
+import { formatTimeLeft, plural } from '../utils/formatters';
+import { remainingSeconds } from '../lib/timerEngine';
+import { LENGTH_KEY, MODE_NAME, savedMinutes } from '../lib/timerLength';
+import { readCuesMuted, writeCuesMuted } from '../lib/timerCues';
+import { TimerLengthDialog } from '../components/TimerLengthDialog';
+import { useDialog } from '../lib/useDialog';
 import type { SoundscapeType } from '../types';
-import confetti from 'canvas-confetti';
 
-/** One length in whole minutes, typed freely (nothing changes until Apply). */
-const LengthField: React.FC<{ id: string; label: string; value: string; onChange: (value: string) => void }> = ({ id, label, value, onChange }) => (
-  <div>
-    <label htmlFor={id} className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1">
-      {label}
-    </label>
-    <div className="flex items-center gap-1.5">
-      <input
-        id={id}
-        type="number"
-        inputMode="numeric"
-        min={1}
-        value={value}
-        onChange={(e) => onChange(e.currentTarget.value)}
-        className="w-full min-h-[44px] px-3 rounded-lg border border-zinc-300 dark:border-zinc-600 bg-surface-light dark:bg-zinc-900 text-sm tabular-nums text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-1 focus:ring-blue-500"
+/** A small flame for each finished focus session. A lit one flickers slowly; with "reduce motion" it holds still (see index.css). */
+const FocusFlame: React.FC<{ lit: boolean; delay: number }> = ({ lit, delay }) => (
+  <svg
+    data-testid="focus-flame"
+    data-lit={lit ? 'true' : 'false'}
+    viewBox="0 0 16 16"
+    className={`h-3.5 w-3.5 ${lit ? 'text-orange-500 dark:text-amber-400' : 'text-zinc-400 dark:text-zinc-500'}`}
+    aria-hidden="true"
+  >
+    <g className={lit ? 'sf-flame' : undefined} style={{ ['--d' as string]: `${-delay * 0.7}s` }}>
+      <path
+        d="M8 1.2c.5 2.4 4.3 4.2 4.3 8.3A4.3 4.3 0 0 1 8 14.8a4.3 4.3 0 0 1-4.3-4.3c0-1.8.9-3.1 1.8-3.9.1 1.3.7 2.2 1.5 2.5C6.6 6.3 7.2 3.6 8 1.2Z"
+        fill="currentColor"
+        opacity={lit ? 1 : 0.55}
       />
-      <span className="text-xs text-zinc-600 dark:text-zinc-400">min</span>
-    </div>
-  </div>
+      {lit && <path className="sf-flame-core" d="M8 7.6c.4 1.3 2.1 2.1 2.1 3.9A2.1 2.1 0 0 1 8 13.6a2.1 2.1 0 0 1-2.1-2.1c0-1.3 1-2.2 2.1-3.9Z" fill="#fde68a" />}
+    </g>
+  </svg>
 );
 
-const LIMITS = [TIMER_LIMITS_MIN.focus, TIMER_LIMITS_MIN.shortBreak, TIMER_LIMITS_MIN.longBreak] as const;
-const toMinutes = (seconds: number) => String(Math.round(seconds / 60));
-
-/**
- * The three lengths as a small form: type, then Apply (or Cancel). While a block is running or paused the
- * student chooses between keeping that block as it is and restarting it at the new length.
- */
-const LengthsForm: React.FC<{
-  settings: { focusDuration: number; shortBreakDuration: number; longBreakDuration: number };
-  timerStatus: 'idle' | 'running' | 'paused' | string;
-  onApply: (lengths: { focusDuration: number; shortBreakDuration: number; longBreakDuration: number }, restartCurrent: boolean) => void;
-}> = ({ settings, timerStatus, onApply }) => {
-  const saved = [toMinutes(settings.focusDuration), toMinutes(settings.shortBreakDuration), toMinutes(settings.longBreakDuration)];
-  const [draft, setDraft] = useState<string[]>(saved);
-  const savedKey = saved.join('/');
-
-  const clamped = draft.map((v, i) => String(clampMinutes(Number(v), LIMITS[i])));
-  const changed = clamped.join('/') !== savedKey;
-  const busy = timerStatus !== 'idle';
-
-  const apply = (restartCurrent: boolean) => {
-    const [f, sh, lg] = clamped.map(Number);
-    setDraft(clamped);
-    onApply({ focusDuration: f * 60, shortBreakDuration: sh * 60, longBreakDuration: lg * 60 }, restartCurrent);
-  };
-
-  const btn = 'min-h-[44px] px-4 rounded-lg text-sm font-medium cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed';
-  return (
-    <form
-      noValidate
-      className="px-4 pb-4 space-y-3"
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (changed) apply(false);
-      }}
-    >
-      <div className="grid grid-cols-3 gap-3">
-        <LengthField id="len-focus" label="Focus" value={draft[0]} onChange={(v) => setDraft([v, draft[1], draft[2]])} />
-        <LengthField id="len-short" label="Short break" value={draft[1]} onChange={(v) => setDraft([draft[0], v, draft[2]])} />
-        <LengthField id="len-long" label="Long break" value={draft[2]} onChange={(v) => setDraft([draft[0], draft[1], v])} />
-      </div>
-      <p className="text-xs text-zinc-600 dark:text-zinc-400">
-        {busy
-          ? 'A block is in progress (running or paused). Keep it as it is and use the new length from the next block, or restart it now.'
-          : 'The new length shows on the clock straight away. These settings are saved to your account.'}
-      </p>
-      <div className="flex flex-wrap items-center gap-2">
-        <button type="submit" disabled={!changed} className={`${btn} bg-blue-600 text-white hover:bg-blue-700`}>
-          {busy ? 'Apply to the next block' : 'Apply'}
-        </button>
-        {busy && (
-          <button type="button" disabled={!changed} onClick={() => apply(true)} className={`${btn} border border-zinc-300 dark:border-zinc-600 text-zinc-800 dark:text-zinc-200`}>
-            Restart with the new length
-          </button>
-        )}
-        <button type="button" disabled={!changed} onClick={() => setDraft(saved)} className={`${btn} text-zinc-700 dark:text-zinc-300`}>
-          Cancel
-        </button>
-        <button type="button" onClick={() => setDraft(['25', '5', '15'])} className="min-h-[44px] px-2 text-xs font-medium text-blue-600 dark:text-blue-400 hover:underline cursor-pointer">
-          Back to 25 / 5 / 15
-        </button>
-      </div>
-    </form>
-  );
-};
+/** Official home pages of music apps, opened in a new tab (no logos, no embeds). */
+const MUSIC_APPS = [
+  { name: 'Spotify', href: 'https://open.spotify.com/', accent: '#1DB954' },
+  { name: 'YouTube Music', href: 'https://music.youtube.com/', accent: '#FF0000' },
+  { name: 'YouTube', href: 'https://www.youtube.com/', accent: '#FF0000' },
+  { name: 'Apple Music', href: 'https://music.apple.com/', accent: '#FA243C' },
+  { name: 'Amazon Music', href: 'https://music.amazon.com/', accent: '#00A8B5' }
+];
 
 export const FocusTimerPage: React.FC = () => {
+
   const {
     timer,
     nowMs,
-    focusCompletedAtMs,
+    lastCue,
     pomodorosCompleted,
     timerSettings,
     updateTimerSettings,
@@ -125,19 +70,32 @@ export const FocusTimerPage: React.FC = () => {
     pauseTimer,
     resetTimer,
     setSoundscape,
-    setSoundscapeVolume
+    setSoundscapeVolume,
+    isAnonymous
   } = useStudyFlowStore();
 
   const timerMode = timer.mode;
-  // Which sound is being chosen: the one for focus blocks or the one for breaks.
+  // Which sound is being chosen: the one for focus blocks or the one for breaks. It follows the timer mode; a switch by hand
+  // lasts until the mode changes (by a tap or when a block ends), and then the card follows the mode again.
   const [pickedTarget, setPickedTarget] = useState<'focus' | 'break' | null>(null);
+  // The length dialog (opened by tapping the time on the ring), and whether the end-of-block sounds are muted on this device.
+  const [lengthOpen, setLengthOpen] = useState(false);
+  const [cuesMuted, setCuesMuted] = useState(readCuesMuted);
+  // Background sound is one row; its choices open in a sheet.
+  const [soundOpen, setSoundOpen] = useState(false);
+  const soundSheetRef = useDialog(soundOpen, () => setSoundOpen(false));
+  const [pickedInMode, setPickedInMode] = useState(timer.mode);
+  if (pickedInMode !== timer.mode) {
+    setPickedInMode(timer.mode);
+    setPickedTarget(null);
+  }
   const soundTarget: 'focus' | 'break' = pickedTarget ?? (timer.mode === 'focus' ? 'focus' : 'break');
   const chosenSound = soundTarget === 'focus' ? soundscape : breakSoundscape;
   const soundIsPlayingNow = timer.status === 'running' && (timer.mode === 'focus') === (soundTarget === 'focus');
   const timerIsRunning = timer.status === 'running';
   const timerSecondsLeft = remainingSeconds(timer, nowMs);
 
-  // Screen Wake Lock API — keeps display awake during active deep work and recovers on tab focus
+  // Keeps the screen on while a block runs (Screen Wake Lock), and asks again when the tab comes back
   useEffect(() => {
     let wakeLockSentinel: any = null;
 
@@ -193,22 +151,15 @@ export const FocusTimerPage: React.FC = () => {
   const modeLabel = timerMode === 'focus' ? 'Focus' : timerMode === 'shortBreak' ? 'Short break' : 'Long break';
   const announcement =
     timer.status === 'running'
-      ? `${modeLabel} running, ${minutesLeft} ${minutesLeft === 1 ? 'minute' : 'minutes'} left`
+      ? `${modeLabel} running, ${plural(minutesLeft, 'minute')} left`
       : timer.status === 'paused'
-      ? `${modeLabel} paused, ${minutesLeft} ${minutesLeft === 1 ? 'minute' : 'minutes'} left`
-      : `${modeLabel} ready, ${Math.round(timer.durationSec / 60)} minutes`;
+      ? `${modeLabel} paused, ${plural(minutesLeft, 'minute')} left`
+      : `${modeLabel} ready, ${plural(Math.round(timer.durationSec / 60), 'minute')}`;
 
   // Calculate duration and progress ratio
   const totalDuration = timer.durationSec;
 
   const progressPercent = Math.max(0, Math.min(100, ((totalDuration - timerSecondsLeft) / totalDuration) * 100));
-
-  // Celebrate once per finished focus block (the store sets the time; the chime plays there).
-  useEffect(() => {
-    if (focusCompletedAtMs && Date.now() - focusCompletedAtMs < 5000) {
-      confetti({ particleCount: 50, spread: 60, origin: { y: 0.6 }, disableForReducedMotion: true });
-    }
-  }, [focusCompletedAtMs]);
 
   // SVG Circular parameters
   const radius = 120;
@@ -234,10 +185,10 @@ export const FocusTimerPage: React.FC = () => {
     <div className="space-y-6 animate-fade-in pb-16 max-w-2xl mx-auto">
       {/* Header */}
       <div className="text-center space-y-1">
-        <h1 className="text-3xl md:text-4xl font-semibold text-zinc-900 dark:text-zinc-50 tracking-tight">
+        <h1 className="sr-only md:not-sr-only text-3xl md:text-4xl font-semibold text-zinc-900 dark:text-zinc-50 tracking-tight">
           Focus timer
         </h1>
-        <p className="text-xs text-zinc-600 dark:text-zinc-400 font-sans">
+        <p className="hidden md:block text-xs text-zinc-600 dark:text-zinc-400 font-sans">
           Work in timed blocks, then take a break.
         </p>
       </div>
@@ -283,7 +234,7 @@ export const FocusTimerPage: React.FC = () => {
 
       {/* Circular Laboratory Gauge Display */}
       <div className="bg-surface-light dark:bg-surface-dark p-8 md:p-10 rounded-2xl border border-zinc-200/80 dark:border-zinc-800/80 shadow-2xs flex flex-col items-center justify-center relative overflow-hidden transition-colors">
-        <div className="relative w-60 h-60 md:w-68 md:h-68 flex items-center justify-center">
+        <div key={lastCue?.atMs ?? 'idle'} className={`relative w-60 h-60 md:w-68 md:h-68 flex items-center justify-center ${lastCue ? (lastCue.kind === 'relief' ? 'sf-ring-ease' : 'sf-ring-tighten') : ''}`}>
           {/* Base SVG Ring */}
           <svg className="w-full h-full transform -rotate-90" aria-hidden="true">
             <circle
@@ -300,7 +251,7 @@ export const FocusTimerPage: React.FC = () => {
               cx="50%"
               cy="50%"
               r={radius}
-              className={`transition-[stroke-dashoffset] duration-500 ${
+              className={`transition-[stroke-dashoffset,color] duration-500 motion-reduce:transition-none ${
                 timerMode === 'focus'
                   ? 'text-blue-600 dark:text-blue-500'
                   : timerMode === 'shortBreak'
@@ -321,17 +272,32 @@ export const FocusTimerPage: React.FC = () => {
             <span className="font-display text-5xl md:text-6xl font-medium text-zinc-900 dark:text-zinc-50 tracking-tight tabular-nums ">
               <span role="timer" aria-live="off" aria-label={`${timerMode === 'focus' ? 'Focus' : 'Break'} timer`}>{formatTimeLeft(timerSecondsLeft)}</span>
             </span>
-            <span className="text-xs tabular-nums text-zinc-600 dark:text-zinc-400 mt-2">
+            <span className="text-xs tabular-nums text-zinc-600 dark:text-zinc-400 mt-2 inline-flex items-center gap-1">
               {timerMode === 'focus' ? 'Focus' : 'Break'}
+              {!timerIsRunning && <Pencil className="h-3 w-3" aria-hidden="true" />}
             </span>
           </div>
+          {/* The time is a button: tap it to change this mode's length, like setting a clock. Not while it runs. */}
+          <button
+            type="button"
+            data-testid="change-length"
+            aria-label={`Change ${MODE_NAME[timerMode]} length, ${plural(savedMinutes(timerMode, timerSettings), 'minute')}`}
+            aria-disabled={timerIsRunning || undefined}
+            data-tip={timerIsRunning ? 'Pause to change the length' : 'Change the length'}
+            onClick={() => {
+              if (!timerIsRunning) setLengthOpen(true);
+            }}
+            className={`absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-[62%] w-48 min-h-[88px] rounded-2xl border border-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
+              timerIsRunning ? 'cursor-not-allowed' : 'cursor-pointer hover:bg-zinc-100/50 dark:hover:bg-zinc-800/40 hover:border-zinc-300 dark:hover:border-zinc-600'
+            }`}
+          />
         </div>
 
         {/* Action Controls */}
         <div className="mt-7 flex items-center justify-center gap-3">
           <button
             onClick={resetTimer}
-            className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] md:min-h-0 md:min-w-0 p-2.5 rounded-lg border border-zinc-200 dark:border-zinc-700/80 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-600 dark:text-zinc-400 transition active:scale-95"
+            className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] md:min-h-0 md:min-w-0 p-2.5 rounded-lg border border-zinc-200 dark:border-zinc-700/80 hover:bg-rose-50 dark:hover:bg-rose-950/30 hover:text-rose-700 dark:hover:text-rose-300 text-zinc-600 dark:text-zinc-400 transition active:scale-95"
             title="Reset Timer"
             aria-label="Reset Timer"
           >
@@ -343,55 +309,85 @@ export const FocusTimerPage: React.FC = () => {
               onClick={pauseTimer}
               className="min-h-[44px] md:min-h-0 px-6 py-2 rounded-lg bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 font-medium text-xs hover:bg-zinc-800 dark:hover:bg-white/90 transition shadow-2xs flex items-center gap-2 active:scale-95"
             >
-              <Pause className="h-3.5 w-3.5" /> Pause Session
+              <Pause className="h-3.5 w-3.5" /> Pause
             </button>
           ) : (
-            <button
-              onClick={startTimer}
-              className="min-h-[44px] md:min-h-0 px-6 py-2 rounded-lg bg-zinc-900 dark:bg-zinc-100 hover:bg-zinc-800 dark:hover:bg-white/90 text-white dark:text-zinc-900 font-medium text-sm transition flex items-center gap-2 active:scale-95"
-            >
-              <Play className="h-3.5 w-3.5 fill-current" /> Start
-            </button>
+            <span className="sf-aura rounded-lg">
+              <button
+                onClick={startTimer}
+                className="min-h-[44px] md:min-h-0 px-6 py-2 rounded-lg bg-zinc-900 dark:bg-zinc-100 hover:bg-zinc-800 dark:hover:bg-white/90 text-white dark:text-zinc-900 font-medium text-sm transition flex items-center gap-2 active:scale-95"
+              >
+                <Play className="h-3.5 w-3.5 fill-current" /> Start
+              </button>
+            </span>
           )}
 
-          <button
-            onClick={() => {
-              confetti({
-                particleCount: 80,
-                spread: 70,
-                origin: { y: 0.6 },
-                disableForReducedMotion: true
-              });
-            }}
-            className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] md:min-h-0 md:min-w-0 p-2.5 rounded-lg border border-zinc-200 dark:border-zinc-700/80 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-600 dark:text-zinc-400 transition active:scale-95"
-            title="Test Milestone Celebration"
-            aria-label="Test milestone celebration"
-          >
-            <CheckCircle className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
-          </button>
         </div>
+
+        {lastCue && timer.status === 'idle' && (
+          <p
+            role="status"
+            data-testid="cue-message"
+            data-cue={lastCue.kind}
+            className={`mt-4 text-sm font-medium text-center ${lastCue.kind === 'relief' ? 'text-emerald-800 dark:text-emerald-300' : 'text-blue-800 dark:text-blue-300'}`}
+          >
+            {lastCue.message}
+          </p>
+        )}
 
         {/* Tab-inactive Accuracy Badge */}
         
       </div>
 
-      {/* Timer lengths */}
-      <details className="mx-auto w-full max-w-md rounded-lg border border-zinc-200/80 dark:border-zinc-800/80 bg-surface-light dark:bg-surface-dark">
-        <summary className="cursor-pointer select-none px-4 min-h-[44px] flex items-center text-sm font-medium text-zinc-800 dark:text-zinc-200">
-          Change timer lengths
-        </summary>
-        <LengthsForm key={`${timerSettings.focusDuration}/${timerSettings.shortBreakDuration}/${timerSettings.longBreakDuration}`} settings={timerSettings} timerStatus={timer.status} onApply={(lengths, restartCurrent) => updateTimerSettings(lengths, { restartCurrent })} />
-      </details>
+      {lengthOpen && (
+        <TimerLengthDialog
+          mode={timerMode}
+          saved={savedMinutes(timerMode, timerSettings)}
+          paused={timer.status === 'paused'}
+          signedIn={!isAnonymous}
+          onClose={() => setLengthOpen(false)}
+          onSave={(minutes) => {
+            updateTimerSettings({ [LENGTH_KEY[timerMode]]: minutes * 60 }, { restartCurrent: timer.status === 'paused' });
+            setLengthOpen(false);
+          }}
+        />
+      )}
 
-      {/* AMBIENT SOUNDSCAPES DEEP WORK AUDIO (Web Audio Synthesizer) */}
-      <div className="bg-surface-light dark:bg-surface-dark p-5 rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 shadow-2xs space-y-3.5 transition-colors">
+      {/* AMBIENT SOUNDSCAPES DEEP WORK AUDIO (Web Audio Synthesizer): one row here, the choices in a sheet */}
+      <div className="flex items-center justify-between gap-3 rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-surface-light dark:bg-surface-dark px-4 shadow-2xs">
+        <p className="flex items-center gap-2 text-xs text-zinc-700 dark:text-zinc-300 min-w-0">
+          <Headphones className="h-4 w-4 shrink-0 text-zinc-600 dark:text-zinc-400" aria-hidden="true" />
+          <span className="truncate">
+            Background sound: <span className="font-medium text-zinc-900 dark:text-zinc-100">{sounds[timerMode === 'focus' ? soundscape : breakSoundscape].label}</span>
+          </span>
+        </p>
+        <button
+          type="button"
+          onClick={() => setSoundOpen(true)}
+          aria-label="Change background sound"
+          className="shrink-0 min-h-[44px] px-3 -mr-2 rounded-lg text-xs font-medium text-blue-700 dark:text-blue-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer"
+        >
+          Change
+        </button>
+      </div>
+
+      {soundOpen && (
+      <div className="fixed inset-0 z-50 flex items-end md:items-center justify-center bg-zinc-900/60 dark:bg-black/80 backdrop-blur-sm" onClick={() => setSoundOpen(false)}>
+      <div
+        ref={soundSheetRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="sound-sheet-title"
+        onClick={(e) => e.stopPropagation()}
+        className="w-full md:max-w-2xl max-h-[100dvh] overflow-y-auto bg-surface-light dark:bg-surface-dark p-5 rounded-t-2xl md:rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 shadow-2xl space-y-3.5"
+      >
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-zinc-100 dark:border-zinc-800/80 pb-3">
           <div className="flex items-center gap-2.5">
             <div className="p-1.5 rounded-lg bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300">
               <Headphones className="h-4 w-4" />
             </div>
             <div>
-              <h2 className="text-xs font-semibold text-zinc-900 dark:text-zinc-100 flex items-center gap-2">
+              <h2 id="sound-sheet-title" className="text-xs font-semibold text-zinc-900 dark:text-zinc-100 flex items-center gap-2">
                 <span>Background sound</span>
                 {chosenSound !== 'off' && soundIsPlayingNow && (
                   <span className="flex items-center gap-0.5 text-xs text-emerald-600 dark:text-emerald-400 tabular-nums">
@@ -425,6 +421,19 @@ export const FocusTimerPage: React.FC = () => {
             </div>
           )}
         </div>
+
+        <label className="flex items-center gap-2 min-h-[44px] text-xs text-zinc-700 dark:text-zinc-300 cursor-pointer">
+          <input
+            type="checkbox"
+            checked={!cuesMuted}
+            onChange={(e) => {
+              setCuesMuted(!e.currentTarget.checked);
+              writeCuesMuted(!e.currentTarget.checked);
+            }}
+            className="h-4 w-4 rounded border-zinc-300 dark:border-zinc-700 text-blue-600 cursor-pointer"
+          />
+          Play a sound when a block ends (this device)
+        </label>
 
         {/* Which timer mode the sound is for */}
         <div role="group" aria-label="Choose sound for" className="inline-flex p-0.5 rounded-lg bg-zinc-100 dark:bg-zinc-800 border border-zinc-200/80 dark:border-zinc-700/80">
@@ -468,7 +477,35 @@ export const FocusTimerPage: React.FC = () => {
             </button>
           ))}
         </div>
+        {/* Music apps open in their own tab; StudyFlow does not play them. */}
+        <div className="space-y-1">
+          <p className="text-xs text-zinc-600 dark:text-zinc-400">Want your own music? These open in a new tab, outside StudyFlow:</p>
+          <nav aria-label="Music apps" className="flex flex-wrap gap-2">
+            {MUSIC_APPS.map((app) => (
+              <a
+                key={app.name}
+                href={app.href}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-2 min-h-[44px] px-3 rounded-full border border-zinc-200/80 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-850 text-xs font-medium text-zinc-800 dark:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 dark:focus-visible:ring-blue-400 focus-visible:ring-offset-2 focus-visible:ring-offset-surface-light dark:focus-visible:ring-offset-surface-dark"
+              >
+                <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full shrink-0" style={{ backgroundColor: app.accent }} />
+                {app.name}
+              </a>
+            ))}
+          </nav>
+
+        </div>
+        <button
+          type="button"
+          onClick={() => setSoundOpen(false)}
+          className="w-full min-h-[44px] rounded-lg bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 text-sm font-medium cursor-pointer"
+        >
+          Done
+        </button>
       </div>
+      </div>
+      )}
 
       {/* Focus Session Counter & Milestones */}
       <div className="bg-surface-light dark:bg-surface-dark p-4 rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 shadow-2xs flex items-center justify-between transition-colors">
@@ -479,18 +516,21 @@ export const FocusTimerPage: React.FC = () => {
           </p>
         </div>
         <div className="flex items-center gap-1.5">
-          {Array.from({ length: 4 }).map((_, i) => (
-            <div
-              key={i}
-              className={`h-6 w-6 rounded-md flex items-center justify-center tabular-nums text-xs ${
-                i < pomodorosCompleted % 4 || pomodorosCompleted >= 4
-                  ? 'bg-amber-100 dark:bg-amber-950/80 text-amber-800 dark:text-amber-300 border border-amber-200/60 dark:border-amber-800/60'
-                  : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400'
-              }`}
-            >
-              <Flame className="h-3 w-3" />
-            </div>
-          ))}
+          {Array.from({ length: 4 }).map((_, i) => {
+            const lit = i < pomodorosCompleted % 4 || pomodorosCompleted >= 4;
+            return (
+              <div
+                key={i}
+                className={`h-6 w-6 rounded-md flex items-center justify-center tabular-nums text-xs transition-colors duration-200 motion-reduce:transition-none ${
+                  lit
+                    ? 'bg-amber-100 dark:bg-amber-950/80 text-amber-800 dark:text-amber-300 border border-amber-200/60 dark:border-amber-800/60'
+                    : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400'
+                }`}
+              >
+                <FocusFlame lit={lit} delay={i} />
+              </div>
+            );
+          })}
           <span className="text-xs tabular-nums font-semibold text-zinc-900 dark:text-zinc-100 ml-1.5">
             {pomodorosCompleted} total
           </span>

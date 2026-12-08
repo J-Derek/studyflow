@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Assignment, StudySession } from '../types';
-import { addDays, classesOn, dayOfWeekOf, deadlinesByDate, isoDate, mondayOf, monthGrid, monthLabel, occurrencesInRange, selectPendingDeadlines } from './calendarMonth';
+import { addDays, classesOn, dayOfWeekOf, deadlinesByDate, isoDate, mondayOf, monthGrid, monthLabel, occurrencesInRange, selectPendingDeadlines, findBusyWeek, monthSummary, monthRange } from './calendarMonth';
 
 const asg = (over: Partial<Assignment>): Assignment => ({
   id: 'a', title: 'T', course: 'C', dueDate: '2026-11-20', priority: 'medium', status: 'pending', progress: 0, createdAt: 'z', ...over
@@ -109,5 +109,103 @@ describe('deadlines', () => {
       asg({ id: 'overdue-low', dueDate: '2026-11-01', priority: 'low' }),
     ];
     expect(selectPendingDeadlines(list).map((x) => x.id)).toEqual(['overdue-low', 'high-early', 'high-late', 'medium', 'low']);
+  });
+});
+
+describe('findBusyWeek', () => {
+  const heavy = (id: string, kind: Assignment['kind'], dueDate: string, over: Partial<Assignment> = {}) => asg({ id, kind, dueDate, ...over });
+  it('warns when 3 exams, tests or projects fall within 7 days', () => {
+    const w = findBusyWeek([heavy('1', 'exam', '2026-11-18'), heavy('2', 'test', '2026-11-20'), heavy('3', 'project', '2026-11-22')], '2026-11-13');
+    expect(w).not.toBeNull();
+    expect(w!.count).toBe(3);
+    expect(w!.from).toBe('2026-11-18');
+    expect(w!.to).toBe('2026-11-22');
+    expect(w!.label).toBe('Busy week: 1 exam, 1 test, 1 project, 18 to 22 Nov');
+  });
+  it('does not warn for two, for ordinary assignments, or when the third is 7 days later', () => {
+    expect(findBusyWeek([heavy('1', 'exam', '2026-11-18'), heavy('2', 'exam', '2026-11-19')], '2026-11-13')).toBeNull();
+    expect(findBusyWeek([heavy('1', 'exam', '2026-11-18'), heavy('2', 'exam', '2026-11-19'), heavy('3', 'assignment', '2026-11-20'), heavy('4', 'reading', '2026-11-20')], '2026-11-13')).toBeNull();
+    expect(findBusyWeek([heavy('1', 'exam', '2026-11-18'), heavy('2', 'exam', '2026-11-19'), heavy('3', 'exam', '2026-11-25')], '2026-11-13')).toBeNull();
+    expect(findBusyWeek([heavy('1', 'exam', '2026-11-18'), heavy('2', 'exam', '2026-11-19'), heavy('3', 'exam', '2026-11-24')], '2026-11-13')?.count).toBe(3);
+  });
+  it('ignores finished, overdue and sample items and picks the first busy window', () => {
+    const items = [
+      heavy('1', 'exam', '2026-11-10'), heavy('2', 'exam', '2026-11-11'), heavy('3', 'exam', '2026-11-12'),
+      heavy('4', 'exam', '2026-11-18', { status: 'completed' }), heavy('5', 'exam', '2026-11-19', { sample: true }), heavy('6', 'exam', '2026-11-20')
+    ];
+    expect(findBusyWeek(items, '2026-11-13')).toBeNull();
+    const later = [...items, heavy('7', 'exam', '2026-12-01'), heavy('8', 'test', '2026-12-02'), heavy('9', 'test', '2026-12-04')];
+    const w = findBusyWeek(later, '2026-11-13');
+    expect(w?.from).toBe('2026-12-01');
+    expect(w?.label).toBe('Busy week: 1 exam, 2 tests, 1 to 4 Dec');
+  });
+  it('labels a window that crosses a month', () => {
+    const w = findBusyWeek([heavy('1', 'exam', '2026-11-28'), heavy('2', 'exam', '2026-12-01'), heavy('3', 'exam', '2026-12-03')], '2026-11-13');
+    expect(w?.label).toBe('Busy week: 3 exams, 28 Nov to 3 Dec');
+  });
+});
+
+describe('monthSummary', () => {
+  const list = (items: Assignment[]) => deadlinesByDate(items);
+  it('counts what is due in the month, what is still to do, and the busiest day', () => {
+    const m = monthSummary(list([
+      asg({ id: '1', dueDate: '2026-11-05', kind: 'exam' }),
+      asg({ id: '2', dueDate: '2026-11-19', kind: 'exam' }),
+      asg({ id: '3', dueDate: '2026-11-19', kind: 'test' }),
+      asg({ id: '4', dueDate: '2026-11-19' }),
+      asg({ id: '5', dueDate: '2026-11-20', status: 'completed', progress: 100 }),
+      asg({ id: '6', dueDate: '2026-12-01', kind: 'exam' }),
+      asg({ id: '7', dueDate: '2026-10-31', kind: 'exam' })
+    ]), 2026, 11);
+    expect(m).toEqual({ total: 5, pending: 4, done: 1, exams: 2, tests: 1, projects: 0, busiest: { date: '2026-11-19', count: 3 } });
+  });
+  it('has no busiest day unless two or more are due on it, and takes the earliest on a tie', () => {
+    expect(monthSummary(list([asg({ id: '1', dueDate: '2026-11-05' }), asg({ id: '2', dueDate: '2026-11-06' })]), 2026, 11).busiest).toBeNull();
+    const tie = monthSummary(list([asg({ id: '1', dueDate: '2026-11-09' }), asg({ id: '2', dueDate: '2026-11-09' }), asg({ id: '3', dueDate: '2026-11-03' }), asg({ id: '4', dueDate: '2026-11-03' })]), 2026, 11);
+    expect(tie.busiest).toEqual({ date: '2026-11-03', count: 2 });
+  });
+  it('is empty for a month with nothing', () => {
+    expect(monthSummary(new Map(), 2026, 11)).toEqual({ total: 0, pending: 0, done: 0, exams: 0, tests: 0, projects: 0, busiest: null });
+  });
+});
+
+describe('monthRange', () => {
+  it('gives the first and last day of a month, leap years and December included', () => {
+    expect(monthRange(2026, 11)).toEqual({ from: '2026-11-01', to: '2026-11-30' });
+    expect(monthRange(2028, 2)).toEqual({ from: '2028-02-01', to: '2028-02-29' });
+    expect(monthRange(2027, 2)).toEqual({ from: '2027-02-01', to: '2027-02-28' });
+    expect(monthRange(2026, 12)).toEqual({ from: '2026-12-01', to: '2026-12-31' });
+  });
+});
+
+describe('one-off blocks and semester dates', () => {
+  // 2026-11-18 is a Wednesday
+  const weekly = ses({ id: 'lec', dayOfWeek: 3 });
+  const exam = ses({ id: 'exam', type: 'exam', dayOfWeek: 3, date: '2026-11-18' });
+  const legacyExam = ses({ id: 'old', type: 'exam', dayOfWeek: 3 });
+  it('shows a dated block only on its own date', () => {
+    expect(classesOn([exam], '2026-11-18').map((s) => s.id)).toEqual(['exam']);
+    expect(classesOn([exam], '2026-11-25')).toEqual([]);
+    expect(classesOn([exam], '2026-11-11')).toEqual([]);
+  });
+  it('keeps an exam saved without a date weekly, as before', () => {
+    expect(classesOn([legacyExam], '2026-11-25').map((s) => s.id)).toEqual(['old']);
+  });
+  it('hides weekly classes outside the semester, but never a dated block', () => {
+    const term = { start: '2026-09-07', end: '2026-11-20' };
+    expect(classesOn([weekly], '2026-11-18', term).map((s) => s.id)).toEqual(['lec']);
+    expect(classesOn([weekly], '2026-11-25', term)).toEqual([]);
+    expect(classesOn([weekly], '2026-09-02', term)).toEqual([]);
+    expect(classesOn([ses({ id: 'x', type: 'exam', dayOfWeek: 3, date: '2026-12-02' })], '2026-12-02', term).map((s) => s.id)).toEqual(['x']);
+  });
+  it('uses each semester date on its own when only one is set', () => {
+    expect(classesOn([weekly], '2026-11-25', { start: '2026-11-19' }).map((s) => s.id)).toEqual(['lec']);
+    expect(classesOn([weekly], '2026-11-11', { start: '2026-11-19' })).toEqual([]);
+    expect(classesOn([weekly], '2026-11-25', { end: '2026-11-19' })).toEqual([]);
+  });
+  it('counts dated blocks and the semester in a range', () => {
+    const map = occurrencesInRange([weekly, exam], '2026-11-16', '2026-11-29', { end: '2026-11-22' });
+    expect([...map.keys()]).toEqual(['2026-11-18']);
+    expect(map.get('2026-11-18')!.map((s) => s.id).sort()).toEqual(['exam', 'lec']);
   });
 });
