@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { readSavedMode, resolveTheme, saveMode, THEME_KEY } from './themePreference';
+import { readSavedMode, resolveLook, resolveTheme, saveMode, THEME_KEY } from './themePreference';
 
 const memory = () => {
   const data = new Map<string, string>();
@@ -13,7 +13,7 @@ describe('theme preference', () => {
   });
   it('remembers light, dark and match-my-device', () => {
     const s = memory();
-    for (const mode of ['dark', 'light', 'system'] as const) {
+    for (const mode of ['dark', 'light', 'paper', 'dusk', 'system'] as const) {
       saveMode(mode, s);
       expect(readSavedMode(s)).toBe(mode);
     }
@@ -33,5 +33,13 @@ describe('theme preference', () => {
     expect(resolveTheme('system', false)).toBe('light');
     expect(resolveTheme('light', true)).toBe('light');
     expect(resolveTheme('dark', false)).toBe('dark');
+  });
+  it('Paper is a light look and Dusk a dark one; Device only ever gives plain Light or Dark', () => {
+    expect(resolveTheme('paper', true)).toBe('light');
+    expect(resolveTheme('dusk', false)).toBe('dark');
+    expect(resolveLook('paper', true)).toBe('paper');
+    expect(resolveLook('dusk', false)).toBe('dusk');
+    expect(resolveLook('system', true)).toBe('dark');
+    expect(resolveLook('system', false)).toBe('light');
   });
 });

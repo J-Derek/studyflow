@@ -50,17 +50,20 @@
     
     <script>
       try {
-        // The student's choice (light, dark or "system") is kept in its own entry, which signing out leaves alone.
+        // The student's choice (light, paper, dark, dusk or "system") is kept in its own entry, which signing out leaves alone.
         // Older saves only have it inside the saved data. With no choice at all the app starts light.
         let t = localStorage.getItem('studyflow_theme');
-        if (t !== 'light' && t !== 'dark' && t !== 'system') {
+        if (t !== 'light' && t !== 'paper' && t !== 'dark' && t !== 'dusk' && t !== 'system') {
           const s = JSON.parse(localStorage.getItem('studyflow_storage_v1') || '{}');
           t = s?.state?.theme === 'dark' ? 'dark' : 'light';
         }
-        const dark = t === 'dark' || (t === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
-        document.documentElement.classList.toggle('dark', dark);
+        const dark = t === 'dark' || t === 'dusk' || (t === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+        const root = document.documentElement;
+        root.classList.toggle('dark', dark);
+        // Keep these colours in step with LOOKS in src/utils/themeTokens.ts (the browser bar colour is each look's canvas).
+        if (t === 'paper' || t === 'dusk') root.dataset.theme = t;
         const m = document.querySelector('meta[name="theme-color"]');
-        if (m) m.content = dark ? '#090A0C' : '#F8F9FA';
+        if (m) m.content = t === 'paper' ? '#F4EEE1' : t === 'dusk' ? '#0E1420' : dark ? '#090A0C' : '#F8F9FA';
       } catch {}
     </script>
   </head>

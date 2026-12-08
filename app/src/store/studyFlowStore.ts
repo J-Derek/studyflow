@@ -42,8 +42,8 @@ import {
 } from '../services/cloud';
 import { calculateSubtaskProgress } from '../utils/subtasks';
 import { LIMITS, clampText, localDateISO } from '../utils/limits';
-import { syncThemeColor } from '../utils/themeColor';
-import { readSavedMode, resolveTheme, saveMode, systemPrefersDark, type ThemeMode } from '../utils/themePreference';
+import { applyLook } from '../utils/themeColor';
+import { readSavedMode, resolveLook, resolveTheme, saveMode, systemPrefersDark, type ThemeMode } from '../utils/themePreference';
 import { isPlaceholderName } from '../utils/placeholderProfile';
 import { DEFAULT_SOUND, DEFAULT_TIMER_SETTINGS, DEFAULT_VOLUME, sanitizeTimerPrefs, takeLegacyDevicePrefs, type TimerPrefs } from '../utils/devicePrefs';
 import { reportSyncError } from '../lib/syncErrors';
@@ -537,10 +537,7 @@ export const useStudyFlowStore = create<StudyFlowState>()(
         set((state) => {
           const next = state.theme === 'light' ? 'dark' : 'light';
           saveMode(next);
-          if (typeof document !== 'undefined') {
-            document.documentElement.classList.toggle('dark', next === 'dark');
-            syncThemeColor(next === 'dark');
-          }
+          applyLook(next);
           return { theme: next, themeMode: next };
         });
       },
@@ -548,18 +545,12 @@ export const useStudyFlowStore = create<StudyFlowState>()(
         const theme = resolveTheme(mode, systemPrefersDark());
         set({ themeMode: mode, theme });
         saveMode(mode);
-        if (typeof document !== 'undefined') {
-          document.documentElement.classList.toggle('dark', theme === 'dark');
-          syncThemeColor(theme === 'dark');
-        }
+        applyLook(resolveLook(mode, systemPrefersDark()));
       },
       setTheme: (theme) => {
         set({ theme, themeMode: theme });
         saveMode(theme);
-        if (typeof document !== 'undefined') {
-          document.documentElement.classList.toggle('dark', theme === 'dark');
-          syncThemeColor(theme === 'dark');
-        }
+        applyLook(theme);
       },
 
       assignments: [],

@@ -65,7 +65,8 @@ for (const [label, width, height] of [['desktop', 1280, 800], ['phone', 375, 800
     // clicking elsewhere closes it too
     await trigger.click();
     await expect(panel).toBeVisible();
-    await page.locator('main').click({ position: { x: 5, y: 5 }, force: true });
+    // well right of the panel: on desktop the taller panel (theme picker) reaches the top of the page beside the sidebar
+    await page.locator('main').click({ position: { x: 600, y: 5 }, force: true });
     await expect(panel).toHaveCount(0);
 
     // Edit profile opens the profile dialog and closes the panel

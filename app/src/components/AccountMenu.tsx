@@ -1,12 +1,13 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { LegalLinks } from './LegalFooter';
 import { confirmAction } from '../lib/confirm';
-import { Cloud, Download, HelpCircle, LogOut, Monitor, Moon, Sun, UserRound } from 'lucide-react';
+import { Cloud, Download, HelpCircle, LogOut, UserRound } from 'lucide-react';
 import { useStudyFlowStore } from '../store/studyFlowStore';
 import { useAccountView } from '../store/useAccountView';
 import { signOutUser } from '../lib/authActions';
 import { cn } from '../utils/formatters';
 import { Avatar } from './Avatar';
+import { ThemePicker } from './ThemePicker';
 import { useInstallPrompt } from '../lib/installPrompt';
 import { isPlaceholderDetail } from '../utils/placeholderProfile';
 import { DANGER_TEXT } from '../utils/dangerStyles';
@@ -29,7 +30,7 @@ const itemClass =
  * sign-in button.
  */
 export const AccountMenu: React.FC<AccountMenuProps> = ({ onOpenProfile, onOpenBackup, onOpenHelp, placement, className }) => {
-  const { user, customPhotoUrl, themeMode, setThemeMode } = useStudyFlowStore();
+  const { user, customPhotoUrl } = useStudyFlowStore();
   const { email: userEmail, photoUrl: userPhotoUrl } = useAccountView();
   const [open, setOpen] = useState(false);
   const { canInstall, install } = useInstallPrompt();
@@ -109,7 +110,7 @@ export const AccountMenu: React.FC<AccountMenuProps> = ({ onOpenProfile, onOpenB
           role="dialog"
           aria-label="Account"
           className={cn(
-            'absolute z-50 w-64 p-2 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-surface-light dark:bg-surface-dark shadow-xl',
+            'absolute z-50 w-64 max-h-[calc(100dvh-6rem)] overflow-y-auto p-2 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-surface-light dark:bg-surface-dark shadow-xl',
             placement === 'up' ? 'bottom-full left-0 mb-2' : 'top-full right-0 mt-2'
           )}
         >
@@ -133,26 +134,7 @@ export const AccountMenu: React.FC<AccountMenuProps> = ({ onOpenProfile, onOpenB
             Your account
           </button>
 
-          <div className="flex items-center gap-1 p-0.5 my-1 rounded-lg bg-zinc-100 dark:bg-zinc-800/90 border border-zinc-200/80 dark:border-zinc-700/80" role="group" aria-label="Theme">
-            {(['light', 'dark', 'system'] as const).map((t) => (
-              <button
-                key={t}
-                type="button"
-                aria-pressed={themeMode === t}
-                title={t === 'system' ? "Match this device's light or dark setting" : undefined}
-                onClick={() => setThemeMode(t)}
-                className={cn(
-                  'flex-1 flex items-center justify-center gap-1.5 min-h-[36px] rounded-md text-xs font-medium transition-colors cursor-pointer',
-                  themeMode === t
-                    ? 'bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 shadow-2xs border border-zinc-200/60 dark:border-zinc-700/80'
-                    : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-800 dark:hover:text-zinc-200'
-                )}
-              >
-                {t === 'light' ? <Sun className="h-3.5 w-3.5" /> : t === 'dark' ? <Moon className="h-3.5 w-3.5" /> : <Monitor className="h-3.5 w-3.5" />}
-                {t === 'light' ? 'Light' : t === 'dark' ? 'Dark' : 'Device'}
-              </button>
-            ))}
-          </div>
+          <ThemePicker className="my-1 py-1 border-y border-zinc-100 dark:border-zinc-800" />
 
           {canInstall && (
             <button type="button" className={itemClass} onClick={() => { setOpen(false); void install(); }}>
