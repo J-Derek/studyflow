@@ -36,7 +36,7 @@ test('notes at 360x640: the note page keeps its actions on top, Edit is inline, 
   await expect(page.getByRole('button', { name: 'Delete' })).toBeInViewport();
 
   await page.getByRole('button', { name: 'Edit', exact: true }).click();
-  const save = page.getByRole('button', { name: 'Save note' });
+  const save = page.getByRole('button', { name: 'Done', exact: true });
   await expect(save).toBeInViewport();
   await expect(page.getByRole('toolbar', { name: 'Formatting' })).toBeInViewport();
   await page.keyboard.type(' ADDED');
@@ -50,7 +50,7 @@ test('a new note at 360x640: Save is in the top bar, and the course is on the pa
   await page.goto('/notes');
   await ready(page);
   await page.getByRole('button', { name: 'New note' }).first().click();
-  const save = page.getByRole('button', { name: 'Save note' });
+  const save = page.getByRole('button', { name: 'Done', exact: true });
   expect((await save.boundingBox())!.y).toBeLessThan(80); // top bar, not the bottom
   await expect(page.getByLabel('Course (optional)')).toBeVisible();
   await context.close();

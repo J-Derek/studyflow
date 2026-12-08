@@ -304,10 +304,10 @@ const CourseDetail: React.FC<{ course: CourseGrade; onBack: () => void }> = ({ c
           note={openNote}
           defaultCourse={openNote ? undefined : course.courseCode}
           onClose={() => setNoteOpen(null)}
-          onSave={(data, keepOpen) => {
-            if (openNote) updateNote(openNote.id, data);
-            else addNote(data);
-            if (!keepOpen) setNoteOpen(null);
+          onSave={(data, id) => {
+            if (!id) return addNote(data);
+            updateNote(id, data);
+            return id;
           }}
           onDelete={async (n) => {
             // The Notes page offers Undo; there is none here, so ask first.

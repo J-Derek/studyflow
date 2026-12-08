@@ -23,11 +23,10 @@ test('a student can write, read, edit, pin, search, delete and undo notes', asyn
   await page.getByRole('button', { name: 'Add your first note' }).click();
 
   const dialog = page.getByRole('dialog');
-  await expect(dialog.getByRole('button', { name: 'Save note' })).toBeDisabled(); // nothing written yet
   await dialog.getByLabel('Title').fill('Week 3: contract law');
   await chooseNewCourse(page, dialog, 'LAW 101');
   await dialog.getByLabel('Note').fill('Offer, acceptance, consideration.\nSlides: https://example.com/week3.pdf.');
-  await dialog.getByRole('button', { name: 'Save note' }).click();
+  await dialog.getByRole('button', { name: 'Done', exact: true }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
 
   // it appears as a card with its course
@@ -44,7 +43,7 @@ test('a student can write, read, edit, pin, search, delete and undo notes', asyn
   // edit it
   await page.getByRole('dialog').getByRole('button', { name: 'Edit' }).click();
   await page.getByRole('dialog').getByLabel('Title').fill('Week 3: contracts');
-  await page.getByRole('dialog').getByRole('button', { name: 'Save note' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Done', exact: true }).click();
   await expect(page.getByRole('button', { name: /Week 3: contracts/ }).first()).toBeVisible();
   await page.getByRole('dialog').getByRole('button', { name: 'Back', exact: true }).click();
 
@@ -52,7 +51,7 @@ test('a student can write, read, edit, pin, search, delete and undo notes', asyn
   await page.getByRole('button', { name: 'New note' }).click();
   await page.getByRole('dialog').getByLabel('Title').fill('Exam tips');
   await page.getByRole('dialog').getByLabel('Note').fill('Past papers are on the portal.');
-  await page.getByRole('dialog').getByRole('button', { name: 'Save note' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Done', exact: true }).click();
   const firstCardTitle = () => page.locator('ul li').first().innerText();
   // grouped by course: the LAW 101 note under LAW 101, the one with no course under Other (newest first within each)
   await expect(page.getByRole('region', { name: 'LAW 101' })).toContainText('Week 3: contracts');
@@ -92,17 +91,8 @@ test('unsaved text is never lost by accident', async ({ page }) => {
   await page.getByRole('button', { name: 'Add your first note' }).click();
   await page.getByRole('dialog').getByLabel('Note').fill('Important thing the lecturer said');
   await page.keyboard.press('Escape');
-
-  // asked first, text still there
-  await expect(page.getByRole('alert')).toContainText('not saved');
-  await page.getByRole('button', { name: 'Keep editing' }).click();
-  await expect(page.getByRole('dialog').getByLabel('Note')).toHaveValue('Important thing the lecturer said');
-
-  // only an explicit Discard throws it away
-  await page.keyboard.press('Escape');
-  await page.getByRole('button', { name: 'Discard' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  expect((await store(page)).notes).toHaveLength(0);
+  expect((await store(page)).notes.map((n) => n.body)).toEqual(['Important thing the lecturer said']);
 });
 
 test('markup in a note is shown as text, never run', async ({ page }) => {

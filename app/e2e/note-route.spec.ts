@@ -14,7 +14,7 @@ test('a note opens full screen at its own address, and Back returns to the list'
   const writing = page.getByRole('dialog');
   await writing.getByLabel('Title').fill('Route note');
   await writing.getByLabel('Note', { exact: true }).fill('Body text for the page');
-  await writing.getByRole('button', { name: 'Save note' }).click();
+  await writing.getByRole('button', { name: 'Done', exact: true }).click();
 
   // Saving goes back to the list
   await expect(page).toHaveURL(/\/notes$/);
@@ -49,7 +49,7 @@ test('a note page survives a refresh', async ({ page }) => {
   await page.waitForFunction(() => !!(window as unknown as W).__store?.getState().userId);
   await page.getByRole('button', { name: 'New note' }).first().click();
   await page.getByRole('dialog').getByLabel('Title').fill('Refresh note');
-  await page.getByRole('dialog').getByRole('button', { name: 'Save note' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Done', exact: true }).click();
   await expect(page).toHaveURL(/\/notes$/);
 
   await page.getByTestId('notes-list').getByRole('button', { name: /Refresh note/ }).first().click();

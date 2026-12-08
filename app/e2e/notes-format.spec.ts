@@ -27,7 +27,7 @@ test('the note editor has the formatting buttons, and a saved note reads formatt
   await dialog.getByRole('button', { name: 'Heading' }).click();
   await expect(body).toHaveValue('## **Offer** and acceptance\nSlides: https://example.com/w3');
   for (const name of ['Italic', 'Bulleted list', 'Numbered list']) await expect(dialog.getByRole('button', { name, exact: true })).toBeVisible();
-  await dialog.getByRole('button', { name: 'Save note' }).click();
+  await dialog.getByRole('button', { name: 'Done', exact: true }).click();
 
   // the card shows the words without the marks
   const card = page.getByRole('button', { name: /Week 3/ }).first();

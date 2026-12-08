@@ -24,6 +24,6 @@ test('the note editor fills the page, keeps what was typed, and Escape leaves it
   await dialog.getByRole('button', { name: 'Bold' }).click();
   await expect(body).toHaveValue(/First line and more.*\*\*/s);
 
-  await dialog.getByRole('button', { name: 'Save note' }).click();
+  await dialog.getByRole('button', { name: 'Done', exact: true }).click();
   await expect(page.getByText('Physics').first()).toBeVisible();
 });

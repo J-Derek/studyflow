@@ -49,7 +49,7 @@ test('tapping a note on Courses opens it, and New note for this course pre-fills
   await expect(newDialog.getByLabel('Course (optional)').locator('option:checked')).toHaveText(/^ACS 400/);
   await newDialog.getByLabel('Title').fill('Paxos summary');
   await newDialog.getByLabel('Note').fill('Two phases');
-  await newDialog.getByRole('button', { name: 'Save' }).click();
+  await newDialog.getByRole('button', { name: 'Done', exact: true }).click();
   await expect(notesSection).toContainText('Paxos summary');
 
   // Deleting from the course page asks first (there is no Undo here).
