@@ -15,14 +15,18 @@ import { NotePdfs } from './NotePdfs';
 export const NOTE_TITLE_MAX = 120;
 export const NOTE_BODY_MAX = 15000;
 const COURSE_MAX = 50;
+// Typing is saved this long after the last key, like an assignment's notes.
+const AUTOSAVE_MS = 1000;
+
+type Draft = { title: string; body: string; course: string; pinned: boolean };
 
 interface NoteDialogProps {
   /** The note to show, or null to write a new one. */
   note: Note | null;
   /** Pre-filled course when creating a new note from a course page. */
   defaultCourse?: string;
-  /** `keepOpen` is true for an existing note: after Save it stays open in the reader view. */
-  onSave: (data: { title: string; body: string; course: string; pinned: boolean }, keepOpen?: boolean) => void;
+  /** Saves the draft. `id` is null for a note not saved yet; returns the note's id, so later saves update that note. */
+  onSave: (data: Draft, id: string | null) => string;
   onDelete: (note: Note) => void;
   onTogglePin: (note: Note) => void;
   onClose: () => void;
@@ -38,35 +42,66 @@ const formatDate = (iso: string) => {
   return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
 };
 
+// An empty new note is never saved: nothing is written until there is a title or some text.
+const isBlank = (d: Draft) => d.title.trim() === '' && d.body.trim() === '';
+
 /**
- * A note as its own full-screen page: read it, edit it in place, keep its files. The actions bar stays at the top while you scroll.
- * A new note opens straight in the editor.
+ * A note as its own full-screen page: read it, edit it in place, keep its files. Edits save by themselves (a second after you
+ * stop typing, and when you leave). The actions bar stays at the top while you scroll. A new note opens straight in the editor.
  */
 export const NoteDialog: React.FC<NoteDialogProps> = ({ note, defaultCourse, onSave, onDelete, onTogglePin, onClose }) => {
   const [mode, setMode] = useState<'view' | 'edit'>(note ? 'view' : 'edit');
-  const [title, setTitle] = useState(note?.title ?? '');
-  const [body, setBody] = useState(note?.body ?? '');
-  const [course, setCourse] = useState(note?.course ?? defaultCourse ?? '');
-  const [pinned, setPinned] = useState(note?.pinned ?? false);
-  const [askDiscard, setAskDiscard] = useState(false);
+  const [draft, setDraft] = useState<Draft>(() => ({ title: note?.title ?? '', body: note?.body ?? '', course: note?.course ?? defaultCourse ?? '', pinned: note?.pinned ?? false }));
+  const [saving, setSaving] = useState(false);
   const bodyRef = useRef<HTMLTextAreaElement>(null);
+  const latest = useRef(draft);
+  const idRef = useRef<string | null>(note?.id ?? null);
+  const savedRef = useRef(JSON.stringify(draft));
+  const onSaveRef = useRef(onSave);
+  useEffect(() => {
+    onSaveRef.current = onSave;
+  });
+  const timer = useRef<number | undefined>(undefined);
 
-  const dirty =
-    mode === 'edit' && (title !== (note?.title ?? '') || body !== (note?.body ?? '') || course !== (note?.course ?? defaultCourse ?? '') || pinned !== (note?.pinned ?? false));
-  const canSave = title.trim().length > 0 || body.trim().length > 0;
-
-  // Back from editing an existing note returns to reading it, with the saved text. A new note closes.
-  const leaveEdit = () => {
-    if (!note || mode === 'view') return onClose();
-    setTitle(note.title);
-    setBody(note.body);
-    setCourse(note.course);
-    setPinned(note.pinned);
-    setAskDiscard(false);
-    setMode('view');
+  // Writes the draft if it changed since the last save. Refs only, so the unmount and page-leave listeners can call it safely.
+  const flush = () => {
+    window.clearTimeout(timer.current);
+    const next = latest.current;
+    const snapshot = JSON.stringify(next);
+    if (snapshot === savedRef.current || (idRef.current === null && isBlank(next))) return setSaving(false);
+    idRef.current = onSaveRef.current(next, idRef.current);
+    savedRef.current = snapshot;
+    setSaving(false);
   };
-  // Closing with unsaved changes asks first, so typed text is never lost by a stray tap or Escape.
-  const requestClose = () => (dirty ? setAskDiscard(true) : leaveEdit());
+
+  const edit = (changes: Partial<Draft>) => {
+    latest.current = { ...latest.current, ...changes };
+    setDraft(latest.current);
+    setSaving(true);
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(flush, AUTOSAVE_MS);
+  };
+
+  // Leaving the page (tab hidden, navigating away, closing the dialog) never loses the last second of typing.
+  useEffect(() => {
+    const onHide = () => {
+      if (document.visibilityState === 'hidden') flush();
+    };
+    document.addEventListener('visibilitychange', onHide);
+    window.addEventListener('pagehide', flush);
+    return () => {
+      document.removeEventListener('visibilitychange', onHide);
+      window.removeEventListener('pagehide', flush);
+      flush();
+    };
+  }, []);
+
+  // Done (and Back, and Escape) save what is there, then go back to reading an existing note or close a new one.
+  const requestClose = () => {
+    flush();
+    if (note && mode === 'edit') return setMode('view');
+    onClose();
+  };
   const dialogRef = useDialog(true, requestClose);
   // Edit from reading: the cursor goes into the text, so typing lands in the note.
   useEffect(() => {
@@ -76,15 +111,6 @@ export const NoteDialog: React.FC<NoteDialogProps> = ({ note, defaultCourse, onS
       el.setSelectionRange(el.value.length, el.value.length);
     }
   }, [mode, note]);
-
-  const save = () => {
-    if (!canSave) return;
-    onSave({ title, body, course, pinned }, !!note);
-    if (note) {
-      setAskDiscard(false);
-      setMode('view');
-    }
-  };
 
   const actions =
     mode === 'view' && note ? (
@@ -104,14 +130,14 @@ export const NoteDialog: React.FC<NoteDialogProps> = ({ note, defaultCourse, onS
         </button>
       </>
     ) : (
-      <button
-        type="button"
-        onClick={save}
-        disabled={!canSave}
-        className="min-h-[44px] px-4 rounded-lg bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 text-sm font-medium cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-      >
-        Save note
-      </button>
+      <>
+        <span role="status" className="text-xs text-zinc-600 dark:text-zinc-400" data-testid="note-status">
+          {saving ? 'Saving…' : 'Saved'}
+        </span>
+        <button type="button" onClick={requestClose} className="min-h-[44px] px-4 rounded-lg bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 text-sm font-medium cursor-pointer">
+          Done
+        </button>
+      </>
     );
 
   const node = (
@@ -127,7 +153,7 @@ export const NoteDialog: React.FC<NoteDialogProps> = ({ note, defaultCourse, onS
           <div className="mx-auto max-w-3xl flex flex-wrap items-center justify-between gap-1 px-2 sm:px-4 py-1">
             <button type="button" onClick={requestClose} className={`${barButton} -ml-1`}>
               <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-              <span>{mode === 'edit' ? 'Cancel' : 'Back'}</span>
+              <span>Back</span>
             </button>
             <div className="flex flex-wrap items-center justify-end gap-1">{actions}</div>
           </div>
@@ -159,10 +185,10 @@ export const NoteDialog: React.FC<NoteDialogProps> = ({ note, defaultCourse, onS
                 </label>
                 <input
                   id="note-title"
-                  value={title}
+                  value={draft.title}
                   maxLength={NOTE_TITLE_MAX}
                   placeholder="e.g. Week 3: Contract law"
-                  onChange={(e) => setTitle(e.target.value)}
+                  onChange={(e) => edit({ title: e.target.value })}
                   className={field}
                   autoFocus={!note}
                 />
@@ -172,53 +198,31 @@ export const NoteDialog: React.FC<NoteDialogProps> = ({ note, defaultCourse, onS
                 <label htmlFor="note-course" className="block text-xs font-medium text-zinc-700 dark:text-zinc-300">
                   Course (optional)
                 </label>
-                <CoursePicker id="note-course" value={course} onChange={setCourse} maxLength={COURSE_MAX} className={field} />
+                <CoursePicker id="note-course" value={draft.course} onChange={(course) => edit({ course })} maxLength={COURSE_MAX} className={field} />
               </div>
 
               <label className="flex items-center gap-2 min-h-[44px] text-sm text-zinc-800 dark:text-zinc-200 cursor-pointer">
-                <input type="checkbox" checked={pinned} onChange={(e) => setPinned(e.target.checked)} className="h-4 w-4" />
+                <input type="checkbox" checked={draft.pinned} onChange={(e) => edit({ pinned: e.target.checked })} className="h-4 w-4" />
                 <span>Pin to the top</span>
               </label>
 
               <WritingEditor
                 id="note-body"
                 label="Note"
-                text={body}
-                onChange={(next) => setBody(next.slice(0, NOTE_BODY_MAX))}
+                text={draft.body}
+                onChange={(next) => edit({ body: next.slice(0, NOTE_BODY_MAX) })}
                 maxLength={NOTE_BODY_MAX}
                 placeholder="Write here. Use the buttons for headings, bold, italic and lists. A link to slides or a reading becomes clickable when you view the note."
                 textRef={bodyRef}
                 format={NOTE_FORMAT}
-                exportTitle={title || 'Note'}
+                exportTitle={draft.title || 'Note'}
                 footer={
                   <p className="pt-1 text-xs text-zinc-600 dark:text-zinc-400 tabular-nums">
-                    {wordCountOf(body)} {wordCountOf(body) === 1 ? 'word' : 'words'}
-                    {body.length > NOTE_BODY_MAX * 0.8 ? ` · ${body.length.toLocaleString()} of ${NOTE_BODY_MAX.toLocaleString()} characters` : ''}
+                    {wordCountOf(draft.body)} {wordCountOf(draft.body) === 1 ? 'word' : 'words'}
+                    {draft.body.length > NOTE_BODY_MAX * 0.8 ? ` · ${draft.body.length.toLocaleString()} of ${NOTE_BODY_MAX.toLocaleString()} characters` : ''}
                   </p>
                 }
               />
-
-              {askDiscard && (
-                <div role="alert" className="rounded-lg border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/30 p-3 space-y-2">
-                  <p className="text-sm text-amber-900 dark:text-amber-200">You have changes that are not saved. Throw them away?</p>
-                  <div className="flex gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setAskDiscard(false)}
-                      className="min-h-[44px] px-4 rounded-lg bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 text-sm font-medium cursor-pointer"
-                    >
-                      Keep editing
-                    </button>
-                    <button
-                      type="button"
-                      onClick={leaveEdit}
-                      className="min-h-[44px] px-4 rounded-lg border border-rose-300 dark:border-rose-800 text-sm font-medium text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/30 cursor-pointer"
-                    >
-                      Discard
-                    </button>
-                  </div>
-                </div>
-              )}
             </>
           )}
         </div>

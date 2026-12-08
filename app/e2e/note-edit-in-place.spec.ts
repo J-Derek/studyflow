@@ -27,7 +27,7 @@ for (const [label, size] of [['desktop', { width: 1280, height: 800 }], ['phone'
     const area = page.getByLabel('Note', { exact: true });
     await expect(area).toBeVisible();
     await page.keyboard.type(' ADDED');
-    await page.getByRole('button', { name: 'Save note' }).click();
+    await page.getByRole('button', { name: 'Done', exact: true }).click();
 
     // back to reading the same note, showing the saved text
     await expect(page.getByRole('dialog', { name: 'Contracts' })).toBeVisible();
@@ -41,18 +41,16 @@ for (const [label, size] of [['desktop', { width: 1280, height: 800 }], ['phone'
   });
 }
 
-test('Escape in the editor asks before throwing text away; Escape while reading leaves the note', async ({ page }) => {
+test('Escape in the editor saves what was typed and goes back to reading', async ({ page }) => {
   await openNote(page);
   await page.getByRole('button', { name: 'Edit', exact: true }).click();
   await page.keyboard.type(' unsaved');
   await page.keyboard.press('Escape');
-  await expect(page.getByRole('alert')).toContainText('not saved');
-  await page.getByRole('button', { name: 'Discard' }).click();
   await expect(page.getByRole('button', { name: 'Edit', exact: true })).toBeVisible(); // back to reading
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toHaveCount(0);
   const body = await page.evaluate(() => (window as unknown as { __store: { getState: () => { notes: { body: string }[] } } }).__store.getState().notes[0]?.body ?? '');
-  expect(body).not.toContain('unsaved');
+  expect(body).toContain('unsaved');
 });
 
 test('Escape in the editor with nothing changed goes straight back to reading', async ({ page }) => {

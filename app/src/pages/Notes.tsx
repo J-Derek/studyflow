@@ -341,10 +341,10 @@ export const NotesPage: React.FC = () => {
           key={open?.id ?? 'new'}
           note={openNote}
           onClose={close}
-          onSave={(data, keepOpen) => {
-            if (openNote) updateNote(openNote.id, data);
-            else addNote(data);
-            if (!keepOpen) close();
+          onSave={(data, id) => {
+            if (!id) return addNote(data);
+            updateNote(id, data);
+            return id;
           }}
           onDelete={(n) => {
             // A second delete replaces the undo toast, so the earlier PDFs go now.
