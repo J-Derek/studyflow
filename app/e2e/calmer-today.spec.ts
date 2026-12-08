@@ -85,7 +85,7 @@ test.describe('timetable at a narrower desktop width', () => {
   test('the empty timetable and the dialog use the same word for adding', async ({ page }) => {
     await page.goto('/calendar');
     await page.waitForFunction(() => !!(window as unknown as Partial<W>).__store?.getState().userId);
-    await page.getByRole('button', { name: 'Add a block' }).click();
+    await page.getByRole('button', { name: 'Add block' }).first().click();
     await expect(page.getByRole('dialog', { name: 'Add a block' })).toBeVisible();
   });
 });
