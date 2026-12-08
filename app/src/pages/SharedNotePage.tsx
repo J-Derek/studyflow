@@ -5,6 +5,8 @@ import { fetchSharedNote, type SharedNote } from '../services/sharedNotes';
 import { shareIdFromPath } from '../utils/shareNote';
 import { NOTE_FORMAT } from '../utils/miniMarkdown';
 import { MiniMarkdown } from '../components/MiniMarkdown';
+import { fetchSharedCourse, type SharedCourse } from '../services/sharedCourses';
+import { SharedCourseView } from './SharedCourseView';
 
 /** Keeps a shared note out of search engines while it is open (vercel.json also sends X-Robots-Tag for /s/*). */
 function useNoIndex(): void {
@@ -29,7 +31,7 @@ const formatDay = (iso: string) => {
 export const SharedNotePage: React.FC = () => {
   useNoIndex();
   const shareId = shareIdFromPath(window.location.pathname);
-  const [state, setState] = useState<{ kind: 'loading' } | { kind: 'gone' } | { kind: 'error' } | { kind: 'ready'; note: SharedNote }>(() =>
+  const [state, setState] = useState<{ kind: 'loading' } | { kind: 'gone' } | { kind: 'error' } | { kind: 'ready'; note: SharedNote } | { kind: 'course'; course: SharedCourse }>(() =>
     shareId ? { kind: 'loading' } : { kind: 'gone' }
   );
   const userId = useStudyFlowStore((s) => s.userId);
@@ -40,8 +42,12 @@ export const SharedNotePage: React.FC = () => {
   useEffect(() => {
     if (!shareId) return;
     let live = true;
+    // The same /s/<id> address serves a shared note or a shared course.
     fetchSharedNote(shareId)
-      .then((note) => live && setState(note ? { kind: 'ready', note } : { kind: 'gone' }))
+      .then(async (note) => {
+        const course = note ? null : await fetchSharedCourse(shareId).catch(() => null);
+        if (live) setState(note ? { kind: 'ready', note } : course ? { kind: 'course', course } : { kind: 'gone' });
+      })
       .catch(() => live && setState({ kind: 'error' }));
     return () => {
       live = false;
@@ -50,13 +56,14 @@ export const SharedNotePage: React.FC = () => {
 
   useEffect(() => {
     if (state.kind === 'ready') document.title = `${state.note.title.slice(0, 60)} · StudyFlow`;
+    if (state.kind === 'course') document.title = `${state.course.code} · StudyFlow`;
   }, [state]);
 
   if (state.kind === 'loading') {
     return (
       <p role="status" className="flex items-center gap-2 text-sm text-zinc-600 dark:text-zinc-400">
         <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />
-        Opening the shared note…
+        Opening the shared link…
       </p>
     );
   }
@@ -64,16 +71,18 @@ export const SharedNotePage: React.FC = () => {
     return (
       <div className="max-w-xl space-y-2 animate-fade-in">
         <h1 className="text-xl font-semibold text-zinc-900 dark:text-zinc-100">
-          {state.kind === 'gone' ? 'This link no longer works' : 'Could not open this note'}
+          {state.kind === 'gone' ? 'This link no longer works' : 'Could not open this link'}
         </h1>
         <p className="text-sm text-zinc-600 dark:text-zinc-400">
           {state.kind === 'gone'
-            ? 'The person who shared it may have stopped sharing or deleted the note.'
+            ? 'The person who shared it may have stopped sharing.'
             : 'Check your connection and reload the page.'}
         </p>
       </div>
     );
   }
+
+  if (state.kind === 'course') return <SharedCourseView course={state.course} />;
 
   const { note } = state;
   const signedIn = !!userId && !isAnonymous;
