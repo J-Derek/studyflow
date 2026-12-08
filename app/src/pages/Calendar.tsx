@@ -1,7 +1,6 @@
-import React, { useEffect, useState, useMemo } from 'react';
+import React, { useEffect, useRef, useState, useMemo } from 'react';
 import { confirmAction } from '../lib/confirm';
 import { Clock, CalendarClock, ChevronLeft, ChevronRight, Plus, X, Download, CalendarDays, CalendarRange, List } from 'lucide-react';
-import { EmptyIllustration } from '../components/EmptyIllustration';
 import { useStudyFlowStore } from '../store/studyFlowStore';
 import { useDialog } from '../lib/useDialog';
 import { exportMonth, exportTimetable } from '../lib/exportTimetable';
@@ -91,7 +90,6 @@ export const CalendarPage: React.FC = () => {
   // The block being edited, or null when adding a new one.
   const [editingId, setEditingId] = useState<string | null>(null);
   const [weekOffset, setWeekOffset] = useState(0);
-  const [phoneDate, setPhoneDate] = useState<string | null>(null);
   const [title, setTitle] = useState('');
   const [course, setCourse] = useState('');
   const [dayOfWeek, setDayOfWeek] = useState(1);
@@ -127,12 +125,6 @@ export const CalendarPage: React.FC = () => {
 
   // The Agenda lists today and the next 13 days; days with nothing on them are skipped.
   const agendaDays = useMemo(() => Array.from({ length: 14 }, (_, i) => addDays(todayISO, i)), [todayISO]);
-
-  const shownDays = useMemo(() => {
-    if (!isPhone) return weekDays;
-    const pick = weekDays.find((d) => d.date === phoneDate) ?? weekDays.find((d) => d.isToday) ?? weekDays[0];
-    return weekDays.filter((d) => d.date === pick.date);
-  }, [isPhone, weekDays, phoneDate]);
 
   const weekRangeLabel = useMemo(() => {
     const first = weekDays[0];
@@ -208,7 +200,6 @@ export const CalendarPage: React.FC = () => {
     requestOpen(null);
   }, [pendingOpen, requestOpen, sessions, openEdit]);
 
-
   const handleSaveSession = (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim()) {
@@ -241,29 +232,61 @@ export const CalendarPage: React.FC = () => {
   // Something overdue or due today makes the Due soon strip stand out as a whole.
   const dueUrgent = dueSoon.some((a) => a.dueDate <= todayISO);
 
-  // The empty-state note and the semester prompt: above the grid in Week and Month, under today in Agenda.
-  const setupCards = (
-    <>
-        {/* Empty State Onboarding Guidance */}
-        {sessions.length === 0 && (
-          <div className="p-4 rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-surface-light dark:bg-surface-dark shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="flex items-center gap-4">
-              <EmptyIllustration kind="timetable" className="hidden sm:block h-20 w-28 mx-0 shrink-0" />
-              <div>
-                <h3 className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">
-                  Your weekly class schedule is empty
-                </h3>
-                <p className="text-xs text-zinc-600 dark:text-zinc-400 mt-0.5">
-                  Use Add block to add your first class. Until you set semester dates, classes show every week.
-                </p>
-              </div>
-            </div>
-          </div>
-        )}
+  const dayItems = (date: string) => ({
+    items: sessions.filter((s) => meetsOn(s, date, term)).sort((a, b) => toMinutes(a.startTime) - toMinutes(b.startTime)),
+    due: deadlines.get(date) ?? [],
+  });
 
-        <SemesterPrompt start={semesterStart} end={semesterEnd} today={todayISO} onOpen={openSettings} />
-    </>
-  );
+  // One day's classes in time order, then its deadlines; the Agenda and the phone week both show days this way.
+  const dayList = (date: string) => {
+    const { items, due } = dayItems(date);
+    return (
+<ul className="mt-2 space-y-1.5">
+            {items.map((session) => (
+              <li key={session.id} data-class-type={session.type}>
+                <button
+                  type="button"
+                  onClick={() => openEdit(session)}
+                  className={`w-full min-h-[44px] flex flex-wrap items-center gap-x-2 gap-y-0.5 rounded-md border border-l-4 bg-zinc-50/70 dark:bg-zinc-850/60 px-2.5 py-1.5 text-left text-xs cursor-pointer hover:bg-zinc-100 dark:hover:bg-zinc-800/60 border-zinc-200/80 dark:border-zinc-800/80 ${CLASS_TYPE_META[session.type]?.edge ?? 'border-l-zinc-400'}`}
+                >
+                  <span className="sr-only">Edit </span>
+                  <span className="flex-1 min-w-0 font-medium text-zinc-900 dark:text-zinc-100 [overflow-wrap:anywhere]">{session.title}</span>
+                        <span className="w-24 shrink-0 tabular-nums font-medium text-zinc-600 dark:text-zinc-400">
+                    {session.startTime} - {session.endTime}
+                  </span>
+                  {clashing.has(session.id) && <span className="shrink-0 font-medium text-amber-800 dark:text-amber-300">Clashes with another block</span>}
+                  <span className="shrink-0 text-zinc-600 dark:text-zinc-400">{CLASS_TYPE_META[session.type]?.label ?? session.type}</span>
+                </button>
+              </li>
+            ))}
+            {due.map((a) => (
+              <li key={a.id}>
+                <button
+                  type="button"
+                  onClick={() => setDeadlineDialog({ edit: a })}
+                  className="w-full min-h-[44px] flex items-center gap-2 rounded-md border border-zinc-200 dark:border-zinc-700 px-2.5 py-1.5 text-left text-xs cursor-pointer hover:bg-zinc-100/70 dark:hover:bg-zinc-800/60"
+                >
+                  <span aria-hidden="true" className={`h-2.5 w-2.5 rounded-[3px] shrink-0 ${a.status === 'completed' ? DONE_DOT : KIND_META[kindOf(a)].dot}`} />
+                  <span className={`flex-1 min-w-0 [overflow-wrap:anywhere] ${a.status === 'completed' ? 'line-through text-zinc-600 dark:text-zinc-400' : 'text-zinc-900 dark:text-zinc-100'}`}>
+                    <span className="sr-only">Deadline: </span>
+                    {a.title}
+                  </span>
+                  {kindOf(a) !== 'assignment' && a.status !== 'completed' && <KindBadge kind={kindOf(a)} />}
+                </button>
+              </li>
+            ))}
+</ul>
+    );
+  };
+
+  // On a phone the week is a list of days; scroll today into view when it is shown.
+  const todayRef = useRef<HTMLLIElement>(null);
+  useEffect(() => {
+    if (view === 'week' && isPhone) todayRef.current?.scrollIntoView({ block: 'nearest' });
+  }, [view, isPhone, weekOffset]);
+
+  // One card for what is still missing (semester dates, the first class): above the grid in Week and Month, under today in Agenda.
+  const setupCards = <SemesterPrompt start={semesterStart} end={semesterEnd} today={todayISO} empty={sessions.length === 0} onAdd={() => openAdd()} onOpen={openSettings} />;
 
   return (
     <div className="space-y-3 animate-fade-in pb-16">
@@ -473,32 +496,22 @@ export const CalendarPage: React.FC = () => {
       )}
 
       {view === 'week' && isPhone && sessions.length > 0 && (
-        <div role="group" aria-label="Day of the week" data-testid="day-strip" className="grid grid-cols-7 gap-1">
-          {weekDays.map((d) => {
-            const active = shownDays[0]?.date === d.date;
-            const busy = sessions.some((s) => meetsOn(s, d.date, term)) || (deadlines.get(d.date) ?? []).length > 0;
+        <ol data-testid="week-days" aria-label="Week, day by day" className="space-y-2">
+          {weekDays.map((day) => {
+            const { items, due } = dayItems(day.date);
+            const holiday = holidayOn(day.date);
             return (
-              <button
-                key={d.date}
-                type="button"
-                aria-pressed={active}
-                onClick={() => setPhoneDate(d.date)}
-                className={`min-h-[44px] flex flex-col items-center justify-center rounded-lg border text-xs tabular-nums cursor-pointer ${
-                  active
-                    ? 'bg-zinc-900 text-white border-zinc-900 dark:bg-zinc-100 dark:text-zinc-900 dark:border-zinc-100'
-                    : d.isToday
-                      ? 'border-blue-500 text-blue-800 dark:text-blue-300'
-                      : 'border-zinc-200 dark:border-zinc-700 text-zinc-700 dark:text-zinc-300'
-                }`}
-              >
-                <span>{d.dayName}</span>
-                <span className="font-semibold">{d.dateNumber}</span>
-                {d.isToday && <span className="sr-only">, today</span>}
-                <span aria-hidden="true" className={`h-1 w-1 rounded-full ${busy ? (active ? 'bg-white dark:bg-zinc-900' : 'bg-zinc-500') : 'opacity-0'}`} />
-              </button>
+              <li key={day.date} ref={day.isToday ? todayRef : undefined} className={`rounded-xl border p-3 ${day.isToday ? 'border-blue-400 dark:border-blue-600 bg-blue-50/30 dark:bg-blue-950/20' : 'border-zinc-200/80 dark:border-zinc-800/80 bg-surface-light dark:bg-surface-dark'}`}>
+                <h3 className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+                  <span>{day.dayName} {day.dateNumber} {day.monthName}</span>
+                  {day.isToday && <span className="text-xs tabular-nums px-1.5 py-0.5 rounded bg-blue-100 dark:bg-blue-900/60 text-blue-800 dark:text-blue-300 font-semibold">Today</span>}
+                  {holiday && <span data-testid="week-holiday" className="text-xs font-normal text-zinc-600 dark:text-zinc-400">{holiday}</span>}
+                </h3>
+                {items.length === 0 && due.length === 0 ? <p className="mt-1 text-xs text-zinc-600 dark:text-zinc-400">Nothing scheduled</p> : dayList(day.date)}
+              </li>
             );
           })}
-        </div>
+        </ol>
       )}
 
       {/* The Agenda: today and the next 13 days, one card per day with items. Tapping a day opens its day sheet. */}
@@ -506,8 +519,7 @@ export const CalendarPage: React.FC = () => {
         <ol data-testid="agenda" aria-label="Upcoming days" className="space-y-3">
           {agendaDays.map((date) => {
             const isToday = date === todayISO;
-            const items = sessions.filter((s) => meetsOn(s, date, term)).sort((a, b) => toMinutes(a.startTime) - toMinutes(b.startTime));
-            const due = deadlines.get(date) ?? [];
+            const { items, due } = dayItems(date);
             if (!isToday && items.length === 0 && due.length === 0) return null;
             const label = new Date(`${date}T00:00:00`).toLocaleDateString('en-US', { weekday: 'short', day: 'numeric', month: 'short' });
             const holiday = holidayOn(date);
@@ -521,39 +533,7 @@ export const CalendarPage: React.FC = () => {
                   {isToday && <span className="text-xs tabular-nums px-1.5 py-0.5 rounded bg-blue-100 dark:bg-blue-900/60 text-blue-800 dark:text-blue-300 font-semibold">Today</span>}
                   {holiday && <span className="text-xs text-zinc-600 dark:text-zinc-400">{holiday}</span>}
                 </h3>
-                <ul className="mt-2 space-y-1.5">
-                  {items.map((session) => (
-                    <li key={session.id} data-class-type={session.type}>
-                      <button
-                        type="button"
-                        onClick={() => openEdit(session)}
-                        className={`w-full min-h-[44px] flex items-center gap-2 rounded-md border border-l-4 bg-zinc-50/70 dark:bg-zinc-850/60 px-2.5 py-1.5 text-left text-xs cursor-pointer hover:bg-zinc-100 dark:hover:bg-zinc-800/60 border-zinc-200/80 dark:border-zinc-800/80 ${CLASS_TYPE_META[session.type]?.edge ?? 'border-l-zinc-400'}`}
-                      >
-                        <span className="w-24 shrink-0 tabular-nums font-medium text-zinc-600 dark:text-zinc-400">
-                          {session.startTime} - {session.endTime}
-                        </span>
-                        <span className="flex-1 min-w-0 font-medium text-zinc-900 dark:text-zinc-100 [overflow-wrap:anywhere]">{session.title}</span>
-                        <span className="shrink-0 text-zinc-600 dark:text-zinc-400">{CLASS_TYPE_META[session.type]?.label ?? session.type}</span>
-                      </button>
-                    </li>
-                  ))}
-                  {due.map((a) => (
-                    <li key={a.id}>
-                      <button
-                        type="button"
-                        onClick={() => setDeadlineDialog({ edit: a })}
-                        className="w-full min-h-[44px] flex items-center gap-2 rounded-md border border-zinc-200 dark:border-zinc-700 px-2.5 py-1.5 text-left text-xs cursor-pointer hover:bg-zinc-100/70 dark:hover:bg-zinc-800/60"
-                      >
-                        <span aria-hidden="true" className={`h-2.5 w-2.5 rounded-[3px] shrink-0 ${a.status === 'completed' ? DONE_DOT : KIND_META[kindOf(a)].dot}`} />
-                        <span className={`flex-1 min-w-0 [overflow-wrap:anywhere] ${a.status === 'completed' ? 'line-through text-zinc-600 dark:text-zinc-400' : 'text-zinc-900 dark:text-zinc-100'}`}>
-                          <span className="sr-only">Deadline: </span>
-                          {a.title}
-                        </span>
-                        {kindOf(a) !== 'assignment' && a.status !== 'completed' && <KindBadge kind={kindOf(a)} />}
-                      </button>
-                    </li>
-                  ))}
-                </ul>
+                {dayList(date)}
                 {isToday && items.length === 0 && due.length === 0 && <p className="mt-2 text-xs text-zinc-600 dark:text-zinc-400">Nothing scheduled today.</p>}
               </li>
               {isToday && <li className="list-none">{setupCards}</li>}
@@ -564,10 +544,10 @@ export const CalendarPage: React.FC = () => {
       )}
 
       {/* The week: one column per day */}
-      {view === 'week' && sessions.length > 0 && (
+      {view === 'week' && !isPhone && sessions.length > 0 && (
       <div data-testid="week-grid" className="rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-surface-light dark:bg-surface-dark shadow-2xs overflow-hidden">
         <div className="grid grid-cols-1 xl:grid-cols-7 divide-y xl:divide-y-0 xl:divide-x divide-zinc-200/80 dark:divide-zinc-800/80 xl:min-h-[500px]">
-          {shownDays.map((day) => {
+          {weekDays.map((day) => {
             const daySessions = sessions
               .filter((s) => meetsOn(s, day.date, term))
               .sort((a, b) => toMinutes(a.startTime) - toMinutes(b.startTime));

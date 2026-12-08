@@ -48,13 +48,13 @@ test('at 1280x800 the first calendar row is inside the viewport with semester da
   expect((await grid.boundingBox())!.y).toBeLessThan(400);
 });
 
-test('at 360x640 the day strip and first row are on screen without scrolling', async ({ page }) => {
+test('at 360x640 the first day of the week list is on screen without scrolling', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 640 });
   await setUp(page);
   await page.getByRole('group', { name: 'Calendar view' }).getByRole('button', { name: 'week' }).click();
-  const strip = await page.getByTestId('day-strip').boundingBox();
-  expect(strip).not.toBeNull();
-  expect(strip!.y + strip!.height).toBeLessThanOrEqual(640);
+  const days = await page.getByTestId('week-days').boundingBox();
+  expect(days).not.toBeNull();
+  expect(days!.y).toBeLessThan(640);
 });
 
 for (const theme of ['light', 'dark'] as const) {

@@ -21,6 +21,6 @@ test('a phone opens the Timetable on Agenda, with today first and no day strip',
   await expect(page.getByTestId('day-strip')).toHaveCount(0);
 
   await page.getByRole('group', { name: 'Calendar view' }).getByRole('button', { name: 'week' }).click();
-  await expect(page.getByTestId('day-strip')).toBeVisible();
+  await expect(page.getByTestId('week-days')).toBeVisible();
   await context.close();
 });
