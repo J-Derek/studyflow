@@ -142,7 +142,7 @@ export const AccountMenu: React.FC<AccountMenuProps> = ({ onOpenProfile, onOpenB
               <UserRound className="h-4 w-4 text-zinc-600 dark:text-zinc-300" aria-hidden="true" />
               Profile
             </button>
-            <button type="button" aria-label={isGuest ? 'Sign in and back up' : 'Your account'} className={quickTile} onClick={run(onOpenBackup)}>
+            <button type="button" aria-label={isGuest ? 'Backup: sign in and back up' : 'Your account'} className={quickTile} onClick={run(onOpenBackup)}>
               <Cloud className="h-4 w-4 text-blue-600 dark:text-blue-400" aria-hidden="true" />
               {isGuest ? 'Backup' : 'Account'}
             </button>

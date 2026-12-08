@@ -112,7 +112,7 @@ test('phone (360x640): a guest sees Sign in with no G avatar, and the guest acco
   await expect(panel).toBeVisible();
   await expect(panel).toContainText('Saved on this device');
   await expect(panel.getByRole('button', { name: 'Edit profile' })).toBeVisible();
-  await expect(panel.getByRole('button', { name: 'Sign in and back up' })).toBeVisible();
+  await expect(panel.getByRole('button', { name: 'Backup: sign in and back up' })).toBeVisible();
   await expect(panel.getByRole('button', { name: 'Settings', exact: true })).toBeVisible();
   await expect(panel.getByRole('button', { name: 'Help', exact: true })).toBeVisible();
   await expect(panel.getByRole('button', { name: 'Sign out', exact: true })).toHaveCount(0);
