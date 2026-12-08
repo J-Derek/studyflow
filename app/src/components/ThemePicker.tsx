@@ -1,4 +1,4 @@
-import React, { useId } from 'react';
+import React from 'react';
 import { Check } from 'lucide-react';
 import { useStudyFlowStore } from '../store/studyFlowStore';
 import { LOOKS } from '../utils/themeTokens';
@@ -32,10 +32,10 @@ const Swatch: React.FC<{ mode: ThemeMode }> = ({ mode }) => {
   );
 };
 
-/** Light, Paper, Dark, Dusk or Device (follow the phone). The choice is kept on this device. */
+/** Light, Paper, Dark, Dusk or Device (follow the phone). The choice is kept on this device. Each button's name is its visible
+ * name and hint ("Dark Near black for dim rooms"), so the accessible name matches what is on screen. */
 export const ThemePicker: React.FC<{ className?: string }> = ({ className }) => {
   const { themeMode, setThemeMode } = useStudyFlowStore();
-  const id = useId();
   return (
     <div role="group" aria-label="Theme" className={cn('flex flex-col gap-0.5', className)}>
       {THEME_CHOICES.map(({ mode, name, hint }) => {
@@ -44,8 +44,6 @@ export const ThemePicker: React.FC<{ className?: string }> = ({ className }) => 
           <button
             key={mode}
             type="button"
-            aria-label={name}
-            aria-describedby={`${id}-${mode}`}
             aria-pressed={on}
             onClick={() => setThemeMode(mode)}
             className={cn(
@@ -56,7 +54,7 @@ export const ThemePicker: React.FC<{ className?: string }> = ({ className }) => 
             <Swatch mode={mode} />
             <span className="min-w-0 flex-1">
               <span className="block text-xs font-medium text-zinc-900 dark:text-zinc-100">{name}</span>
-              <span id={`${id}-${mode}`} className="block text-xs text-zinc-600 dark:text-zinc-400 truncate">{hint}</span>
+              <span className="block text-xs text-zinc-600 dark:text-zinc-400 truncate">{hint}</span>
             </span>
             {on && <Check className="h-4 w-4 shrink-0 text-blue-600 dark:text-blue-400" aria-hidden="true" />}
           </button>
