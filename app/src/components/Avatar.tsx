@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { UserRound } from 'lucide-react';
 
 interface AvatarProps {
   name: string;
@@ -39,7 +40,7 @@ export const Avatar: React.FC<AvatarProps> = ({ name, photoUrl, isGuest, classNa
       aria-hidden="true"
       className={`${className} rounded-full shrink-0 flex items-center justify-center bg-zinc-200 dark:bg-zinc-700 text-zinc-700 dark:text-zinc-200 text-xs font-semibold`}
     >
-      {isGuest ? 'G' : initialsOf(name)}
+      {isGuest ? <UserRound className="h-4 w-4" aria-hidden="true" /> : initialsOf(name)}
     </span>
   );
 };

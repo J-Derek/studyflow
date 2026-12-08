@@ -95,17 +95,27 @@ export const SemesterPrompt: React.FC<Props> = ({ start, end, today, onOpen, emp
       <div className="flex-1 min-w-0">
         <h2 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">{empty ? 'Your weekly class schedule is empty' : unset ? 'Set your semester dates' : 'Add your first class'}</h2>
         <p className="text-xs text-zinc-700 dark:text-zinc-300 mt-0.5">{unset ? (empty ? 'Set your semester dates so weekly classes stop at term end, then add your first class.' : 'Weekly classes then stop on the last day instead of repeating forever.') : 'Add your first class to start the week.'}</p>
-        {unset && (
-        <button
-          type="button"
-          onClick={onOpen}
-          className="mt-2.5 inline-flex items-center justify-center min-h-[44px] md:min-h-0 px-3.5 py-1.5 rounded-lg bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 text-xs font-medium shadow-2xs cursor-pointer"
-        >
-          Set semester dates
-        </button>
-        )}
-        {empty && onAdd && (
-          <button type="button" onClick={onAdd} className="mt-2.5 ml-2 inline-flex items-center justify-center min-h-[44px] md:min-h-0 px-3.5 py-1.5 rounded-lg border border-zinc-300 dark:border-zinc-600 text-zinc-900 dark:text-zinc-100 text-xs font-medium cursor-pointer">Add first class</button>
+        {(unset || (empty && onAdd)) && (
+          <div className="mt-2.5 flex flex-wrap gap-2">
+            {unset && (
+              <button
+                type="button"
+                onClick={onOpen}
+                className="inline-flex items-center justify-center min-h-[44px] md:min-h-0 px-3.5 py-1.5 rounded-lg bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 text-xs font-medium shadow-2xs cursor-pointer"
+              >
+                Set semester dates
+              </button>
+            )}
+            {empty && onAdd && (
+              <button
+                type="button"
+                onClick={onAdd}
+                className="inline-flex items-center justify-center min-h-[44px] md:min-h-0 px-3.5 py-1.5 rounded-lg border border-zinc-300 dark:border-zinc-600 text-zinc-900 dark:text-zinc-100 text-xs font-medium cursor-pointer"
+              >
+                Add first class
+              </button>
+            )}
+          </div>
         )}
       </div>
       {unset && (

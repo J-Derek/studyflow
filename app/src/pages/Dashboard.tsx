@@ -246,28 +246,37 @@ export const Dashboard: React.FC<DashboardProps> = ({
       {showLists && <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Left: upcoming assignments (2 cols) */}
         <div className="lg:col-span-2 space-y-3">
-          <div className="flex items-center justify-between pb-1">
-            <div className="flex items-center gap-2">
-              <h2 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100 tracking-tight">Upcoming deadlines</h2>
-              <span className="tabular-nums text-xs px-1.5 py-0.5 rounded bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400">
+          <div className="flex items-center justify-between gap-2 pb-1">
+            <div className="flex items-center gap-2 min-w-0">
+              <h2 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100 tracking-tight truncate">Upcoming deadlines</h2>
+              <span className="hidden sm:inline-flex tabular-nums text-xs px-1.5 py-0.5 rounded bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 shrink-0">
                 {urgentAssignments.length} in queue
               </span>
             </div>
-            <div className="flex items-center gap-1">
+            <div className="flex items-center gap-1 shrink-0">
               <button
                 type="button"
                 onClick={openAdd}
-                className="text-xs font-medium text-zinc-800 dark:text-zinc-100 min-h-[44px] inline-flex items-center gap-1 py-2 px-2 rounded-md hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer"
+                aria-label="Add assignment"
+                className="sm:hidden text-zinc-800 dark:text-zinc-100 min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-md hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer"
+              >
+                <Plus className="h-4 w-4" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                onClick={openAdd}
+                className="hidden sm:inline-flex text-xs font-medium text-zinc-800 dark:text-zinc-100 min-h-[44px] items-center gap-1 py-2 px-2 rounded-md hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer whitespace-nowrap"
               >
                 <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Add assignment</span>
               </button>
               <button
+                type="button"
                 onClick={() => setActiveTab('assignments')}
-                className="text-xs font-medium text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 min-h-[44px] inline-flex items-center gap-1 py-2 px-1 transition-colors group cursor-pointer"
+                className="text-xs font-medium text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 min-h-[44px] inline-flex items-center gap-1 py-2 px-1 transition-colors group cursor-pointer whitespace-nowrap"
               >
                 <span>View all ({assignments.length})</span>
-                <ArrowRight className="h-3 w-3 group-hover:translate-x-0.5 transition-transform" />
+                <ArrowRight className="h-3 w-3 shrink-0 group-hover:translate-x-0.5 transition-transform" />
               </button>
             </div>
           </div>

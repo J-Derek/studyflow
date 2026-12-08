@@ -32,7 +32,7 @@ export const SaveBadge: React.FC = () => {
       data-testid="save-badge"
       data-state={state}
       title={copy.detail}
-      className={`${state === 'saved' || state === 'device' ? 'hidden sm:flex' : 'flex'} items-center gap-2 h-8 px-3 rounded-full border text-xs font-medium whitespace-nowrap tabular-nums transition-colors ${style.box}`}
+      className={`${state === 'saved' || state === 'device' ? 'hidden sm:flex' : 'flex'} items-center justify-center gap-2 h-8 px-2 sm:px-3 rounded-full border text-xs font-medium whitespace-nowrap tabular-nums transition-colors ${style.box}`}
     >
       <span className="relative flex h-2 w-2 shrink-0" aria-hidden="true">
         {state === 'saving' && <span className="animate-ping motion-reduce:animate-none absolute inline-flex h-full w-full rounded-full bg-blue-400 opacity-75" />}

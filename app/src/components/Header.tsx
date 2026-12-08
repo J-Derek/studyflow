@@ -1,6 +1,5 @@
 import React from 'react';
 import {
-  Settings,
   Plus,
   Search,
   Command,
@@ -9,7 +8,6 @@ import {
 import { useStudyFlowStore } from '../store/studyFlowStore';
 import { useAccountView } from '../store/useAccountView';
 import { AccountMenu } from './AccountMenu';
-import { Avatar } from './Avatar';
 import { SaveBadge } from './SaveBadge';
 import { SignInButton } from './SignInButton';
 
@@ -28,11 +26,10 @@ export const Header: React.FC<HeaderProps> = ({
   onOpenProfile,
   onOpenHelp 
 }) => {
-  const { setActiveTab, activeTab, user, customPhotoUrl } = useStudyFlowStore();
+  const { activeTab } = useStudyFlowStore();
   // Shows the signed-in header straight after a reload, before Firebase has answered (display only).
   const account = useAccountView();
   const isAnonymous = !account.signedIn;
-  const userPhotoUrl = account.photoUrl;
 
   const getPageTitle = () => {
     switch (activeTab) {
@@ -48,6 +45,8 @@ export const Header: React.FC<HeaderProps> = ({
         return 'Courses';
       case 'notes':
         return 'Notes';
+      case 'settings':
+        return 'Settings';
       case 'shared':
         return 'Shared';
       case 'notfound':
@@ -68,11 +67,11 @@ export const Header: React.FC<HeaderProps> = ({
   };
 
   return (
-    <header className="w-full bg-surface-light dark:bg-surface-dark border-b border-zinc-200/80 dark:border-zinc-800/80 sticky top-0 z-20 px-4 max-[359px]:px-3 md:px-6 h-12 flex items-center transition-colors duration-150">
+    <header className="w-full bg-surface-light dark:bg-surface-dark border-b border-zinc-200/80 dark:border-zinc-800/80 sticky top-0 z-20 px-3 sm:px-4 md:px-6 h-12 flex items-center transition-colors duration-150">
       <div className="flex items-center justify-between gap-2 sm:gap-4 w-full min-w-0">
         {/* Left: the page name, then (wide screens) the search, so the bar is never an empty strip */}
         <div className="flex items-center gap-3 lg:gap-4 text-xs min-w-0 flex-1">
-          <span className="text-base max-[359px]:text-sm md:text-xs font-semibold text-zinc-900 dark:text-zinc-100 truncate">{getPageTitle()}</span>
+          <span className="text-sm sm:text-base md:text-xs font-semibold text-zinc-900 dark:text-zinc-100 truncate">{getPageTitle()}</span>
           {onOpenSearch && (
             <button
               type="button"
@@ -89,31 +88,16 @@ export const Header: React.FC<HeaderProps> = ({
         </div>
 
         {/* Right: Search, Sync Pip, Theme & Actions */}
-        <div className="flex items-center gap-2 max-[359px]:gap-1 sm:gap-2.5 shrink-0 ml-auto">
-          {/* Settings for guests on a tablet width (signed-in students have it in the account menu; phones reach it from Edit profile) */}
+        <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0 ml-auto">
+          {/* Guests on phones and small tablets open profile, backup, settings, help and legal from this menu (no "G" avatar) */}
           {isAnonymous && (
-          <button
-            type="button"
-            onClick={() => setActiveTab('settings')}
-            aria-label="Settings"
-            title="Settings"
-            className="hidden sm:flex md:hidden items-center justify-center min-h-[44px] min-w-[44px] p-2.5 rounded-lg bg-zinc-100 dark:bg-zinc-800 border border-zinc-200/80 dark:border-zinc-700 text-zinc-600 dark:text-zinc-300 hover:text-zinc-900 dark:hover:text-zinc-100 transition-colors"
-          >
-            <Settings className="h-4 w-4" aria-hidden="true" />
-          </button>
-          )}
-
-          {/* Guest profile quick access for mobile (signed-in students use the account menu) */}
-          {isAnonymous && onOpenProfile && (
-            <button
-              type="button"
-              onClick={onOpenProfile}
-              title={`Profile (${user.name})`}
-              aria-label="Edit profile"
-              className="flex md:hidden items-center justify-center min-h-[44px] min-w-[44px] p-1.5 rounded-lg bg-zinc-100 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700"
-            >
-              <Avatar name={user.name} photoUrl={customPhotoUrl || userPhotoUrl} isGuest={isAnonymous && !customPhotoUrl} className="h-8 w-8" />
-            </button>
+            <AccountMenu
+              placement="down"
+              className="md:hidden"
+              onOpenProfile={onOpenProfile}
+              onOpenBackup={onOpenBackup}
+              onOpenHelp={onOpenHelp}
+            />
           )}
 
           {/* Guests on a narrow phone have no room for it: Sign in takes the space */}
@@ -145,24 +129,34 @@ export const Header: React.FC<HeaderProps> = ({
             </button>
           )}
 
-          {/* Guest Account Upgrade / Backup Button */}
+          {/* Guest Account Upgrade / Signed-in Account Menu */}
           {isAnonymous ? (
             <SignInButton variant="header" />
           ) : (
             <AccountMenu placement="down" onOpenProfile={onOpenProfile} onOpenBackup={onOpenBackup} onOpenHelp={onOpenHelp} />
           )}
 
-          {/* Global Add Task Quick Button */}
+          {/* Global Add Task Quick Button (icon-only on phones so page titles never truncate at 360px) */}
           {onOpenAddModal && (
-            <button
-              onClick={onOpenAddModal}
-              aria-label="Add assignment"
-              className="flex items-center gap-1.5 px-3.5 min-h-[44px] rounded-lg bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 hover:bg-zinc-800 dark:hover:bg-white/90 text-xs font-medium shadow-2xs transition-transform active:scale-95"
-            >
-              <Plus className="h-4 w-4" />
-              <span className="hidden sm:inline">Add assignment</span>
-              <span className="sm:hidden">Add</span>
-            </button>
+            <>
+              <button
+                type="button"
+                onClick={onOpenAddModal}
+                aria-label="Add assignment"
+                className="flex sm:hidden items-center justify-center min-h-[44px] min-w-[44px] rounded-lg bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 hover:bg-zinc-800 dark:hover:bg-white/90 shadow-2xs transition-transform active:scale-95 cursor-pointer"
+              >
+                <Plus className="h-4 w-4" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                onClick={onOpenAddModal}
+                aria-label="Add assignment"
+                className="hidden sm:flex items-center gap-1.5 px-3.5 min-h-[44px] rounded-lg bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 hover:bg-zinc-800 dark:hover:bg-white/90 text-xs font-medium shadow-2xs transition-transform active:scale-95 cursor-pointer"
+              >
+                <Plus className="h-4 w-4" aria-hidden="true" />
+                <span>Add assignment</span>
+              </button>
+            </>
           )}
         </div>
       </div>

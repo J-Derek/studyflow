@@ -90,13 +90,13 @@ test('"Device" follows the phone or laptop setting, live, and is remembered', as
   await context.close();
 });
 
-test('on a phone, Settings is in the profile dialog and has "Device"', async ({ browser }) => {
-  const context = await browser.newContext({ viewport: { width: 375, height: 800 }, colorScheme: 'dark' });
+test('on a phone, Settings opens from the guest account menu and has "Device"', async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 360, height: 640 }, colorScheme: 'dark' });
   const page = await context.newPage();
   await page.goto('/');
   await ready(page);
-  await page.getByRole('button', { name: 'Edit profile' }).first().click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Settings' }).click();
+  await page.getByRole('button', { name: 'Account menu' }).first().click();
+  await page.getByRole('dialog', { name: 'Account' }).getByRole('button', { name: 'Settings', exact: true }).click();
   await page.getByRole('button', { name: /^Device / }).click();
   await expect(page.getByRole('button', { name: /^Device / })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('html')).toHaveClass(/dark/);
