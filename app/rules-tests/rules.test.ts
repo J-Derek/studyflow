@@ -872,3 +872,72 @@ describe('notes shared by link', () => {
     await assertFails(setDoc(doc(asAlice(), 'users', ALICE, 'notes', 'n1'), note({ shareId: 42 })));
   });
 });
+
+describe('courses shared by link', () => {
+  const ID = 'Crs123_-Crs123_-Crs123';
+  const shared = (over: Record<string, unknown> = {}) => ({
+    code: 'BIO 110',
+    name: 'Cell Biology',
+    parts: ['notes', 'deadlines'],
+    notes: [{ title: 'Mitosis', body: 'Prophase first' }],
+    deadlines: [{ title: 'Lab report', dueDate: '2030-01-15', kind: 'assignment', done: false }],
+    sharedAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+    ...over
+  });
+  const marker = (over: Record<string, unknown> = {}) => ({ id: ID, courseId: 'c1', sharedAt: serverTimestamp(), ...over });
+  const cDoc = (db: Db, id = ID) => doc(db, 'sharedCourses', id);
+  const mDoc = (db: Db, uid = ALICE, id = ID) => doc(db, 'users', uid, 'shares', id);
+  const share = (db: Db, uid = ALICE, id = ID, data = shared(), m = marker({ id })) => {
+    const b = writeBatch(db);
+    b.set(cDoc(db, id), data);
+    b.set(mDoc(db, uid, id), m);
+    return b.commit();
+  };
+
+  it('lets a signed-in student share a course, anyone with the link read it, and nobody list them', async () => {
+    await assertSucceeds(share(asAlice()));
+    await assertSucceeds(getDoc(cDoc(anon())));
+    await assertFails(getDocs(query(collection(anon(), 'sharedCourses'), limit(10))));
+    await assertFails(getDocs(query(collection(asAlice(), 'sharedCourses'), limit(10))));
+    const guest = env.authenticatedContext(BOB, { firebase: { sign_in_provider: 'anonymous' } }).firestore();
+    await assertFails(share(guest, BOB));
+  });
+
+  it('needs the owner marker, and the marker names exactly one of a note or a course', async () => {
+    await assertFails(setDoc(cDoc(asAlice()), shared())); // no marker
+    await assertFails(share(asBob(), ALICE)); // a marker in someone else's account
+    await assertFails(share(asAlice(), ALICE, ID, shared(), marker({ noteId: 'n1' }))); // both
+    await assertFails(share(asAlice(), ALICE, ID, shared(), { id: ID, sharedAt: serverTimestamp() })); // neither
+  });
+
+  it('rejects unknown parts or fields, a uid or email, a client clock and lists over their caps', async () => {
+    await assertFails(share(asAlice(), ALICE, ID, shared({ parts: ['notes', 'files'] })));
+    await assertFails(share(asAlice(), ALICE, ID, shared({ ownerUid: ALICE })));
+    await assertFails(share(asAlice(), ALICE, ID, shared({ email: 'a@example.com' })));
+    await assertFails(share(asAlice(), ALICE, ID, shared({ sharedAt: Timestamp.fromMillis(0) })));
+    await assertFails(share(asAlice(), ALICE, ID, shared({ notes: Array.from({ length: 51 }, () => ({ title: 'x', body: '' })) })));
+    await assertFails(share(asAlice(), ALICE, ID, shared({ grades: 'A' })));
+    await assertSucceeds(share(asAlice(), ALICE, ID, shared({ parts: ['grades'], notes: [], grades: { target: 'A', assessments: [] }, sharedBy: 'Alice' })));
+  });
+
+  it('lets only the owner update or stop sharing, and a course id cannot reuse a note link', async () => {
+    await assertSucceeds(share(asAlice()));
+    await assertFails(setDoc(cDoc(asBob()), shared({ name: 'changed' })));
+    await assertFails(deleteDoc(cDoc(asBob())));
+    await assertSucceeds(updateDoc(cDoc(asAlice()), { name: 'Cells', updatedAt: serverTimestamp() }));
+    const alice = asAlice();
+    const b = writeBatch(alice);
+    b.delete(cDoc(alice));
+    b.delete(mDoc(alice));
+    await assertSucceeds(b.commit());
+    expect((await getDoc(cDoc(anon()))).exists()).toBe(false);
+    // a note shared at an id blocks a course at the same id (the marker would already exist)
+    const bob = asBob();
+    const nb = writeBatch(bob);
+    nb.set(doc(bob, 'sharedNotes', ID), { title: 'n', body: '', course: '', sharedAt: serverTimestamp(), updatedAt: serverTimestamp() });
+    nb.set(mDoc(bob, BOB, ID), { id: ID, noteId: 'n1', sharedAt: serverTimestamp() });
+    await assertSucceeds(nb.commit());
+    await assertFails(share(asAlice()));
+  });
+});

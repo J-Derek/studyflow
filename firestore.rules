@@ -48,6 +48,10 @@ service cloud.firestore {
     //   title, body (up to 100000 characters), course, sharedAt (server time), updatedAt (server time), sharedBy? (display name)
     //   No uid or email: who owns it is the marker above, created in the same batch.
     //
+    // /sharedCourses/{shareId}                (public read-only snapshot of one course; same link and marker scheme as notes)
+    //   code, name, parts (what the student ticked), sharedAt, updatedAt, sharedBy?, and only the ticked parts:
+    //   notes, deadlines, classes, grades. The marker for it carries courseId instead of noteId.
+    //
     // Default: deny everything else.
     // ===============================================================
 
@@ -311,16 +315,38 @@ service cloud.firestore {
              isServerTime(data.updatedAt);
     }
 
+    // A marker names either the note or the course it shares (exactly one of them).
     function isValidShareMarker(data, shareId) {
-      return data.keys().hasAll(['id', 'noteId', 'sharedAt']) &&
-             data.keys().hasOnly(['id', 'noteId', 'sharedAt']) &&
+      return data.keys().hasAll(['id', 'sharedAt']) &&
+             (data.keys().hasOnly(['id', 'noteId', 'sharedAt']) && validString(data.get('noteId', null), 1, 100) ||
+              data.keys().hasOnly(['id', 'courseId', 'sharedAt']) && validString(data.get('courseId', null), 1, 100)) &&
              data.id == shareId &&
-             validString(data.noteId, 1, 100) &&
              isServerTime(data.sharedAt);
+    }
+
+    // The parts are snapshots the owner chose to publish; the lists are capped so one link stays a modest document.
+    function isValidSharedCourse(data) {
+      return data.keys().hasAll(['code', 'name', 'parts', 'sharedAt', 'updatedAt']) &&
+             data.keys().hasOnly(['code', 'name', 'parts', 'sharedAt', 'updatedAt', 'sharedBy', 'notes', 'deadlines', 'classes', 'grades']) &&
+             validString(data.code, 1, 20) &&
+             validString(data.name, 0, 80) &&
+             data.parts is list && data.parts.size() <= 4 &&
+             data.parts.hasOnly(['notes', 'deadlines', 'classes', 'grades']) &&
+             optionalString(data, 'sharedBy', 1, 100) &&
+             (!('notes' in data) || data.notes is list && data.notes.size() <= 50) &&
+             (!('deadlines' in data) || data.deadlines is list && data.deadlines.size() <= 200) &&
+             (!('classes' in data) || data.classes is list && data.classes.size() <= 100) &&
+             (!('grades' in data) || data.grades is map) &&
+             data.sharedAt is timestamp &&
+             isServerTime(data.updatedAt);
     }
 
     function sharedNotePath(shareId) {
       return /databases/$(database)/documents/sharedNotes/$(shareId);
+    }
+
+    function sharedCoursePath(shareId) {
+      return /databases/$(database)/documents/sharedCourses/$(shareId);
     }
 
     function shareMarkerPath(shareId) {
@@ -426,7 +452,8 @@ service cloud.firestore {
                          isValidShareId(shareId) &&
                          isValidShareMarker(request.resource.data, shareId) &&
                          !exists(sharedNotePath(shareId)) &&
-                         existsAfter(sharedNotePath(shareId));
+                         !exists(sharedCoursePath(shareId)) &&
+                         (existsAfter(sharedNotePath(shareId)) || existsAfter(sharedCoursePath(shareId)));
         allow update: if false;
         allow delete: if isOwner(userId);
       }
@@ -458,6 +485,23 @@ service cloud.firestore {
       allow update: if request.auth != null &&
                        exists(shareMarkerPath(shareId)) &&
                        isValidSharedNote(request.resource.data) &&
+                       immutable(['sharedAt']);
+      allow delete: if request.auth != null && exists(shareMarkerPath(shareId));
+    }
+
+    // A course shared by link: the same rules as a shared note, with its own shape.
+    match /sharedCourses/{shareId} {
+      allow get: if true;
+      allow list: if false;
+      allow create: if request.auth != null &&
+                       request.auth.token.firebase.sign_in_provider != 'anonymous' &&
+                       isValidShareId(shareId) &&
+                       isValidSharedCourse(request.resource.data) &&
+                       isServerTime(request.resource.data.sharedAt) &&
+                       existsAfter(shareMarkerPath(shareId));
+      allow update: if request.auth != null &&
+                       exists(shareMarkerPath(shareId)) &&
+                       isValidSharedCourse(request.resource.data) &&
                        immutable(['sharedAt']);
       allow delete: if request.auth != null && exists(shareMarkerPath(shareId));
     }

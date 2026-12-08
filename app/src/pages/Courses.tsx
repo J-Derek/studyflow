@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ArrowLeft, BookOpen, CalendarClock, ChevronDown, ChevronRight, Clock, GraduationCap, LayoutGrid, List, MoreHorizontal, NotebookPen, Paperclip, Plus, Trash2, type LucideIcon } from 'lucide-react';
+import { createPortal } from 'react-dom';
+import { ArrowLeft, BookOpen, CalendarClock, ChevronDown, ChevronRight, Clock, GraduationCap, LayoutGrid, List, MoreHorizontal, NotebookPen, Paperclip, Plus, Share2, Trash2, type LucideIcon } from 'lucide-react';
 import { useStudyFlowStore } from '../store/studyFlowStore';
 import { courseSummary, newCourseFromCode, unlistedCourses } from '../utils/courses';
 import { gradeLabel, targetLabel, type GradingScale } from '../utils/gradingScale';
@@ -12,6 +13,7 @@ import { confirmAction } from '../lib/confirm';
 import { NoteDialog } from '../components/NoteDialog';
 import { AssignmentModal } from '../components/AssignmentModal';
 import { NoteAttachments } from '../components/NoteAttachments';
+import { ShareCourseDialog } from '../components/ShareCourseDialog';
 import { deleteFilesForNote } from '../lib/localFiles';
 import type { CourseGrade, Note } from '../types';
 import type { CourseSummary } from '../utils/courses';
@@ -78,6 +80,7 @@ const Section: React.FC<{ title: string; icon: LucideIcon; count?: number; actio
 const CourseMenu: React.FC<{ course: CourseGrade; onDeleted: () => void }> = ({ course, onDeleted }) => {
   const deleteCourseGrade = useStudyFlowStore((s) => s.deleteCourseGrade);
   const [open, setOpen] = useState(false);
+  const [sharing, setSharing] = useState(false);
   return (
     <div
       className="relative"
@@ -104,6 +107,16 @@ const CourseMenu: React.FC<{ course: CourseGrade; onDeleted: () => void }> = ({ 
         <div className={`absolute right-0 top-full mt-1 z-20 min-w-[12rem] p-1 shadow-lg ${SURFACE}`}>
           <button
             type="button"
+            onClick={() => {
+              setOpen(false);
+              setSharing(true);
+            }}
+            className="w-full flex items-center gap-2 min-h-[44px] px-3 rounded-md text-sm text-zinc-800 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer"
+          >
+            <Share2 className="h-4 w-4" aria-hidden="true" /> Share course
+          </button>
+          <button
+            type="button"
             aria-label={`Delete course ${course.courseCode}`}
             onClick={async () => {
               setOpen(false); // closed whatever the answer, so the next tap on the options button always opens it
@@ -118,6 +131,7 @@ const CourseMenu: React.FC<{ course: CourseGrade; onDeleted: () => void }> = ({ 
           </button>
         </div>
       )}
+      {sharing && createPortal(<ShareCourseDialog course={course} onClose={() => setSharing(false)} />, document.body)}
     </div>
   );
 };
