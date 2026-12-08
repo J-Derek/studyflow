@@ -67,7 +67,7 @@ const violations = (page: Page) => page.evaluate(() => (window as unknown as W).
 test('the production build runs with the policy enforced: theme script, boot, notes with a PDF, sign-in, account dialog', async ({ page }) => {
   await enforce(page);
   const consoleErrors: string[] = [];
-  page.on('console', (m) => {
+  page.context().on('console', (m) => { // the context also covers the new tab the PDF opens in
     if (m.type() === 'error' && /Content Security Policy|Refused to/i.test(m.text())) consoleErrors.push(m.text());
   });
 
@@ -77,18 +77,24 @@ test('the production build runs with the policy enforced: theme script, boot, no
   await page.waitForFunction(() => !!(window as unknown as Partial<W>).__store?.getState().userId);
   await expect(page.locator('html')).toHaveClass(/dark/);
 
-  // A note with a PDF: the reader shows it in a frame on a blob: address.
+  // A note with a PDF: opening it shows it in a new tab on a blob: address.
   await page.evaluate(() =>
     (window as unknown as W).__store.getState().addNote({ title: 'CSP note', body: 'Slides: https://example.com/a.pdf.', course: '', pinned: false })
   );
   await page.goto(`${base}/notes`);
   await page.waitForFunction(() => !!(window as unknown as Partial<W>).__store?.getState().userId);
   await page.getByRole('button', { name: /CSP note/ }).first().click();
-  await page.getByRole('button', { name: 'Read full screen' }).click();
-  await page.locator('input[type=file]').setInputFiles({ name: 'slides.pdf', mimeType: 'application/pdf', buffer: PDF });
-  await page.getByRole('button', { name: /slides\.pdf.*tap to read/ }).click();
-  await expect(page.locator('iframe[title="slides.pdf"]')).toBeVisible({ timeout: 15_000 });
-  expect(await page.locator('iframe[title="slides.pdf"]').getAttribute('src')).toMatch(/^blob:/);
+  await page.locator('input[type=file][aria-label="Choose PDF files"]').setInputFiles({ name: 'slides.pdf', mimeType: 'application/pdf', buffer: PDF });
+  await expect(page.getByTitle('Open slides.pdf')).toBeVisible({ timeout: 15_000 });
+  // The test browser has no PDF viewer, so a blob: PDF opened in a new tab is downloaded instead of shown (real Chrome shows it).
+  // Either way the file must arrive intact, which is what this checks; a CSP block would stop it.
+  const tabPromise = page.waitForEvent('popup');
+  const downloadPromise = page.context().waitForEvent('download', { timeout: 15_000 });
+  await page.getByTitle('Open slides.pdf').click();
+  const tab = await tabPromise;
+  const download = await downloadPromise;
+  expect(readFileSync((await download.path())!).subarray(0, 5).toString()).toBe('%PDF-');
+  await tab.close().catch(() => undefined);
 
   // Sign in through the emulator's pop-up, then open the account dialog.
   await page.goto(`${base}/`);

@@ -241,6 +241,30 @@ export const CalendarPage: React.FC = () => {
   // Something overdue or due today makes the Due soon strip stand out as a whole.
   const dueUrgent = dueSoon.some((a) => a.dueDate <= todayISO);
 
+  // The empty-state note and the semester prompt: above the grid in Week and Month, under today in Agenda.
+  const setupCards = (
+    <>
+        {/* Empty State Onboarding Guidance */}
+        {sessions.length === 0 && (
+          <div className="p-4 rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-surface-light dark:bg-surface-dark shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-center gap-4">
+              <EmptyIllustration kind="timetable" className="hidden sm:block h-20 w-28 mx-0 shrink-0" />
+              <div>
+                <h3 className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">
+                  Your weekly class schedule is empty
+                </h3>
+                <p className="text-xs text-zinc-600 dark:text-zinc-400 mt-0.5">
+                  Use Add block to add your first class. Until you set semester dates, classes show every week.
+                </p>
+              </div>
+            </div>
+          </div>
+        )}
+
+        <SemesterPrompt start={semesterStart} end={semesterEnd} today={todayISO} onOpen={openSettings} />
+    </>
+  );
+
   return (
     <div className="space-y-3 animate-fade-in pb-16">
       {/* Header */}
@@ -370,31 +394,7 @@ export const CalendarPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Empty State Onboarding Guidance */}
-      {sessions.length === 0 && (
-        <div className="p-4 rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-surface-light dark:bg-surface-dark shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex items-center gap-4">
-            <EmptyIllustration kind="timetable" className="hidden sm:block h-20 w-28 mx-0 shrink-0" />
-            <div>
-              <h3 className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">
-                Your weekly class schedule is empty
-              </h3>
-              <p className="text-xs text-zinc-600 dark:text-zinc-400 mt-0.5">
-                Set your semester dates when you are ready. Until then, classes show every week.
-              </p>
-            </div>
-          </div>
-          <button
-            onClick={() => openAdd()}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 min-h-[44px] rounded-lg bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 text-xs font-medium shrink-0 cursor-pointer shadow-2xs"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            <span>Add a block</span>
-          </button>
-        </div>
-      )}
-
-      <SemesterPrompt start={semesterStart} end={semesterEnd} today={todayISO} onOpen={openSettings} />
+      {view !== 'agenda' && setupCards}
 
       {busyWeek && dueSoon.length === 0 && (
         <p role="note" data-testid="busy-week" className="flex items-center gap-1.5 rounded-lg border border-amber-200 dark:border-amber-900/60 bg-amber-50 dark:bg-amber-950/30 px-3 py-2 text-xs font-medium text-amber-900 dark:text-amber-200">
@@ -512,7 +512,8 @@ export const CalendarPage: React.FC = () => {
             const label = new Date(`${date}T00:00:00`).toLocaleDateString('en-US', { weekday: 'short', day: 'numeric', month: 'short' });
             const holiday = holidayOn(date);
             return (
-              <li key={date} data-testid="agenda-day" className="rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-surface-light dark:bg-surface-dark p-3">
+              <React.Fragment key={date}>
+              <li data-testid="agenda-day" className="rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-surface-light dark:bg-surface-dark p-3">
                 <h3 className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                   <button type="button" onClick={() => setSelectedDate(date)} className="min-h-[44px] inline-flex items-center text-left text-sm font-semibold text-zinc-900 dark:text-zinc-100 cursor-pointer hover:underline underline-offset-2">
                     {label}
@@ -555,6 +556,8 @@ export const CalendarPage: React.FC = () => {
                 </ul>
                 {isToday && items.length === 0 && due.length === 0 && <p className="mt-2 text-xs text-zinc-600 dark:text-zinc-400">Nothing scheduled today.</p>}
               </li>
+              {isToday && <li className="list-none">{setupCards}</li>}
+              </React.Fragment>
             );
           })}
         </ol>
@@ -746,6 +749,23 @@ export const CalendarPage: React.FC = () => {
             <form onSubmit={handleSaveSession} noValidate className="p-5 space-y-3.5">
               <div>
                 <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1">
+                  Type
+                </label>
+                <select
+                  aria-label="Block type"
+                  value={sessionType}
+                  onChange={(e) => setSessionType(e.target.value as any)}
+                  className="w-full px-3 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50/50 dark:bg-zinc-850 text-zinc-900 dark:text-zinc-100 text-xs tabular-nums focus:outline-none focus:ring-1 focus:ring-blue-500 transition-colors"
+                >
+                  <option value="lecture">Lecture</option>
+                  <option value="lab">Lab</option>
+                  <option value="study">Study</option>
+                  <option value="review">Review</option>
+                  <option value="exam">Exam</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1">
                   Session Title
                 </label>
                 <input
@@ -825,23 +845,6 @@ export const CalendarPage: React.FC = () => {
                   </div>
                 )}
 
-                <div>
-                  <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1">
-                    Type
-                  </label>
-                  <select
-                    aria-label="Block type"
-                    value={sessionType}
-                    onChange={(e) => setSessionType(e.target.value as any)}
-                    className="w-full px-3 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50/50 dark:bg-zinc-850 text-zinc-900 dark:text-zinc-100 text-xs tabular-nums focus:outline-none focus:ring-1 focus:ring-blue-500 transition-colors"
-                  >
-                    <option value="lecture">Lecture</option>
-                    <option value="lab">Lab</option>
-                    <option value="study">Study</option>
-                    <option value="review">Review</option>
-                    <option value="exam">Exam</option>
-                  </select>
-                </div>
               </div>
               <p id="block-when-help" className="-mt-1.5 text-xs text-zinc-600 dark:text-zinc-400">
                 {oneOff ? 'Exams and reviews happen once, on this date.' : 'Repeats every week.'}
