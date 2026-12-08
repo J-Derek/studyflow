@@ -93,9 +93,17 @@ export const Sidebar: React.FC<SidebarProps> = ({ onOpenBackup, onOpenProfile, o
       )}
     >
       <div className={cn(collapsed ? 'space-y-3 flex flex-col items-center' : 'space-y-3.5')}>
-        {/* Brand header and collapse control */}
+        {/* Brand header (real home link for reload + bookmarking) and collapse control */}
         <div className={cn('flex items-center', collapsed ? 'flex-col gap-2' : 'justify-between gap-2.5 px-2 py-1.5')}>
-          <div className="flex items-center gap-2.5 min-w-0">
+          <a
+            href="/"
+            aria-label={collapsed ? 'StudyFlow' : undefined}
+            title={collapsed ? 'StudyFlow' : 'Reload StudyFlow'}
+            className={cn(
+              'flex items-center gap-2.5 min-w-0 rounded-lg transition-opacity hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500',
+              collapsed ? 'min-h-[44px] min-w-[44px] justify-center' : 'py-0.5'
+            )}
+          >
             <BrandMark className="h-8 w-8 shrink-0" />
             {!collapsed && (
               <div className="min-w-0">
@@ -103,8 +111,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ onOpenBackup, onOpenProfile, o
                 <p className="text-xs text-zinc-600 dark:text-zinc-400 tabular-nums">Study planner</p>
               </div>
             )}
-            {collapsed && <span className="sr-only">StudyFlow</span>}
-          </div>
+          </a>
           {toggle}
         </div>
 

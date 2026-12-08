@@ -113,3 +113,19 @@ test('the offline banner shows while offline, says work is kept, and goes away w
   await expect(banner).toHaveCount(0);
   await context.close();
 });
+
+test('the top-left StudyFlow logo is a real home link that reloads to / when clicked', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await ready(page, '/notes');
+  const brandLink = page.locator('aside a[href="/"]').first();
+  await expect(brandLink).toBeVisible();
+  await expect(brandLink).toContainText('StudyFlow');
+
+  await page.evaluate(() => {
+    (window as unknown as { __beforeReloadMarker?: boolean }).__beforeReloadMarker = true;
+  });
+  await brandLink.click();
+  await expect(page).toHaveURL(/\/$/);
+  await page.waitForFunction(() => !!(window as unknown as Partial<W>).__store?.getState().userId);
+  expect(await page.evaluate(() => Boolean((window as unknown as { __beforeReloadMarker?: boolean }).__beforeReloadMarker))).toBe(false);
+});
