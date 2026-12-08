@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { CalendarRange, X } from 'lucide-react';
+import { EmptyIllustration } from './EmptyIllustration';
 
 const SHORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const shortDate = (iso: string) => {
@@ -32,6 +33,9 @@ interface Props {
   /** "YYYY-MM-DD" of today. */
   today: string;
   onOpen: () => void;
+  /** No classes yet: the card also asks for the first one. */
+  empty?: boolean;
+  onAdd?: () => void;
 }
 
 /**
@@ -39,10 +43,11 @@ interface Props {
  * and one primary button. The card can be put away for the rest of the week (then a quiet line remains). Once both dates are set there is
  * only a quiet "Semester: dates, Change" line.
  */
-export const SemesterPrompt: React.FC<Props> = ({ start, end, today, onOpen }) => {
+export const SemesterPrompt: React.FC<Props> = ({ start, end, today, onOpen, empty = false, onAdd }) => {
   const week = weekStartOf(today);
   const [dismissedWeek, setDismissedWeek] = useState<string | null>(readDismissed);
 
+  const unset = !(start && end);
   if (start && end) {
     return (
       <p data-testid="semester-line" className="text-xs text-zinc-600 dark:text-zinc-400 flex flex-wrap items-center gap-x-2">
@@ -56,7 +61,7 @@ export const SemesterPrompt: React.FC<Props> = ({ start, end, today, onOpen }) =
     );
   }
 
-  if (dismissedWeek === week) {
+  if (unset && dismissedWeek === week) {
     return (
       <p data-testid="semester-line" className="text-xs text-zinc-600 dark:text-zinc-400 flex flex-wrap items-center gap-x-2">
         <span>Semester dates are not set.</span>
@@ -82,10 +87,15 @@ export const SemesterPrompt: React.FC<Props> = ({ start, end, today, onOpen }) =
       aria-label="Semester dates"
       className="flex items-start gap-3 rounded-xl border border-blue-200 dark:border-blue-900 bg-blue-50/70 dark:bg-blue-950/30 p-3.5"
     >
-      <CalendarRange className="h-5 w-5 mt-0.5 shrink-0 text-blue-700 dark:text-blue-300" aria-hidden="true" />
+      {empty ? (
+        <EmptyIllustration kind="timetable" className="hidden sm:block h-20 w-28 mx-0 shrink-0" />
+      ) : (
+        <CalendarRange className="h-5 w-5 mt-0.5 shrink-0 text-blue-700 dark:text-blue-300" aria-hidden="true" />
+      )}
       <div className="flex-1 min-w-0">
-        <h2 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">Set your semester dates</h2>
-        <p className="text-xs text-zinc-700 dark:text-zinc-300 mt-0.5">Weekly classes then stop on the last day instead of repeating forever.</p>
+        <h2 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">{empty ? 'Your weekly class schedule is empty' : unset ? 'Set your semester dates' : 'Add your first class'}</h2>
+        <p className="text-xs text-zinc-700 dark:text-zinc-300 mt-0.5">{unset ? (empty ? 'Set your semester dates so weekly classes stop at term end, then add your first class.' : 'Weekly classes then stop on the last day instead of repeating forever.') : 'Add your first class to start the week.'}</p>
+        {unset && (
         <button
           type="button"
           onClick={onOpen}
@@ -93,7 +103,12 @@ export const SemesterPrompt: React.FC<Props> = ({ start, end, today, onOpen }) =
         >
           Set semester dates
         </button>
+        )}
+        {empty && onAdd && (
+          <button type="button" onClick={onAdd} className="mt-2.5 ml-2 inline-flex items-center justify-center min-h-[44px] md:min-h-0 px-3.5 py-1.5 rounded-lg border border-zinc-300 dark:border-zinc-600 text-zinc-900 dark:text-zinc-100 text-xs font-medium cursor-pointer">Add first class</button>
+        )}
       </div>
+      {unset && (
       <button
         type="button"
         onClick={putAway}
@@ -103,6 +118,7 @@ export const SemesterPrompt: React.FC<Props> = ({ start, end, today, onOpen }) =
       >
         <X className="h-4 w-4" aria-hidden="true" />
       </button>
+      )}
     </section>
   );
 };

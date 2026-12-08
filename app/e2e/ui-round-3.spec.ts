@@ -98,7 +98,7 @@ test('the top bar is not an empty strip: the page name is always there, and sear
   expect(s!.x - (t!.x + t!.width)).toBeLessThan(80); // search starts right after the title, not at the far side
 });
 
-test('on a phone the week shows one day, picked from a strip, and Add block stays in reach', async ({ browser }) => {
+test('on a phone the week lists each day with its items, and Add block stays in reach', async ({ browser }) => {
   const context = await browser.newContext({ viewport: { width: 375, height: 812 }, hasTouch: true, isMobile: true });
   const page = await context.newPage();
   await page.goto('/calendar');
@@ -109,14 +109,9 @@ test('on a phone the week shows one day, picked from a strip, and Add block stay
     s.addSession({ title: 'Tuesday class', course: 'X 1', dayOfWeek: 2, startTime: '09:00', endTime: '10:00', type: 'lab' });
   });
   await page.getByRole('group', { name: 'Calendar view' }).getByRole('button', { name: 'week' }).click();
-  const strip = page.getByTestId('day-strip');
-  await expect(strip).toBeVisible();
-  await strip.getByRole('button', { name: /^Mon / }).click();
+  await expect(page.getByTestId('week-days')).toBeVisible();
   await expect(page.getByText('Monday class')).toBeVisible();
-  await expect(page.getByText('Tuesday class')).toHaveCount(0);
-  await strip.getByRole('button', { name: /^Tue / }).click();
   await expect(page.getByText('Tuesday class')).toBeVisible();
-  await expect(page.getByText('Monday class')).toHaveCount(0);
   const add = page.getByRole('button', { name: 'Add block' }).first();
   const box = await add.boundingBox();
   expect(box!.y + box!.height).toBeLessThanOrEqual(812);
