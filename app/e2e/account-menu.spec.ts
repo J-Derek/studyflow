@@ -54,11 +54,11 @@ for (const [label, width, height] of [['desktop', 1280, 800], ['phone', 375, 800
     // Settings opens from the panel, and the theme is chosen there
     await panel.getByRole('button', { name: 'Settings', exact: true }).click();
     await expect(panel).toHaveCount(0);
-    await page.getByRole('button', { name: 'Dark', exact: true }).click();
+    await page.getByRole('button', { name: /^Dark / }).click();
     await expect(page.locator('html')).toHaveClass(/dark/);
-    await page.getByRole('button', { name: 'Dusk', exact: true }).click();
+    await page.getByRole('button', { name: /^Dusk / }).click();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dusk');
-    await page.getByRole('button', { name: 'Light', exact: true }).click();
+    await page.getByRole('button', { name: /^Light / }).click();
     await expect(page.locator('html')).not.toHaveClass(/dark/);
     await trigger.click();
 
