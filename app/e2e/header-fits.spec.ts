@@ -33,16 +33,38 @@ for (const width of [320, 360, 375, 390, 414, 600, 768, 1024, 1280]) {
   }
 }
 
-test('on a phone, profile and help are reachable, and Settings opens from the profile dialog', async ({ browser }) => {
-  const context = await browser.newContext({ viewport: { width: 375, height: 760 } });
+test('on a phone, profile, help and Settings are reachable from the guest account menu', async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 360, height: 640 } });
   const page = await context.newPage();
   await page.goto('/');
   await ready(page);
-  await page.getByRole('button', { name: 'Edit profile' }).click();
+  await page.getByRole('button', { name: 'Account menu' }).click();
+  await page.getByRole('dialog', { name: 'Account' }).getByRole('button', { name: 'Edit profile' }).click();
   const dialog = page.getByRole('dialog');
   await expect(dialog).toContainText('Full name');
   await dialog.getByRole('button', { name: 'Help' }).click();
   await expect(page.getByRole('dialog')).toContainText('A quick tour');
+  await context.close();
+});
+
+test('on a 360px phone, every main page header title reads in full for a guest', async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 360, height: 640 } });
+  const page = await context.newPage();
+  for (const [path, expected] of [
+    ['/', 'Today'],
+    ['/assignments', 'Assignments'],
+    ['/calendar', 'Timetable'],
+    ['/timer', 'Focus timer'],
+    ['/courses', 'Courses'],
+    ['/notes', 'Notes'],
+    ['/settings', 'Settings'],
+  ] as const) {
+    await page.goto(path);
+    await ready(page);
+    const title = page.locator('header span.font-semibold').first();
+    await expect(title).toHaveText(expected);
+    expect(await title.evaluate((e) => e.scrollWidth <= e.clientWidth), `${expected} truncated at 360px`).toBe(true);
+  }
   await context.close();
 });
 

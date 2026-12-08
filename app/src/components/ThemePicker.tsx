@@ -47,14 +47,14 @@ export const ThemePicker: React.FC<{ className?: string }> = ({ className }) => 
             aria-pressed={on}
             onClick={() => setThemeMode(mode)}
             className={cn(
-              'flex items-center gap-2.5 px-2 min-h-[44px] rounded-lg text-left transition-colors cursor-pointer',
+              'flex items-center gap-2.5 px-2 py-1.5 min-h-[44px] rounded-lg text-left transition-colors cursor-pointer',
               on ? 'bg-zinc-100 dark:bg-zinc-800' : 'hover:bg-zinc-100 dark:hover:bg-zinc-800'
             )}
           >
             <Swatch mode={mode} />
             <span className="min-w-0 flex-1">
               <span className="block text-xs font-medium text-zinc-900 dark:text-zinc-100">{name}</span>
-              <span className="block text-xs text-zinc-600 dark:text-zinc-400 truncate">{hint}</span>
+              <span className="block text-xs text-zinc-600 dark:text-zinc-400">{hint}</span>
             </span>
             {on && <Check className="h-4 w-4 shrink-0 text-blue-600 dark:text-blue-400" aria-hidden="true" />}
           </button>

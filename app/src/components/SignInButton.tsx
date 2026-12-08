@@ -70,8 +70,8 @@ export const SignInButton: React.FC<SignInButtonProps> = ({ variant = 'block', e
         onClick={start}
         disabled={busy}
         aria-label="Sign in with Google"
-        className={`inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg border border-zinc-300 dark:border-zinc-600 bg-surface-light dark:bg-zinc-800 hover:bg-zinc-50 dark:hover:bg-zinc-700 text-zinc-800 dark:text-zinc-100 font-medium transition-colors disabled:opacity-60 cursor-pointer ${
-          variant === 'header' ? 'min-h-[44px] px-3 text-sm' : 'w-full min-h-[44px] px-3.5 text-sm'
+        className={`inline-flex items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap rounded-lg border border-zinc-300 dark:border-zinc-600 bg-surface-light dark:bg-zinc-800 hover:bg-zinc-50 dark:hover:bg-zinc-700 text-zinc-800 dark:text-zinc-100 font-medium transition-colors disabled:opacity-60 cursor-pointer ${
+          variant === 'header' ? 'min-h-[44px] px-2.5 sm:px-3 text-xs sm:text-sm' : 'w-full min-h-[44px] px-3.5 text-sm'
         } ${className}`}
       >
         {busy ? (

@@ -40,12 +40,17 @@ for (const [label, width, height] of [['desktop', 1280, 800], ['phone', 375, 800
     await expect(panel.getByRole('button', { name: 'Your account', exact: true })).toBeVisible();
     await expect(panel.getByRole('button', { name: 'Sign out', exact: true })).toBeVisible();
 
-    // the panel stays inside the screen
+    // the panel stays inside the screen (and above the bottom navigation bar on phones)
     const box = (await panel.boundingBox())!;
     expect(box.x).toBeGreaterThanOrEqual(0);
     expect(box.x + box.width).toBeLessThanOrEqual(width);
     expect(box.y).toBeGreaterThanOrEqual(0);
-    expect(box.y + box.height).toBeLessThanOrEqual(height);
+    if (width < 768) {
+      const navTop = (await page.getByRole('navigation', { name: 'Mobile Navigation' }).boundingBox())!.y;
+      expect(box.y + box.height).toBeLessThanOrEqual(navTop);
+    } else {
+      expect(box.y + box.height).toBeLessThanOrEqual(height);
+    }
 
     // no accessibility violations while open
     const results = await new AxeBuilder({ page }).include('[role="dialog"][aria-label="Account"]').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
@@ -83,9 +88,43 @@ for (const [label, width, height] of [['desktop', 1280, 800], ['phone', 375, 800
   });
 }
 
-test('a guest still sees the sign-in button and no account menu', async ({ page }) => {
+test('a guest on desktop sees the sign-in button and no header account menu', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto('/');
   await page.waitForFunction(() => !!(window as unknown as Partial<W>).__store?.getState().userId);
   await expect(page.getByRole('button', { name: 'Account menu' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: /sign in/i }).first()).toBeVisible();
+});
+
+test('phone (360x640): a guest sees Sign in with no G avatar, and the guest account menu fits above the bottom nav', async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 360, height: 640 } });
+  const page = await context.newPage();
+  await page.goto('/');
+  await page.waitForFunction(() => !!(window as unknown as Partial<W>).__store?.getState().userId);
+
+  const trigger = page.getByRole('button', { name: 'Account menu' });
+  await expect(trigger).toBeVisible();
+  await expect(trigger).not.toHaveText('G');
+  await expect(page.getByRole('button', { name: /sign in/i }).first()).toBeVisible();
+
+  await trigger.click();
+  const panel = page.getByRole('dialog', { name: 'Account' });
+  await expect(panel).toBeVisible();
+  await expect(panel).toContainText('Saved on this device');
+  await expect(panel.getByRole('button', { name: 'Edit profile' })).toBeVisible();
+  await expect(panel.getByRole('button', { name: 'Backup: sign in and back up' })).toBeVisible();
+  await expect(panel.getByRole('button', { name: 'Settings', exact: true })).toBeVisible();
+  await expect(panel.getByRole('button', { name: 'Help', exact: true })).toBeVisible();
+  await expect(panel.getByRole('button', { name: 'Sign out', exact: true })).toHaveCount(0);
+
+  const box = (await panel.boundingBox())!;
+  const navTop = (await page.getByRole('navigation', { name: 'Mobile Navigation' }).boundingBox())!.y;
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(360);
+  expect(box.y).toBeGreaterThanOrEqual(0);
+  expect(box.y + box.height).toBeLessThanOrEqual(navTop);
+
+  const results = await new AxeBuilder({ page }).include('[role="dialog"][aria-label="Account"]').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
+  expect(results.violations).toEqual([]);
+  await context.close();
 });
