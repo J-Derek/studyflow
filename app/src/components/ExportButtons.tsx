@@ -43,9 +43,18 @@ export const ExportButtons: React.FC<ExportButtonsProps> = ({ title, text, forma
     }
   };
 
-  const exportPdf = () => {
-    onBeforeExport?.();
-    window.print();
+  const exportPdf = async () => {
+    setError(null);
+    setExporting(true);
+    try {
+      onBeforeExport?.();
+      const m = await import('../lib/exportPdf');
+      await m.downloadPdf(title, text, format);
+    } catch {
+      setError('Could not make the PDF file. Try printing instead.');
+    } finally {
+      setExporting(false);
+    }
   };
 
   const menuItems: ActionMenuItem[] = [
@@ -69,9 +78,10 @@ export const ExportButtons: React.FC<ExportButtonsProps> = ({ title, text, forma
     },
     {
       id: 'pdf',
-      label: 'PDF',
+      label: exporting ? 'Making PDF file…' : 'PDF',
       icon: <Printer className="h-4 w-4" />,
-      onClick: exportPdf
+      disabled: exporting,
+      onClick: () => void exportPdf()
     }
   ];
 
@@ -91,7 +101,7 @@ export const ExportButtons: React.FC<ExportButtonsProps> = ({ title, text, forma
             {exporting ? <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <FileDown className="h-4 w-4" aria-hidden="true" />}
             Word
           </button>
-          <button type="button" onClick={exportPdf} className={button}>
+          <button type="button" onClick={() => void exportPdf()} disabled={exporting} className={button}>
             <Printer className="h-4 w-4" aria-hidden="true" />
             PDF
           </button>

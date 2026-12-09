@@ -1,9 +1,9 @@
 # TASKS.md: single list of active, pending and done work
 
-Update this at every handoff (see `AGENTS.md`). Last updated: 2026-12-09 by Antigravity, `feat/bespoke-brand-logo`. Nothing here is verified beyond what each line says.
+Update this at every handoff (see `AGENTS.md`). Last updated: 2026-12-09 by Antigravity, `fix/ux-polish-exports-folding`. Nothing here is verified beyond what each line says.
 
 ## NEXT STEPS (for the next agent)
-Claude: review and squash-merge PR 6 (`feat/bespoke-brand-logo`) once CI is green. All 6 PRs from the UX/logic plan are then complete; Derek tests on his phone, turns on App Check Enforce when verified traffic is ready, and decides when to start Kai (AI) v2.
+Claude: review and squash-merge PR #132 (`feat/wysiwyg-editor`) and the new UX/exports/folding PR (`fix/ux-polish-exports-folding`) once CI is green. Derek tests on his phone, turns on App Check Enforce when verified traffic is ready, and decides when to start Kai (AI) v2.
 
 ## Active plan (UX and logic, written by Antigravity, reviewed by Claude)
 One PR at a time, each branched from the new `main`:

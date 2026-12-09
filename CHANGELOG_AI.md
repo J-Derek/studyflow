@@ -2,6 +2,16 @@
 
 Add an entry at every handoff. Record only what you verified.
 
+## 2026-12-09, Antigravity: UX, folding, GPA coverage, and real PDF export (`fix/ux-polish-exports-folding`)
+- Branch `fix/ux-polish-exports-folding` from `origin/main` `c839690`.
+- Added zero-dependency multi-page PDF 1.4 generator `app/src/lib/exportPdf.ts` (+ `exportPdf.test.ts`) and wired `ExportButtons.tsx` PDF action to download a real `.pdf` document (while keeping `#print-root` intact for browser print).
+- Updated `app/src/pages/Courses.tsx`: made every `Section` (`Grades`, `Notes`, `Deadlines`, `Classes`, `Files`) foldable anytime; added inline `+ Add class` form under `Classes`; wired `popstate` hardware-Back support for `CourseDetail`.
+- Updated `app/src/pages/Assignments.tsx`: removed empty `Add notes` row from list cards and compacted note previews to 1 line for shorter list cards.
+- Updated `app/src/pages/Grades.tsx` (`GpaStrip`): added `"Based on X of Y courses with graded work"` coverage note when unadded or ungraded courses exist.
+- Updated `app/src/pages/Settings.tsx`: left-aligned `max-w-3xl` container instead of narrow centered `max-w-xl mx-auto`.
+- Checks: `npx tsc -b` (0 errors), `npm test` (86 files / 582 tests passed), `npm run lint` (0 errors) in `app/`; full Playwright e2e runs in CI.
+- Next: CI on this PR; Claude reviews & merges when green (alongside PR #132 `feat/wysiwyg-editor`).
+
 ## 2026-12-09, Antigravity: PR 6 (`feat/bespoke-brand-logo`)
 - Branch `feat/bespoke-brand-logo` from `main` `ddc2632` (after `#130` merged).
 - Implemented Derek's chosen Option 2 logo (`#FAF9F6` tile, three ascending `#1E1B4B` bars, `#059669` dot) in `app/src/components/BrandMark.tsx`, `app/public/favicon.svg`, `app/public/icons.svg`, `favicon-32.png`, `favicon-48.png`, `favicon.ico`, and `app/public/icons/*`, and updated `app/e2e/brand-and-copy.spec.ts`.

@@ -368,7 +368,7 @@ export const AssignmentsPage: React.FC = () => {
                 ariaLabel={`Open details for "${asg.title}"`}
                 onClick={(e) => openFromCard(e, asg)}
                 onKeyDown={(e) => openFromKey(e, asg)}
-                className={`p-3.5 cursor-pointer select-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue-600 dark:focus-visible:outline-blue-400 transition-[background-color] duration-200 motion-reduce:transition-none hover:bg-zinc-50/70 dark:hover:bg-zinc-800/40 flex flex-col gap-1 md:gap-2.5 ${
+                className={`p-3 cursor-pointer select-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue-600 dark:focus-visible:outline-blue-400 transition-[background-color] duration-200 motion-reduce:transition-none hover:bg-zinc-50/70 dark:hover:bg-zinc-800/40 flex flex-col gap-1 ${
                   // finished: a muted background and the struck-through title; no fading, which dropped its text below 4.5:1 contrast
                   isCompleted ? 'bg-zinc-50 dark:bg-zinc-900/60 border-l-4 border-l-emerald-600 dark:border-l-emerald-500' : ''
                 }`}
@@ -525,25 +525,11 @@ export const AssignmentsPage: React.FC = () => {
                   </div>
                 </div>
 
-                <div className="pl-7 pr-2">
-                  <button
-                    type="button"
-                    onClick={() => openPage(asg)}
-                    className="text-left text-xs cursor-pointer min-h-[44px] flex items-center min-w-0"
-                  >
-                    {preview ? (
-                      <>
-                        <span className="line-clamp-2 whitespace-pre-wrap text-zinc-700 dark:text-zinc-300">{preview}</span>
-                        <span className="sr-only"> (open notes for {asg.title})</span>
-                      </>
-                    ) : (
-                      <>
-                        <span className="text-zinc-600 dark:text-zinc-400 underline-offset-2 hover:underline">Add notes</span>
-                        <span className="sr-only"> to {asg.title}</span>
-                      </>
-                    )}
-                  </button>
-                </div>
+                {preview && (
+                  <p className="pl-7 pr-2 text-xs text-zinc-600 dark:text-zinc-400 line-clamp-1">
+                    {preview}
+                  </p>
+                )}
 
                 {(effectiveSubtasks.length > 0 || addingFor === asg.id) && (
                   <details open={addingFor === asg.id || undefined} className="pl-7 pr-2 border-t border-zinc-100 dark:border-zinc-800/60">

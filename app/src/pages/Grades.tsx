@@ -1,6 +1,6 @@
 import React, { useId, useState } from 'react';
 import { useDialog } from '../lib/useDialog';
-import { courseKey } from '../utils/courses';
+import { courseKey, unlistedCourses } from '../utils/courses';
 import { Calculator, Sliders } from 'lucide-react';
 import { useStudyFlowStore } from '../store/studyFlowStore';
 import { GradingEditor } from '../components/GradingEditor';
@@ -12,9 +12,17 @@ import type { CourseGrade } from '../types';
 
 /** The GPA summary above the course list: GPA (or average), credits and standing across every course. */
 export const GpaStrip: React.FC = () => {
-  const { grades, user } = useStudyFlowStore();
+  const { grades, assignments, sessions, notes, user } = useStudyFlowStore();
   const scale = user.gradingScale ?? 'us4';
   const { value: termGpa, totalCredits, hasData: hasGpa, withheld, unit, standing, standingNote } = overallResult(grades, scale);
+  const ownCourses = grades.filter((c) => !c.sample);
+  const gradedCourses = ownCourses.filter((c) => c.credits > 0 && Number.isFinite(c.credits) && calculateCoursePercentage(c).gradedWeight > 0).length;
+  const unaddedCount = unlistedCourses(grades, [...assignments.map((a) => a.course), ...sessions.map((s) => s.course), ...notes.map((n) => n.course)]).length;
+  const totalKnownCourses = ownCourses.length + unaddedCount;
+  const coverageNote =
+    hasGpa && totalKnownCourses > gradedCourses
+      ? `Based on ${gradedCourses} of ${totalKnownCourses} ${totalKnownCourses === 1 ? 'course' : 'courses'} with graded work. `
+      : '';
   const shown = hasGpa && !withheld;
   const cell = 'p-3 md:p-4 min-w-0';
   const label = 'block text-xs font-medium text-zinc-600 dark:text-zinc-400';
@@ -38,7 +46,7 @@ export const GpaStrip: React.FC = () => {
         </div>
       </div>
       <p className="px-3 md:px-4 pb-3 text-xs text-zinc-600 dark:text-zinc-400">
-        {!hasGpa ? 'Enter a score for any assessment to see it.' : withheld ? NOT_ENOUGH_GRADED : standingNote}
+        {!hasGpa ? 'Enter a score for any assessment to see it.' : `${coverageNote}${withheld ? NOT_ENOUGH_GRADED : standingNote}`}
       </p>
     </section>
   );
