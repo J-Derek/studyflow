@@ -22,3 +22,11 @@
 2. **Assignment Management**: List/board view, priority tags, deadline badges, status toggles, filter/search.
 3. **Weekly Study Calendar**: Time grid, assignment markers, planned study sessions.
 4. **Focus Timer**: Pomodoro workflow (25/5/15), session counter, progress ring.
+
+## Decisions since v1 (added 2026-12-09)
+- Backend is Firebase Auth + Firestore (not Supabase), hosted on Vercel; a Cloudflare Worker with R2 handles file uploads. Reason: free tiers, and students' data stays simple.
+- Themes: five looks (Light, Paper, Dark, Dusk, Device) via CSS-variable colour channels and a single Settings page; every setting lives in exactly one place.
+- Notes and assignments share one `WritingEditor`; notes save automatically (no Save or Cancel).
+- Sharing: a note or a whole course is a static snapshot link the student can stop at any time; per share they choose what is included (including hiding grades). Firestore rules are deployed by hand before the merge.
+- App Check is wired but not enforced until verified traffic is high; any AI feature (Kai) must be button-triggered, sign-in only, behind App Check, with a per-user daily cap and the key kept in the Worker.
+- Agents: one PR per task, small, squash-merged when CI is green; the repo (`AGENTS.md`, `TASKS.md`, `CHANGELOG_AI.md`) is the handoff channel between Claude and Antigravity.
