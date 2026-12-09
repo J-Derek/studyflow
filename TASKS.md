@@ -10,7 +10,7 @@ One PR at a time, each branched from the new `main`:
 1. DONE #124: stop a shared course link when its course is deleted; exact kept-item counts in the delete confirm; music icons on Focus timer.
 2. DONE #125: one "Attach file" control (merged `NotePdfs` into `NoteAttachments`), dropped split Preview & toolbar Word/PDF from Note Edit, added `- [ ]` checklists with View-mode tap-to-tick autosave + Word/PDF/shared-note support, and `beforeinput` + `keydown` Enter list continuation.
 3. IN REVIEW PR 2 `feat/action-menus-and-long-press`: added reusable `<ActionMenu />` (`⋮` overflow on Notes cards & Assignment rows, grouped `Export` holding Share/Word/PDF in `NoteDialog`) and `useLongPress` multi-select (cancels past 8px scroll, `select-none` on card chrome).
-4. TODO PR 4 `feat/comfy-note-reader`: contents list, read time, Top button (skip fold-sections for now).
+4. READY (LOCAL) PR 4 `feat/comfy-note-reader`: added `readTimeMinutes` + word/read-time header metadata, deterministic heading anchor IDs (`extractHeadings`), collapsible `Contents (N)` jump list for notes with 2+ headings, and floating `Top` button on scroll (`> 320px`). Built on `feat/action-menus-and-long-press`; will rebase onto `main` and push once PR #128 merges.
 5. TODO PR 5 `feat/smart-course-hub`: only after PRs 1 to 3 have been used for a few days.
 6. TODO PR 6 `feat/bespoke-brand-logo`: show Derek 3 options as pictures; he chooses.
 

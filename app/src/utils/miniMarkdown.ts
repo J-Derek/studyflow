@@ -171,6 +171,24 @@ export function spansText(spans: Span[]): string {
   return spans.map((s) => (s.kind === 'text' ? s.text : spansText(s.children))).join('');
 }
 
+export interface HeadingEntry {
+  id: string;
+  level: 1 | 2 | 3;
+  text: string;
+}
+
+/** Extracts headings with deterministic anchor IDs for a note's table of contents. */
+export function extractHeadings(src: string, opts: ParseOptions = {}): HeadingEntry[] {
+  const out: HeadingEntry[] = [];
+  for (const b of parseMarkdown(src, opts)) {
+    if (b.kind !== 'heading') continue;
+    const text = spansText(b.spans).trim();
+    if (!text) continue;
+    out.push({ id: `note-h-${out.length}`, level: b.level, text });
+  }
+  return out;
+}
+
 /** The words of a Markdown text without the marks, one block (or list item) per line: for short previews in lists. */
 export function plainText(src: string, opts: ParseOptions = {}): string {
   return parseMarkdown(src, opts)

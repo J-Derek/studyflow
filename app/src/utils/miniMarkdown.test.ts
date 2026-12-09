@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { NOTE_FORMAT, parseInline, parseMarkdown, plainText, safeHref, toggleChecklistItem } from './miniMarkdown';
+import { extractHeadings, NOTE_FORMAT, parseInline, parseMarkdown, plainText, safeHref, toggleChecklistItem } from './miniMarkdown';
 
 describe('safeHref', () => {
   it('allows web, mail and in-app addresses only', () => {
@@ -111,5 +111,13 @@ describe('checklists', () => {
     expect(toggleChecklistItem(src, 0)).toBe('- [x] first\r\n- [x] second\r\n- [ ] third');
     expect(toggleChecklistItem(src, 1)).toBe('- [ ] first\r\n- [ ] second\r\n- [ ] third');
     expect(toggleChecklistItem(src, 9)).toBe(src);
+  });
+
+  it('extracts headings with deterministic anchor ids', () => {
+    expect(extractHeadings('# Intro\n\nBody\n\n## **Cases** to know\n\n### \n\n### Summary', NOTE_FORMAT)).toEqual([
+      { id: 'note-h-0', level: 1, text: 'Intro' },
+      { id: 'note-h-1', level: 2, text: 'Cases to know' },
+      { id: 'note-h-2', level: 3, text: 'Summary' }
+    ]);
   });
 });

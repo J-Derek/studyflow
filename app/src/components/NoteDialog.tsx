@@ -1,14 +1,14 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { CoursePicker } from './CoursePicker';
-import { ArrowLeft, Pencil, Pin, PinOff, Trash2 } from 'lucide-react';
+import { ArrowLeft, ArrowUp, Pencil, Pin, PinOff, Trash2 } from 'lucide-react';
 import type { Note } from '../types';
 import { useDialog } from '../lib/useDialog';
-import { NOTE_FORMAT, toggleChecklistItem } from '../utils/miniMarkdown';
+import { extractHeadings, NOTE_FORMAT, toggleChecklistItem } from '../utils/miniMarkdown';
 import { ExportButtons } from './ExportButtons';
 import { MiniMarkdown } from './MiniMarkdown';
 import { WritingEditor } from './WritingEditor';
-import { wordCountOf } from '../utils/wordCount';
+import { readTimeMinutes, wordCountOf } from '../utils/wordCount';
 import { NoteAttachments } from './NoteAttachments';
 
 export const NOTE_TITLE_MAX = 120;
@@ -109,6 +109,13 @@ export const NoteDialog: React.FC<NoteDialogProps> = ({ note, defaultCourse, onS
     onClose();
   };
   const dialogRef = useDialog(true, requestClose);
+  const [showTop, setShowTop] = useState(false);
+  const scrollBehavior = (): ScrollBehavior =>
+    typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+  const scrollToTop = () => dialogRef.current?.scrollTo({ top: 0, behavior: scrollBehavior() });
+  const viewWords = wordCountOf(draft.body);
+  const readMins = readTimeMinutes(draft.body);
+  const headings = mode === 'view' && draft.body ? extractHeadings(draft.body, NOTE_FORMAT) : [];
   // Edit from reading: the cursor goes into the text, so typing lands in the note.
   useEffect(() => {
     const el = bodyRef.current;
@@ -160,6 +167,7 @@ export const NoteDialog: React.FC<NoteDialogProps> = ({ note, defaultCourse, onS
       aria-modal="true"
       aria-labelledby="note-dialog-title"
       data-fullpage="true"
+      onScroll={(e) => setShowTop(e.currentTarget.scrollTop > 320)}
       className="fixed inset-0 z-50 overflow-y-auto bg-surface-light dark:bg-surface-dark"
     >
         <header className="sticky top-0 z-10 bg-surface-light/95 dark:bg-surface-dark/95 backdrop-blur-xs border-b border-zinc-200 dark:border-zinc-800">
@@ -180,14 +188,48 @@ export const NoteDialog: React.FC<NoteDialogProps> = ({ note, defaultCourse, onS
           {mode === 'view' && note ? (
             <>
               <p className="text-xs text-zinc-600 dark:text-zinc-400">
-                {note.course ? `${note.course} · ` : ''}Edited {formatDate(note.editedAt)}
+                {note.course ? `${note.course} · ` : ''}
+                {viewWords > 0 ? `${viewWords} words · ${readMins} min read · ` : ''}
+                Edited {formatDate(note.editedAt)}
               </p>
+              {headings.length >= 2 && (
+                <details data-testid="note-contents" className="rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/80 dark:bg-zinc-900/50 px-3.5 py-1.5">
+                  <summary className="min-h-[44px] flex items-center text-xs font-semibold uppercase tracking-wide text-zinc-700 dark:text-zinc-300 cursor-pointer">
+                    Contents ({headings.length})
+                  </summary>
+                  <ul className="pb-2 space-y-0.5">
+                    {headings.map((h) => (
+                      <li key={h.id}>
+                        <button
+                          type="button"
+                          onClick={() => document.getElementById(h.id)?.scrollIntoView({ behavior: scrollBehavior(), block: 'start' })}
+                          className={`w-full min-h-[44px] text-left text-sm text-zinc-800 dark:text-zinc-200 hover:text-blue-700 dark:hover:text-blue-300 underline-offset-2 hover:underline cursor-pointer ${
+                            h.level === 2 ? 'pl-3' : h.level === 3 ? 'pl-6' : ''
+                          }`}
+                        >
+                          {h.text}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              )}
               {draft.body ? (
-                <MiniMarkdown text={draft.body} format={NOTE_FORMAT} onToggleCheck={handleToggleCheck} />
+                <MiniMarkdown text={draft.body} format={NOTE_FORMAT} headingIds={headings.map((h) => h.id)} onToggleCheck={handleToggleCheck} />
               ) : (
                 <p className="text-sm text-zinc-600 dark:text-zinc-400">This note has no text yet.</p>
               )}
               <NoteAttachments noteId={note.id} />
+              {showTop && (
+                <button
+                  type="button"
+                  onClick={scrollToTop}
+                  className="fixed bottom-5 right-5 z-20 inline-flex items-center gap-1.5 min-h-[44px] px-3.5 rounded-full border border-zinc-300 dark:border-zinc-600 bg-surface-light/95 dark:bg-surface-dark/95 text-sm font-medium text-zinc-900 dark:text-zinc-100 shadow-lg backdrop-blur-xs hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer"
+                >
+                  <ArrowUp className="h-4 w-4" aria-hidden="true" />
+                  <span>Top</span>
+                </button>
+              )}
             </>
           ) : (
             <div className="space-y-3">

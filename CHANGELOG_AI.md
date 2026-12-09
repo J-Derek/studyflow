@@ -2,6 +2,12 @@
 
 Add an entry at every handoff. Record only what you verified.
 
+## 2026-12-09, Antigravity: PR 4 (`feat/comfy-note-reader`, staged locally on PR 2)
+- Branch `feat/comfy-note-reader` from `feat/action-menus-and-long-press` (`5ef69de`) while PR #128 CI runs; will rebase onto `main` once #128 merges.
+- Added `readTimeMinutes` (`app/src/utils/wordCount.ts` + `wordCount.test.ts`), `extractHeadings` (`app/src/utils/miniMarkdown.ts` + `miniMarkdown.test.ts`), anchor IDs in `MiniMarkdown.tsx`, and View-mode `Contents (N)` jump list + read-time metadata + floating `Top` button in `NoteDialog.tsx`, plus e2e coverage in `app/e2e/notes-reader.spec.ts`.
+- Generated 3 bespoke StudyFlow logo options in artifact `logo-options.md` for Derek to pick from before PR 6.
+- Checks: local `npx tsc -b`, `npm test`, `npm run lint` passed; full Playwright e2e will run in CI after PR #128 merges and PR 4 is pushed.
+
 ## 2026-12-09, Antigravity: PR 2 (`feat/action-menus-and-long-press`)
 - Branch `feat/action-menus-and-long-press` from `main` `ae98c15`.
 - Added reusable `app/src/components/ActionMenu.tsx` (AccountMenu dismissal/focus pattern, 44px tap targets, `title` on icon-only triggers only) and `app/src/lib/useLongPress.ts` (+ `useLongPress.test.ts`).
