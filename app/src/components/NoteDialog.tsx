@@ -4,13 +4,12 @@ import { CoursePicker } from './CoursePicker';
 import { ArrowLeft, Pencil, Pin, PinOff, Trash2 } from 'lucide-react';
 import type { Note } from '../types';
 import { useDialog } from '../lib/useDialog';
-import { NOTE_FORMAT } from '../utils/miniMarkdown';
+import { NOTE_FORMAT, toggleChecklistItem } from '../utils/miniMarkdown';
 import { ExportButtons } from './ExportButtons';
 import { MiniMarkdown } from './MiniMarkdown';
 import { WritingEditor } from './WritingEditor';
 import { wordCountOf } from '../utils/wordCount';
 import { NoteAttachments } from './NoteAttachments';
-import { NotePdfs } from './NotePdfs';
 
 export const NOTE_TITLE_MAX = 120;
 export const NOTE_BODY_MAX = 15000;
@@ -80,6 +79,12 @@ export const NoteDialog: React.FC<NoteDialogProps> = ({ note, defaultCourse, onS
     setSaving(true);
     window.clearTimeout(timer.current);
     timer.current = window.setTimeout(flush, AUTOSAVE_MS);
+  };
+
+  // Ticking a checklist item in View mode updates the note body and saves through the same autosave timer.
+  const handleToggleCheck = (index: number) => {
+    const nextBody = toggleChecklistItem(latest.current.body, index);
+    if (nextBody !== latest.current.body) edit({ body: nextBody });
   };
 
   // Leaving the page (tab hidden, navigating away, closing the dialog) never loses the last second of typing.
@@ -160,7 +165,7 @@ export const NoteDialog: React.FC<NoteDialogProps> = ({ note, defaultCourse, onS
         </header>
 
         <div className="mx-auto w-full max-w-3xl space-y-4 p-4 sm:p-6 md:p-8">
-          <h2 id="note-dialog-title" className="text-2xl sm:text-3xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-50 break-words">
+          <h2 id="note-dialog-title" className={mode === 'edit' ? 'sr-only' : 'text-2xl sm:text-3xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-50 break-words'}>
             {mode === 'edit' ? (note ? 'Edit note' : 'New note') : note?.title}
           </h2>
 
@@ -169,61 +174,65 @@ export const NoteDialog: React.FC<NoteDialogProps> = ({ note, defaultCourse, onS
               <p className="text-xs text-zinc-600 dark:text-zinc-400">
                 {note.course ? `${note.course} · ` : ''}Edited {formatDate(note.editedAt)}
               </p>
-              {note.body ? (
-                <MiniMarkdown text={note.body} format={NOTE_FORMAT} />
+              {draft.body ? (
+                <MiniMarkdown text={draft.body} format={NOTE_FORMAT} onToggleCheck={handleToggleCheck} />
               ) : (
                 <p className="text-sm text-zinc-600 dark:text-zinc-400">This note has no text yet.</p>
               )}
-              <NotePdfs noteId={note.id} />
               <NoteAttachments noteId={note.id} />
             </>
           ) : (
-            <>
-              <div className="space-y-1">
-                <label htmlFor="note-title" className="block text-xs font-medium text-zinc-700 dark:text-zinc-300">
+            <div className="space-y-3">
+              <div>
+                <label htmlFor="note-title" className="sr-only">
                   Title
                 </label>
                 <input
                   id="note-title"
                   value={draft.title}
                   maxLength={NOTE_TITLE_MAX}
-                  placeholder="e.g. Week 3: Contract law"
+                  placeholder="Note title…"
                   onChange={(e) => edit({ title: e.target.value })}
-                  className={field}
+                  className="w-full min-h-[44px] bg-transparent border-b border-zinc-200 dark:border-zinc-800 pb-1.5 text-xl sm:text-2xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-50 placeholder:text-zinc-400 dark:placeholder:text-zinc-500 focus:outline-none focus:border-blue-500"
                   autoFocus={!note}
                 />
               </div>
 
-              <div className="space-y-1">
-                <label htmlFor="note-course" className="block text-xs font-medium text-zinc-700 dark:text-zinc-300">
-                  Course (optional)
-                </label>
-                <CoursePicker id="note-course" value={draft.course} onChange={(course) => edit({ course })} maxLength={COURSE_MAX} className={field} />
-              </div>
+              <div className="grid grid-cols-[1fr_auto] items-end gap-3">
+                <div className="space-y-1 min-w-0">
+                  <label htmlFor="note-course" className="block text-xs font-medium text-zinc-600 dark:text-zinc-400">
+                    Course (optional)
+                  </label>
+                  <CoursePicker id="note-course" value={draft.course} onChange={(course) => edit({ course })} maxLength={COURSE_MAX} className={field} />
+                </div>
 
-              <label className="flex items-center gap-2 min-h-[44px] text-sm text-zinc-800 dark:text-zinc-200 cursor-pointer">
-                <input type="checkbox" checked={draft.pinned} onChange={(e) => edit({ pinned: e.target.checked })} className="h-4 w-4" />
-                <span>Pin to the top</span>
-              </label>
+                <label className="inline-flex items-center gap-2 min-h-[44px] px-3 rounded-lg border border-zinc-200 dark:border-zinc-700 text-sm text-zinc-800 dark:text-zinc-200 cursor-pointer shrink-0">
+                  <input type="checkbox" checked={draft.pinned} onChange={(e) => edit({ pinned: e.target.checked })} className="h-4 w-4" />
+                  <span>Pin</span>
+                </label>
+              </div>
 
               <WritingEditor
                 id="note-body"
                 label="Note"
+                hideLabel
+                hidePreview
+                hideExport
                 text={draft.body}
                 onChange={(next) => edit({ body: next.slice(0, NOTE_BODY_MAX) })}
                 maxLength={NOTE_BODY_MAX}
-                placeholder="Write here. Use the buttons for headings, bold, italic and lists. A link to slides or a reading becomes clickable when you view the note."
+                placeholder="Write here. Use the buttons for headings, bold, italic, lists and checklists."
                 textRef={bodyRef}
                 format={NOTE_FORMAT}
                 exportTitle={draft.title || 'Note'}
                 footer={
-                  <p className="pt-1 text-xs text-zinc-600 dark:text-zinc-400 tabular-nums">
+                  <p className="pt-1.5 text-xs text-zinc-600 dark:text-zinc-400 tabular-nums">
                     {wordCountOf(draft.body)} {wordCountOf(draft.body) === 1 ? 'word' : 'words'}
                     {draft.body.length > NOTE_BODY_MAX * 0.8 ? ` · ${draft.body.length.toLocaleString()} of ${NOTE_BODY_MAX.toLocaleString()} characters` : ''}
                   </p>
                 }
               />
-            </>
+            </div>
           )}
         </div>
     </div>

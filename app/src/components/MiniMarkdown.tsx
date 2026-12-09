@@ -41,13 +41,57 @@ const HEADING = {
   3: 'font-semibold text-zinc-900 dark:text-zinc-50 mt-4'
 } as const;
 
-function BlockView({ block }: { block: Block }): React.ReactElement {
+function BlockView({
+  block,
+  checkOffset = 0,
+  onToggleCheck
+}: {
+  block: Block;
+  checkOffset?: number;
+  onToggleCheck?: (index: number) => void;
+}): React.ReactElement {
   if (block.kind === 'heading') {
     const Tag = `h${block.level}` as 'h1' | 'h2' | 'h3';
     return <Tag className={HEADING[block.level]}><Spans spans={block.spans} /></Tag>;
   }
   if (block.kind === 'paragraph') {
     return <p className="text-sm leading-relaxed text-zinc-700 dark:text-zinc-300 whitespace-pre-line [overflow-wrap:anywhere]"><Spans spans={block.spans} /></p>;
+  }
+  if (block.kind === 'checklist') {
+    return (
+      <ul className="space-y-1 text-sm leading-relaxed text-zinc-700 dark:text-zinc-300">
+        {block.items.map((item, i) => {
+          const idx = checkOffset + i;
+          return (
+            <li key={i}>
+              {onToggleCheck ? (
+                <label className="flex items-start gap-2.5 min-h-[44px] py-1.5 px-1 -mx-1 rounded-md hover:bg-zinc-100/70 dark:hover:bg-zinc-800/60 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={item.checked}
+                    onChange={() => onToggleCheck(idx)}
+                    className="mt-1 h-4 w-4 shrink-0 rounded border-zinc-400 dark:border-zinc-500 text-blue-600 cursor-pointer"
+                  />
+                  <span className={`min-w-0 [overflow-wrap:anywhere] ${item.checked ? 'line-through text-zinc-500 dark:text-zinc-400' : ''}`}>
+                    <Spans spans={item.spans} />
+                  </span>
+                </label>
+              ) : (
+                <div className="flex items-start gap-2 py-0.5">
+                  <span aria-hidden="true" className="select-none text-zinc-600 dark:text-zinc-400">
+                    {item.checked ? '☑' : '☐'}
+                  </span>
+                  <span className="sr-only">{item.checked ? 'Checked: ' : 'Unchecked: '}</span>
+                  <span className={`min-w-0 [overflow-wrap:anywhere] ${item.checked ? 'line-through text-zinc-500 dark:text-zinc-400' : ''}`}>
+                    <Spans spans={item.spans} />
+                  </span>
+                </div>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    );
   }
   const List = block.ordered ? 'ol' : 'ul';
   return (
@@ -60,13 +104,20 @@ function BlockView({ block }: { block: Block }): React.ReactElement {
 }
 
 /** Draws text written in the small Markdown subset (see utils/miniMarkdown). Nothing here is HTML from the text. */
-export const MiniMarkdown: React.FC<{ text: string; format?: ParseOptions }> = ({ text, format }) => {
+export const MiniMarkdown: React.FC<{ text: string; format?: ParseOptions; onToggleCheck?: (index: number) => void }> = ({
+  text,
+  format,
+  onToggleCheck
+}) => {
   const blocks = React.useMemo(() => parseMarkdown(text, format), [text, format]);
+  let checkOffset = 0;
   return (
     <div className="space-y-3">
-      {blocks.map((b, i) => (
-        <BlockView key={i} block={b} />
-      ))}
+      {blocks.map((b, i) => {
+        const offset = checkOffset;
+        if (b.kind === 'checklist') checkOffset += b.items.length;
+        return <BlockView key={i} block={b} checkOffset={offset} onToggleCheck={onToggleCheck} />;
+      })}
     </div>
   );
 };

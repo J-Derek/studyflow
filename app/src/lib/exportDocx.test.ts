@@ -57,4 +57,8 @@ describe('buildDocx for a note', () => {
     expect(xml).toContain('second line');
     expect(xml).toContain('w:hyperlink');
   });
+  it('renders checklist items with ☐ and ☑ in Word export', async () => {
+    const xml = await documentXml(await buildDocx('Checklist', '- [ ] open item\n- [x] done item', NOTE_FORMAT));
+    for (const needle of ['☐ ', 'open item', '☑ ', 'done item']) expect(xml, needle).toContain(needle);
+  });
 });

@@ -3,7 +3,7 @@
  * apply it to a plain textarea (and so it can be tested without a browser). Only the small Markdown subset the reader understands
  * (utils/miniMarkdown) is produced.
  */
-export type FormatKind = 'bold' | 'italic' | 'heading' | 'bullet' | 'numbered';
+export type FormatKind = 'bold' | 'italic' | 'heading' | 'bullet' | 'numbered' | 'checklist';
 
 export interface EditResult {
   text: string;
@@ -79,13 +79,56 @@ export function applyFormat(text: string, start: number, end: number, kind: Form
   if (kind === 'heading') {
     // One press makes a heading; pressing on a heading removes it.
     changed = lines.map((l) => (/^#{1,3}\s/.test(l) ? l.replace(/^#{1,3}\s/, '') : `## ${l}`));
+  } else if (kind === 'checklist') {
+    const checkRe = /^(\s*)[-*]\s+\[[ xX]\]\s?/;
+    const all = lines.every((l) => checkRe.test(l));
+    changed = lines.map((l) => (all ? l.replace(checkRe, '$1') : `- [ ] ${l.replace(/^\s*(?:[-*]\s+\[[ xX]\]\s*|[-*]\s+|\d+[.)]\s+)/, '')}`));
   } else if (kind === 'bullet') {
-    const all = lines.every((l) => /^\s*[-*]\s/.test(l));
-    changed = lines.map((l) => (all ? l.replace(/^(\s*)[-*]\s/, '$1') : `- ${l.replace(/^\s*(?:[-*]|\d+[.)])\s+/, '')}`));
+    const all = lines.every((l) => /^\s*[-*]\s/.test(l) && !/^\s*[-*]\s+\[[ xX]\]/.test(l));
+    changed = lines.map((l) => (all ? l.replace(/^(\s*)[-*]\s/, '$1') : `- ${l.replace(/^\s*(?:[-*]\s+\[[ xX]\]\s*|[-*]\s+|\d+[.)]\s+)/, '')}`));
   } else {
     const all = lines.every((l) => /^\s*\d+[.)]\s/.test(l));
-    changed = lines.map((l, i) => (all ? l.replace(/^(\s*)\d+[.)]\s/, '$1') : `${i + 1}. ${l.replace(/^\s*(?:[-*]|\d+[.)])\s+/, '')}`));
+    changed = lines.map((l, i) => (all ? l.replace(/^(\s*)\d+[.)]\s/, '$1') : `${i + 1}. ${l.replace(/^\s*(?:[-*]\s+\[[ xX]\]\s*|[-*]\s+|\d+[.)]\s+)/, '')}`));
   }
   const replaced = changed.join('\n');
   return { text: text.slice(0, from) + replaced + text.slice(to), start: from, end: from + replaced.length };
+}
+
+/**
+ * Continues a checklist, bullet, or numbered list on Enter, or exits the list if the current item is empty.
+ * Returns null when the cursor is not on a list line so the browser handles normal newlines.
+ */
+export function continueListOnEnter(text: string, start: number, end: number): EditResult | null {
+  if (start !== end) return null;
+  const lineStart = text.lastIndexOf('\n', start - 1) + 1;
+  const line = text.slice(lineStart, start);
+
+  const checkMatch = line.match(/^(\s*)([-*])\s+\[[ xX]\]\s*(.*)$/);
+  if (checkMatch) {
+    if (checkMatch[3]!.trim() === '') {
+      return { text: text.slice(0, lineStart) + text.slice(start), start: lineStart, end: lineStart };
+    }
+    const insert = `\n${checkMatch[1]}${checkMatch[2]} [ ] `;
+    return { text: text.slice(0, start) + insert + text.slice(start), start: start + insert.length, end: start + insert.length };
+  }
+
+  const bulletMatch = line.match(/^(\s*)([-*])\s+(.*)$/);
+  if (bulletMatch) {
+    if (bulletMatch[3]!.trim() === '') {
+      return { text: text.slice(0, lineStart) + text.slice(start), start: lineStart, end: lineStart };
+    }
+    const insert = `\n${bulletMatch[1]}${bulletMatch[2]} `;
+    return { text: text.slice(0, start) + insert + text.slice(start), start: start + insert.length, end: start + insert.length };
+  }
+
+  const numMatch = line.match(/^(\s*)(\d+)([.)])\s+(.*)$/);
+  if (numMatch) {
+    if (numMatch[4]!.trim() === '') {
+      return { text: text.slice(0, lineStart) + text.slice(start), start: lineStart, end: lineStart };
+    }
+    const insert = `\n${numMatch[1]}${Number(numMatch[2]) + 1}${numMatch[3]} `;
+    return { text: text.slice(0, start) + insert + text.slice(start), start: start + insert.length, end: start + insert.length };
+  }
+
+  return null;
 }

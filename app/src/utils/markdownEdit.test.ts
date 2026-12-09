@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyFormat } from './markdownEdit';
+import { applyFormat, continueListOnEnter } from './markdownEdit';
 
 describe('bold and italic', () => {
   it('wrap the selection and keep it selected', () => {
@@ -54,5 +54,18 @@ describe('line formats', () => {
   it('only touch the lines the selection reaches, and swap one list kind for the other', () => {
     expect(applyFormat('keep\nchange me\nkeep too', 6, 8, 'bullet').text).toBe('keep\n- change me\nkeep too');
     expect(applyFormat('- a\n- b', 0, 7, 'numbered').text).toBe('1. a\n2. b');
+    expect(applyFormat('one\ntwo', 0, 7, 'checklist').text).toBe('- [ ] one\n- [ ] two');
+    expect(applyFormat('- [ ] one\n- [x] two', 0, 19, 'checklist').text).toBe('one\ntwo');
+  });
+});
+
+describe('continueListOnEnter', () => {
+  it('continues checklists, bullets, and numbered lists and exits on an empty item', () => {
+    expect(continueListOnEnter('- [ ] first', 11, 11)).toEqual({ text: '- [ ] first\n- [ ] ', start: 18, end: 18 });
+    expect(continueListOnEnter('- [x] done', 10, 10)).toEqual({ text: '- [x] done\n- [ ] ', start: 17, end: 17 });
+    expect(continueListOnEnter('- [ ] first\n- [ ] ', 18, 18)).toEqual({ text: '- [ ] first\n', start: 12, end: 12 });
+    expect(continueListOnEnter('- bullet', 8, 8)).toEqual({ text: '- bullet\n- ', start: 11, end: 11 });
+    expect(continueListOnEnter('1. one', 6, 6)).toEqual({ text: '1. one\n2. ', start: 10, end: 10 });
+    expect(continueListOnEnter('plain line', 10, 10)).toBeNull();
   });
 });

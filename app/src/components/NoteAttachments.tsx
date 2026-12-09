@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
-import { FileImage, FileSpreadsheet, FileText, Paperclip, Presentation, type LucideIcon } from 'lucide-react';
+import { FileImage, FileSpreadsheet, FileText, Paperclip, Presentation, Trash2, type LucideIcon } from 'lucide-react';
 import { auth } from '../lib/firebase';
+import { confirmAction } from '../lib/confirm';
+import { addFile, deleteFile, formatBytes, getFileBlob, listFiles, MAX_FILE_BYTES, type LocalFileMeta } from '../lib/localFiles';
 
 // Files are stored by the Worker (see docs/R2-UPLOADS.md). Only signed-in students can use them.
 const FILES_URL = (import.meta.env.VITE_FILES_API_URL as string | undefined) ?? '';
@@ -34,14 +36,23 @@ const kindOf = (type: string): { label: string; Icon: LucideIcon; tone: string }
   return { label: 'Text', Icon: FileText, tone: 'bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300' };
 };
 
-/** Attachments for one saved note: attach, download and remove. Stored with the file, never on the note itself. */
+/** Unified Files section: cloud R2 attachments when signed in, or device-only PDFs for guests (plus any legacy device PDFs). */
 export const NoteAttachments: React.FC<{ noteId: string }> = ({ noteId }) => {
   const [files, setFiles] = useState<Attachment[]>([]);
+  const [localFiles, setLocalFiles] = useState<LocalFileMeta[]>([]);
   const [thumbs, setThumbs] = useState<Record<string, string>>({});
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const user = auth.currentUser;
-  const signedIn = !!user && !user.isAnonymous;
+  const signedIn = !!user && !user.isAnonymous && !!FILES_URL;
+
+  const refreshLocal = useCallback(async () => {
+    try {
+      setLocalFiles(await listFiles(noteId));
+    } catch {
+      setLocalFiles([]);
+    }
+  }, [noteId]);
 
   const request = useCallback(
     async (path: string, init: RequestInit = {}) => {
@@ -57,12 +68,13 @@ export const NoteAttachments: React.FC<{ noteId: string }> = ({ noteId }) => {
   );
 
   useEffect(() => {
-    if (!signedIn || !FILES_URL) return;
+    void refreshLocal();
+    if (!signedIn) return;
     request(`/files?noteId=${encodeURIComponent(noteId)}`)
       .then((res) => res.json() as Promise<{ files: Attachment[] }>)
       .then((data) => setFiles(data.files))
       .catch((err: Error) => setError(err.message));
-  }, [noteId, signedIn, request]);
+  }, [noteId, signedIn, request, refreshLocal]);
 
   // Image thumbnails only: each image is fetched with the sign-in token and shown from a blob address, released when the list changes.
   useEffect(() => {
@@ -86,28 +98,54 @@ export const NoteAttachments: React.FC<{ noteId: string }> = ({ noteId }) => {
     };
   }, [files, request]);
 
-  if (!FILES_URL) return null;
-
-  if (!signedIn) {
-    return <p className="text-xs text-zinc-600 dark:text-zinc-400">Sign in with Google to attach files to notes. Guest accounts cannot.</p>;
-  }
-
   const attach = async (file: File) => {
     setBusy(true);
     setError('');
     try {
-      const res = await request(`/files?noteId=${encodeURIComponent(noteId)}`, {
-        method: 'POST',
-        headers: { 'X-File-Name': encodeURIComponent(file.name) },
-        body: file
-      });
-      const added = (await res.json()) as Attachment;
-      setFiles((prev) => [...prev, added]);
+      if (signedIn) {
+        const res = await request(`/files?noteId=${encodeURIComponent(noteId)}`, {
+          method: 'POST',
+          headers: { 'X-File-Name': encodeURIComponent(file.name) },
+          body: file
+        });
+        const added = (await res.json()) as Attachment;
+        setFiles((prev) => [...prev, added]);
+      } else {
+        await addFile(noteId, file);
+        await refreshLocal();
+      }
     } catch (err) {
       setError((err as Error).message);
     } finally {
       setBusy(false);
     }
+  };
+
+  const openLocal = async (meta: LocalFileMeta) => {
+    setError('');
+    try {
+      const blob = await getFileBlob(meta.id);
+      if (!blob) {
+        setError('That file is no longer on this device.');
+        await refreshLocal();
+        return;
+      }
+      const url = URL.createObjectURL(blob);
+      window.open(url, '_blank');
+      window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    } catch {
+      setError('Could not open that file.');
+    }
+  };
+
+  const removeLocal = async (meta: LocalFileMeta) => {
+    if (!(await confirmAction({ title: `Remove ${meta.name}?`, body: 'The PDF is removed from this device. The note itself is not changed.', confirmLabel: 'Remove PDF' }))) return;
+    try {
+      await deleteFile(meta.id);
+    } catch {
+      setError('Could not remove that file.');
+    }
+    await refreshLocal();
   };
 
   const fetchFile = async (f: Attachment) => (await request(`/files/${f.id}`)).blob();
@@ -162,9 +200,9 @@ export const NoteAttachments: React.FC<{ noteId: string }> = ({ noteId }) => {
   };
 
   return (
-    <section aria-label="Attachments" className="space-y-2">
-      {files.length > 0 && (
-        <ul className="space-y-1">
+    <section aria-label="Files" className="space-y-2 pt-2 border-t border-zinc-200/70 dark:border-zinc-800/70">
+      {(files.length > 0 || localFiles.length > 0) && (
+        <ul className="space-y-1.5">
           {files.map((f) => (
             <li key={f.id} className="flex flex-wrap items-center gap-2 text-sm">
               {(() => {
@@ -196,21 +234,41 @@ export const NoteAttachments: React.FC<{ noteId: string }> = ({ noteId }) => {
               </button>
             </li>
           ))}
+          {localFiles.map((f) => (
+            <li key={f.id} className="flex items-center gap-2 rounded-lg border border-zinc-200 dark:border-zinc-800 pl-3">
+              <button type="button" onClick={() => void openLocal(f)} className="flex-1 min-w-0 min-h-[44px] text-left text-sm text-zinc-900 dark:text-zinc-100 cursor-pointer" title={`Open ${f.name}`}>
+                <span className="block truncate font-medium">{f.name}</span>
+                <span className="block text-xs text-zinc-600 dark:text-zinc-400">{formatBytes(f.size)} · on this device</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => void removeLocal(f)}
+                aria-label={`Remove ${f.name} from this device`}
+                className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/30 cursor-pointer"
+              >
+                <Trash2 className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </li>
+          ))}
         </ul>
       )}
-      <p className="text-xs text-zinc-600 dark:text-zinc-400">PDF, Word, PowerPoint, Excel, images. Max {MAX_MB} MB each.</p>
+      <p className="text-xs text-zinc-600 dark:text-zinc-400">
+        {signedIn
+          ? `PDF, Word, PowerPoint, Excel, images. Max ${MAX_MB} MB each.`
+          : `PDFs only (max ${formatBytes(MAX_FILE_BYTES)}), saved on this device. Sign in with Google to attach any file and sync across devices.`}
+      </p>
       <label
-        title={ATTACH_NOTE}
+        title={signedIn ? ATTACH_NOTE : `Attach PDF. Kept on this device, up to ${formatBytes(MAX_FILE_BYTES)} each.`}
         className="inline-flex min-h-[44px] items-center gap-2 px-3 rounded-lg border border-zinc-300 dark:border-zinc-600 text-sm font-medium cursor-pointer"
       >
         <Paperclip className="h-4 w-4" aria-hidden="true" />
-        {busy ? 'Uploading…' : 'Attach file'}
+        {busy ? (signedIn ? 'Uploading…' : 'Adding…') : 'Attach file'}
         <input
           type="file"
-          aria-label={`Attach file. ${ATTACH_NOTE}`}
-          accept=".pdf,.docx,.doc,.pptx,.ppt,.xlsx,.xls,.odt,.odp,.ods,.txt,.md,.csv,.rtf,.png,.jpg,.jpeg,.webp,.gif"
+          aria-label={signedIn ? `Attach file. ${ATTACH_NOTE}` : `Attach file. PDFs only, kept on this device up to ${formatBytes(MAX_FILE_BYTES)}.`}
+          accept={signedIn ? '.pdf,.docx,.doc,.pptx,.ppt,.xlsx,.xls,.odt,.odp,.ods,.txt,.md,.csv,.rtf,.png,.jpg,.jpeg,.webp,.gif' : 'application/pdf,.pdf'}
           className="sr-only"
-          disabled={busy || files.length >= MAX_FILES}
+          disabled={busy || (signedIn && files.length >= MAX_FILES)}
           onChange={(e) => {
             const file = e.target.files?.[0];
             e.target.value = '';
