@@ -25,23 +25,25 @@ test('notes overflow menu and long-press select work without breaking scroll', a
   await page.getByRole('button', { name: 'Cancel', exact: true }).click();
   await expect(page.getByRole('toolbar', { name: 'Selection' })).toHaveCount(0);
 
-  // Dragging past 8px (scrolling) must not trigger long-press selection
+  // Steady long-press enters Selection mode with this note pre-selected
   const card = page.getByRole('button', { name: /Tort lecture 2/ }).first();
   const box = (await card.boundingBox())!;
-  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-  await page.mouse.down();
-  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2 + 24);
-  await page.waitForTimeout(550);
-  await page.mouse.up();
-  await expect(page.getByRole('toolbar', { name: 'Selection' })).toHaveCount(0);
-
-  // Steady long-press enters Selection mode with this note pre-selected
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await page.mouse.down();
   await page.waitForTimeout(550);
   await page.mouse.up();
   await expect(page.getByRole('toolbar', { name: 'Selection' })).toContainText('1 selected');
   await expect(page.getByRole('checkbox', { name: 'Select note Tort lecture 2' })).toBeChecked();
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await expect(page.getByRole('toolbar', { name: 'Selection' })).toHaveCount(0);
+
+  // Dragging past 8px (scrolling) must not trigger long-press selection
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2 + 24);
+  await page.waitForTimeout(550);
+  await page.mouse.up();
+  await expect(page.getByRole('toolbar', { name: 'Selection' })).toHaveCount(0);
 });
 
 test('assignment row overflow menu enters Select mode', async ({ page }) => {

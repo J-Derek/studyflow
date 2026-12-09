@@ -56,6 +56,7 @@ export const ActionMenu: React.FC<ActionMenuProps> = ({
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.stopPropagation();
+        e.stopImmediatePropagation();
         setOpen(false);
         triggerRef.current?.focus();
       }
