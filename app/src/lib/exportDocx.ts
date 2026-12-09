@@ -35,6 +35,11 @@ export async function buildDocx(title: string, body: string, format: ParseOption
     ...blocks.flatMap((b: Block) => {
       if (b.kind === 'heading') return [new d.Paragraph({ heading: LEVEL[b.level - 1], children: runs(b.spans) })];
       if (b.kind === 'paragraph') return [new d.Paragraph({ children: runs(b.spans) })];
+      if (b.kind === 'checklist') {
+        return b.items.map(
+          (item) => new d.Paragraph({ children: [new d.TextRun({ text: item.checked ? '☑ ' : '☐ ' }), ...runs(item.spans)] })
+        );
+      }
       if (b.ordered) {
         const reference = `list-${numberings.length}`; // each numbered list starts again at 1
         numberings.push({ reference, levels: [{ level: 0, format: d.LevelFormat.DECIMAL, text: '%1.', alignment: d.AlignmentType.START }] });

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Bold, Heading2, Italic, List, ListOrdered } from 'lucide-react';
+import { Bold, CheckSquare, Heading2, Italic, List, ListOrdered } from 'lucide-react';
 import type { FormatKind } from '../utils/markdownEdit';
 
 const TOOLS: { kind: FormatKind; label: string; Icon: typeof Bold }[] = [
@@ -7,7 +7,8 @@ const TOOLS: { kind: FormatKind; label: string; Icon: typeof Bold }[] = [
   { kind: 'bold', label: 'Bold', Icon: Bold },
   { kind: 'italic', label: 'Italic', Icon: Italic },
   { kind: 'bullet', label: 'Bulleted list', Icon: List },
-  { kind: 'numbered', label: 'Numbered list', Icon: ListOrdered }
+  { kind: 'numbered', label: 'Numbered list', Icon: ListOrdered },
+  { kind: 'checklist', label: 'Checklist', Icon: CheckSquare }
 ];
 
 /** The heading, bold, italic and list buttons (with lib/useFormatting). Used by the writing space for assignments and by the note editor. */

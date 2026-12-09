@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { NOTE_FORMAT, parseInline, parseMarkdown, plainText, safeHref } from './miniMarkdown';
+import { NOTE_FORMAT, parseInline, parseMarkdown, plainText, safeHref, toggleChecklistItem } from './miniMarkdown';
 
 describe('safeHref', () => {
   it('allows web, mail and in-app addresses only', () => {
@@ -90,5 +90,26 @@ describe('the note format (Markdown that keeps line breaks and bare web addresse
     ]);
     expect(parseInline('javascript:alert(1) and www.example.com', NOTE_FORMAT)).toEqual([{ kind: 'text', text: 'javascript:alert(1) and www.example.com' }]);
     expect(parseInline('see https://example.com')).toEqual([{ kind: 'text', text: 'see https://example.com' }]);
+  });
+});
+
+describe('checklists', () => {
+  it('parses - [ ] and - [x] into checklist blocks and strips markers in plainText', () => {
+    const blocks = parseMarkdown('- [ ] open task\n- [X] done task\n\nNext para', NOTE_FORMAT);
+    expect(blocks[0]).toMatchObject({
+      kind: 'checklist',
+      items: [
+        { checked: false, spans: [{ kind: 'text', text: 'open task' }] },
+        { checked: true, spans: [{ kind: 'text', text: 'done task' }] }
+      ]
+    });
+    expect(plainText('- [ ] open task\n- [x] done task', NOTE_FORMAT)).toBe('open task\ndone task');
+  });
+
+  it('toggles the Nth checklist item while preserving line endings', () => {
+    const src = '- [ ] first\r\n- [x] second\r\n- [ ] third';
+    expect(toggleChecklistItem(src, 0)).toBe('- [x] first\r\n- [x] second\r\n- [ ] third');
+    expect(toggleChecklistItem(src, 1)).toBe('- [ ] first\r\n- [ ] second\r\n- [ ] third');
+    expect(toggleChecklistItem(src, 9)).toBe(src);
   });
 });

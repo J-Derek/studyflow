@@ -29,7 +29,7 @@ test('a guest cannot share; signed in, share a note, open the link signed out, t
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await ready(page, '/notes');
   await page.evaluate(() =>
-    (window as unknown as W).__store.getState().addNote({ title: 'Contract law week 3', body: '## Offer\n\nAn **offer** must be clear.\n\n<script>alert(1)</script>', course: 'LAW 101' })
+    (window as unknown as W).__store.getState().addNote({ title: 'Contract law week 3', body: '## Offer\n\nAn **offer** must be clear.\n\n- [ ] Read case\n- [x] Summary\n\n<script>alert(1)</script>', course: 'LAW 101' })
   );
 
   // a guest is asked to sign in first: a guest's link could be left behind after signing in to another account
@@ -64,6 +64,10 @@ test('a guest cannot share; signed in, share a note, open the link signed out, t
   const body = viewer.getByTestId('shared-note-body');
   await expect(body.getByRole('heading', { name: 'Offer' })).toBeVisible();
   await expect(body.locator('strong')).toHaveText('offer');
+  await expect(body).toContainText('☐');
+  await expect(body).toContainText('Read case');
+  await expect(body).toContainText('☑');
+  await expect(body).toContainText('Summary');
   // typed HTML stays text: no script element is made from it
   await expect(body).toContainText('<script>alert(1)</script>');
   await expect(body.locator('script')).toHaveCount(0);

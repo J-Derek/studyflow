@@ -16,7 +16,8 @@ export type Span =
 export type Block =
   | { kind: 'heading'; level: 1 | 2 | 3; spans: Span[] }
   | { kind: 'paragraph'; spans: Span[] }
-  | { kind: 'list'; ordered: boolean; items: Span[][] };
+  | { kind: 'list'; ordered: boolean; items: Span[][] }
+  | { kind: 'checklist'; items: { checked: boolean; spans: Span[] }[] };
 
 /** Only these addresses become links. Anything else (javascript:, data:, //host) stays as plain text. */
 export function safeHref(href: string): string | null {
@@ -87,6 +88,7 @@ export function parseMarkdown(src: string, opts: ParseOptions = {}): Block[] {
   const blocks: Block[] = [];
   let para: string[] = [];
   let list: { ordered: boolean; items: string[] } | null = null;
+  let checklist: { checked: boolean; text: string }[] | null = null;
 
   const endPara = () => {
     if (para.length) blocks.push({ kind: 'paragraph', spans: parseInline(para.join(opts.keepLineBreaks ? '\n' : ' '), opts) });
@@ -96,6 +98,10 @@ export function parseMarkdown(src: string, opts: ParseOptions = {}): Block[] {
     if (list) blocks.push({ kind: 'list', ordered: list.ordered, items: list.items.map((item) => parseInline(item, opts)) });
     list = null;
   };
+  const endChecklist = () => {
+    if (checklist) blocks.push({ kind: 'checklist', items: checklist.map((item) => ({ checked: item.checked, spans: parseInline(item.text, opts) })) });
+    checklist = null;
+  };
 
   for (const raw of lines) {
     const line = raw.trimEnd();
@@ -103,12 +109,20 @@ export function parseMarkdown(src: string, opts: ParseOptions = {}): Block[] {
     if (line.trim() === '') {
       endPara();
       endList();
+      endChecklist();
     } else if ((m = line.match(/^(#{1,3})\s+(.*)$/))) {
       endPara();
       endList();
+      endChecklist();
       blocks.push({ kind: 'heading', level: m[1].length as 1 | 2 | 3, spans: parseInline(m[2], opts) });
+    } else if ((m = line.match(/^\s*[-*]\s+\[([ xX])\]\s*(.*)$/))) {
+      endPara();
+      endList();
+      if (!checklist) checklist = [];
+      checklist.push({ checked: m[1].toLowerCase() === 'x', text: m[2] });
     } else if ((m = line.match(/^\s*[-*]\s+(.*)$/))) {
       endPara();
+      endChecklist();
       if (!list || list.ordered) {
         endList();
         list = { ordered: false, items: [] };
@@ -116,6 +130,7 @@ export function parseMarkdown(src: string, opts: ParseOptions = {}): Block[] {
       list.items.push(m[1]);
     } else if ((m = line.match(/^\s*\d+[.)]\s+(.*)$/))) {
       endPara();
+      endChecklist();
       if (!list || !list.ordered) {
         endList();
         list = { ordered: true, items: [] };
@@ -125,12 +140,30 @@ export function parseMarkdown(src: string, opts: ParseOptions = {}): Block[] {
       list.items[list.items.length - 1] += ' ' + line.trim(); // a wrapped list line
     } else {
       endList();
+      endChecklist();
       para.push(line.trim());
     }
   }
   endPara();
   endList();
+  endChecklist();
   return blocks;
+}
+
+/** Toggles the Nth checklist item (`- [ ]` <-> `- [x]`) in raw Markdown, preserving line endings. */
+export function toggleChecklistItem(src: string, index: number): string {
+  const parts = src.split(/(\r?\n)/);
+  let seen = 0;
+  for (let i = 0; i < parts.length; i += 2) {
+    const m = parts[i]!.match(/^(\s*[-*]\s+\[)([ xX])(\]\s*.*)$/);
+    if (!m) continue;
+    if (seen === index) {
+      parts[i] = `${m[1]}${m[2] === ' ' ? 'x' : ' '}${m[3]}`;
+      return parts.join('');
+    }
+    seen += 1;
+  }
+  return src;
 }
 
 /** The words of a span list without any marks. */
@@ -141,6 +174,10 @@ export function spansText(spans: Span[]): string {
 /** The words of a Markdown text without the marks, one block (or list item) per line: for short previews in lists. */
 export function plainText(src: string, opts: ParseOptions = {}): string {
   return parseMarkdown(src, opts)
-    .flatMap((b) => (b.kind === 'list' ? b.items.map(spansText) : [spansText(b.spans)]))
+    .flatMap((b) => {
+      if (b.kind === 'list') return b.items.map(spansText);
+      if (b.kind === 'checklist') return b.items.map((item) => spansText(item.spans));
+      return [spansText(b.spans)];
+    })
     .join('\n');
 }
