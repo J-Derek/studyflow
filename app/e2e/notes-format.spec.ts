@@ -68,7 +68,7 @@ test('a note exports to Word and to PDF, including checklists', async ({ page })
   // PDF uses the print copy: only the note, with its title and checklist symbols
   await dialog.getByRole('button', { name: 'Export', exact: true }).click();
   await expect(dialog.getByRole('menuitem', { name: 'PDF' })).toBeVisible();
-  await page.keyboard.press('Escape');
+  await dialog.getByRole('button', { name: 'Export', exact: true }).click();
   await page.emulateMedia({ media: 'print' });
   const printRoot = page.getByTestId('print-root');
   await expect(printRoot).toBeVisible();
