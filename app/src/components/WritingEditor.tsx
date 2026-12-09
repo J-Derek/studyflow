@@ -84,7 +84,7 @@ export const WritingEditor: React.FC<WritingEditorProps> = ({
       TaskItem.configure({ nested: false })
     ],
     content: markdownToHtml(text, format),
-    autofocus: autoFocus ? 'end' : false,
+    autofocus: autoFocus ? 'start' : false,
     editorProps: {
       attributes: {
         id,
@@ -93,7 +93,7 @@ export const WritingEditor: React.FC<WritingEditorProps> = ({
         'aria-multiline': 'true',
         spellcheck: 'true',
         class: `sf-prosemirror w-full outline-none p-3.5 text-sm leading-relaxed text-zinc-900 dark:text-zinc-100 ${
-          fill ? 'min-h-[240px] h-full' : 'min-h-[280px]'
+          fill ? 'min-h-[240px] h-full' : 'min-h-[320px]'
         }`
       }
     },
@@ -153,7 +153,7 @@ export const WritingEditor: React.FC<WritingEditorProps> = ({
         </label>
         <div
           className={`sf-wysiwyg relative ${
-            fill ? 'flex-1 min-h-[240px] overflow-y-auto' : 'min-h-[280px]'
+            fill ? 'flex-1 min-h-[240px] overflow-y-auto' : 'min-h-[320px]'
           } w-full rounded-lg border border-zinc-200 dark:border-zinc-700 bg-surface-light dark:bg-zinc-900 focus-within:ring-2 focus-within:ring-blue-500`}
         >
           {isEmpty && (

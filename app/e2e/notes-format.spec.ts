@@ -92,7 +92,7 @@ test('ticking a checklist item in View mode saves through autosave, and Enter co
   await page.keyboard.type('first item');
   await page.keyboard.press('Enter');
   await page.keyboard.type('second item');
-  await expect(body.locator('li[data-type="taskItem"]')).toHaveCount(2);
+  await expect(body.locator('ul[data-type="taskList"] > li')).toHaveCount(2);
   await dialog.getByRole('button', { name: 'Done', exact: true }).click();
 
   // Reopen in View mode and tick the checkbox; wait for autosave and verify after reload.

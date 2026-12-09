@@ -151,7 +151,7 @@ export function htmlToMarkdown(html: string): string {
       for (const child of n.children) {
         if (typeof child === 'string' || child.tag !== 'li') continue;
         const text = serializeBlockChildren(child.children);
-        if (isTask || child.attrs['data-type']?.toLowerCase() === 'taskitem') {
+        if (isTask || child.attrs['data-type']?.toLowerCase() === 'taskitem' || child.attrs['data-checked'] !== undefined) {
           const checked = child.attrs['data-checked'] === 'true';
           lines.push(`- [${checked ? 'x' : ' '}] ${text}`);
         } else if (n.tag === 'ol') {

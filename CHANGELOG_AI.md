@@ -7,7 +7,8 @@ Add an entry at every handoff. Record only what you verified.
 - Installed `@tiptap/react`, `@tiptap/pm`, `@tiptap/starter-kit`, `@tiptap/extension-task-list`, `@tiptap/extension-task-item`.
 - Added `app/src/utils/wysiwygMarkdown.ts` (+ `wysiwygMarkdown.test.ts`) to convert `miniMarkdown <-> Tiptap HTML` safely while preserving existing Firestore storage, Word/PDF exports, and shared notes.
 - Replaced `<textarea>` + split Preview in `WritingEditor.tsx` with a full-width Tiptap WYSIWYG editor across Notes, AssignmentDetail, and WritingSpace; added active `aria-pressed` states in `FormatToolbar.tsx` and ProseMirror styles in `index.css`.
-- Updated `NoteDialog.tsx`, `AssignmentDetail.tsx`, `WritingSpace.tsx`, and e2e specs (`writing-space.spec.ts`, `notes-format.spec.ts`, `notes-writing.spec.ts`, `assignment-page.spec.ts`).
+- Updated `NoteDialog.tsx`, `AssignmentDetail.tsx`, `WritingSpace.tsx`, and e2e specs (`writing-space.spec.ts`, `notes-format.spec.ts`, `notes-writing.spec.ts`, `assignment-page.spec.ts`, `phone-360.spec.ts`).
+- Fixed CI e2e issues on `694ae28`: `min-h-[320px]` when not full-screen, `autofocus: 'start'` so long notes keep the toolbar in view, `ul[data-type="taskList"] > li` selector for Tiptap v3, and `getByRole('textbox', { name: 'Notes' })` in `phone-360.spec.ts`.
 - Checks: local `npx tsc -b`, `npm test`, `npm run lint` run in `app/`; full Playwright e2e runs in CI.
 
 ## 2026-12-09, Antigravity: PR 6 (`feat/bespoke-brand-logo`)

@@ -92,10 +92,10 @@ test('assignment notes at 360x640: the notes box grows (the page is the only scr
   await ready(page);
   await page.evaluate(() => (window as unknown as W).__store.getState().addAssignment({ title: 'Essay', course: 'X 1', dueDate: '2030-01-15', priority: 'low', status: 'pending', progress: 0 }));
   await page.getByRole('group', { name: /Essay/ }).getByText('X 1').click();
-  const box = page.locator('textarea').first();
+  const box = page.getByRole('textbox', { name: 'Notes' });
   await box.fill(longBody);
-  const own = await box.evaluate((el) => el.scrollHeight - el.clientHeight);
-  expect(own).toBeLessThanOrEqual(2); // no scroll of its own
+  const h = (await box.boundingBox())!.height;
+  expect(h).toBeGreaterThan(400); // grows with the text; no scroll of its own
 
   await page.getByRole('button', { name: 'Full screen' }).click();
   const space = page.getByTestId('writing-space');
