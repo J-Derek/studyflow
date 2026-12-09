@@ -368,7 +368,7 @@ export const AssignmentsPage: React.FC = () => {
                 ariaLabel={`Open details for "${asg.title}"`}
                 onClick={(e) => openFromCard(e, asg)}
                 onKeyDown={(e) => openFromKey(e, asg)}
-                className={`p-3 cursor-pointer select-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue-600 dark:focus-visible:outline-blue-400 transition-[background-color] duration-200 motion-reduce:transition-none hover:bg-zinc-50/70 dark:hover:bg-zinc-800/40 flex flex-col gap-1 ${
+                className={`p-3.5 cursor-pointer select-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue-600 dark:focus-visible:outline-blue-400 transition-[background-color] duration-200 motion-reduce:transition-none hover:bg-zinc-50/70 dark:hover:bg-zinc-800/40 flex flex-col gap-1 ${
                   // finished: a muted background and the struck-through title; no fading, which dropped its text below 4.5:1 contrast
                   isCompleted ? 'bg-zinc-50 dark:bg-zinc-900/60 border-l-4 border-l-emerald-600 dark:border-l-emerald-500' : ''
                 }`}

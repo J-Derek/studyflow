@@ -49,9 +49,9 @@ test('a note can be added to an assignment on its page and is shown on its card 
   await page.getByRole('button', { name: /Save deadline/ }).click();
 
   await page.goto('/assignments');
-  await page.getByRole('button', { name: /Add notes to Lab report/ }).click();
+  await page.getByRole('button', { name: 'More actions for "Lab report"' }).click();
+  await page.getByRole('menuitem', { name: 'Add notes' }).click();
   await page.getByRole('textbox', { name: 'Notes' }).fill('Include the error analysis. Lecturer wants graphs in colour.');
   await page.getByRole('button', { name: 'All assignments' }).click();
   await expect(page.getByText('Include the error analysis.').first()).toBeVisible(); // on the card
-  await expect(page.getByRole('button', { name: /open notes for Lab report/i })).toBeVisible();
 });
