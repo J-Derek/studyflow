@@ -198,8 +198,8 @@ export const NoteDialog: React.FC<NoteDialogProps> = ({ note, defaultCourse, onS
           type="button"
           onClick={() => edit({ pinned: !draft.pinned })}
           aria-pressed={draft.pinned}
-          aria-label={draft.pinned ? 'Unpin note' : 'Pin note'}
-          title={draft.pinned ? 'Unpin note' : 'Pin note'}
+          aria-label={draft.pinned ? 'Unpin' : 'Pin to top'}
+          title={draft.pinned ? 'Unpin' : 'Pin to top'}
           className={`${barButton} border ${draft.pinned ? 'border-blue-500 text-blue-600 dark:text-blue-400' : 'border-zinc-300 dark:border-zinc-600'}`}
         >
           {draft.pinned ? <PinOff className="h-4 w-4" aria-hidden="true" /> : <Pin className="h-4 w-4" aria-hidden="true" />}

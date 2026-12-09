@@ -228,7 +228,7 @@ const NotesEditor: React.FC<{ assignment: Assignment; registerFlush: (f: () => v
   const { text, change, flush, status, wordCount } = useDraftText(assignment.id);
   const boxId = useId();
   useEffect(() => registerFlush(flush), [flush, registerFlush]);
-  const [editingInline, setEditingInline] = useState(() => text.trim().length === 0);
+  const [editingInline, setEditingInline] = useState(() => text.trim().length < 600);
   const [folded, setFolded] = useState(false);
   const readMins = readTimeMinutes(text);
 

@@ -53,6 +53,7 @@ test('the Courses page lists each course with what is still to do, and tapping o
   await expect(detail.getByRole('region', { name: 'Deadlines' })).not.toContainText('Contracts essay');
   await expect(detail.getByRole('region', { name: 'Classes' })).toContainText('Tuesday 10:00 - 11:30');
   await expect(detail.getByRole('region', { name: 'Notes' })).toContainText('Big-O cheat sheet');
+  await detail.getByRole('button', { name: /^Grades/ }).click();
   await expect(detail.getByRole('region', { name: 'Grades' }).getByLabel('Marks for Midterm, out of 40')).toHaveValue('32');
   await detail.getByRole('button', { name: 'All courses' }).click();
   await expect(page.getByTestId('course-list')).toBeVisible();

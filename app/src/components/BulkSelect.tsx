@@ -55,17 +55,9 @@ export const SelectionBar: React.FC<{ count: number; total: number; onSelectAll:
       aria-label="Selection"
       className="flex flex-wrap items-center gap-2 rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-surface-light dark:bg-surface-dark px-3 py-2 shadow-2xs"
     >
-      <label className="inline-flex items-center gap-2 min-h-[44px] pr-2 mr-auto cursor-pointer text-sm text-zinc-700 dark:text-zinc-300 tabular-nums">
-        <input
-          type="checkbox"
-          aria-label={allSelected ? 'Deselect all' : 'Select all'}
-          checked={allSelected}
-          onChange={toggleAll}
-          disabled={total === 0}
-          className="h-4 w-4 rounded border-zinc-400 dark:border-zinc-500 text-blue-600 cursor-pointer"
-        />
-        <span role="status">{count} of {total} selected</span>
-      </label>
+      <span role="status" className="text-sm text-zinc-700 dark:text-zinc-300 tabular-nums mr-auto">
+        {count} of {total} selected
+      </span>
       <button
         type="button"
         onClick={toggleAll}
