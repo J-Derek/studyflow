@@ -48,7 +48,7 @@ for (const [label, width, height] of [['desktop', 1280, 800], ['phone', 375, 800
     expect(axe.violations).toEqual([]);
 
     // a real PDF is kept and listed
-    await note.locator('input[type=file][aria-label="Choose PDF files"]').setInputFiles({ name: 'week3-slides.pdf', mimeType: 'application/pdf', buffer: PDF });
+    await note.locator('input[type=file][aria-label^="Attach file"]').setInputFiles({ name: 'week3-slides.pdf', mimeType: 'application/pdf', buffer: PDF });
     await expect(note.getByTitle('Open week3-slides.pdf')).toBeVisible();
 
     // still there after a reload (it is stored on the device)

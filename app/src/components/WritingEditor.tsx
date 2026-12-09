@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { FormatButtons } from './FormatToolbar';
 import { ExportButtons } from './ExportButtons';
@@ -64,28 +64,34 @@ export const WritingEditor: React.FC<WritingEditorProps> = ({
 }) => {
   const [mobileTab, setMobileTab] = useState<'write' | 'preview'>('write');
   const applyFormat = useFormatting(textRef, text, onChange);
+  const onChangeRef = useRef(onChange);
+  onChangeRef.current = onChange;
 
-  const applyEnterContinuation = (e: { preventDefault: () => void; currentTarget: HTMLTextAreaElement }): boolean => {
-    const el = e.currentTarget;
+  const applyEnterContinuation = (e: { preventDefault: () => void }, el: HTMLTextAreaElement): boolean => {
     const out = continueListOnEnter(el.value, el.selectionStart, el.selectionEnd);
     if (!out) return false;
     e.preventDefault();
-    flushSync(() => onChange(out.text));
+    flushSync(() => onChangeRef.current(out.text));
     el.setSelectionRange(out.start, out.end);
     return true;
   };
 
-  // Android Chrome / Gboard often sends key="Unidentified" (keyCode 229) on keydown, so beforeinput catches soft Enter reliably.
-  const handleBeforeInput = (e: React.InputEvent<HTMLTextAreaElement>) => {
-    const inputType = (e.nativeEvent as InputEvent).inputType;
-    if (inputType === 'insertLineBreak' || inputType === 'insertParagraph') {
-      applyEnterContinuation(e);
-    }
-  };
+  // Android Chrome / Gboard often sends key="Unidentified" (keyCode 229) on keydown, so a native beforeinput listener catches soft Enter reliably.
+  useEffect(() => {
+    const el = textRef.current;
+    if (!el) return;
+    const onBeforeInput = (e: InputEvent) => {
+      if (e.inputType === 'insertLineBreak' || e.inputType === 'insertParagraph') {
+        applyEnterContinuation(e, el);
+      }
+    };
+    el.addEventListener('beforeinput', onBeforeInput);
+    return () => el.removeEventListener('beforeinput', onBeforeInput);
+  }, [textRef]);
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === 'Enter' && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && !e.nativeEvent.isComposing) {
-      applyEnterContinuation(e);
+      applyEnterContinuation(e, e.currentTarget);
     }
   };
 
@@ -127,7 +133,6 @@ export const WritingEditor: React.FC<WritingEditorProps> = ({
             ref={textRef}
             value={text}
             onChange={(e) => onChange(e.target.value)}
-            onBeforeInput={handleBeforeInput}
             onKeyDown={handleKeyDown}
             maxLength={maxLength}
             spellCheck
