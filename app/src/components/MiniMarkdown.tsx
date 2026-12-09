@@ -1,5 +1,5 @@
 import React from 'react';
-import { parseMarkdown, type Block, type ParseOptions, type Span } from '../utils/miniMarkdown';
+import { parseMarkdown, spansText, type Block, type ParseOptions, type Span } from '../utils/miniMarkdown';
 import { getTabFromPath, useStudyFlowStore, type NavigationTab, type LegalTab } from '../store/studyFlowStore';
 
 function Spans({ spans }: { spans: Span[] }): React.ReactElement {
@@ -43,16 +43,22 @@ const HEADING = {
 
 function BlockView({
   block,
+  headingId,
   checkOffset = 0,
   onToggleCheck
 }: {
   block: Block;
+  headingId?: string;
   checkOffset?: number;
   onToggleCheck?: (index: number) => void;
 }): React.ReactElement {
   if (block.kind === 'heading') {
     const Tag = `h${block.level}` as 'h1' | 'h2' | 'h3';
-    return <Tag className={HEADING[block.level]}><Spans spans={block.spans} /></Tag>;
+    return (
+      <Tag id={headingId} className={`${HEADING[block.level]} scroll-mt-16`}>
+        <Spans spans={block.spans} />
+      </Tag>
+    );
   }
   if (block.kind === 'paragraph') {
     return <p className="text-sm leading-relaxed text-zinc-700 dark:text-zinc-300 whitespace-pre-line [overflow-wrap:anywhere]"><Spans spans={block.spans} /></p>;
@@ -104,19 +110,31 @@ function BlockView({
 }
 
 /** Draws text written in the small Markdown subset (see utils/miniMarkdown). Nothing here is HTML from the text. */
-export const MiniMarkdown: React.FC<{ text: string; format?: ParseOptions; onToggleCheck?: (index: number) => void }> = ({
+export const MiniMarkdown: React.FC<{
+  text: string;
+  format?: ParseOptions;
+  headingIds?: string[];
+  onToggleCheck?: (index: number) => void;
+}> = ({
   text,
   format,
+  headingIds,
   onToggleCheck
 }) => {
   const blocks = React.useMemo(() => parseMarkdown(text, format), [text, format]);
   let checkOffset = 0;
+  let headingIndex = 0;
   return (
     <div className="space-y-3">
       {blocks.map((b, i) => {
         const offset = checkOffset;
         if (b.kind === 'checklist') checkOffset += b.items.length;
-        return <BlockView key={i} block={b} checkOffset={offset} onToggleCheck={onToggleCheck} />;
+        let headingId: string | undefined;
+        if (b.kind === 'heading' && spansText(b.spans).trim()) {
+          headingId = headingIds?.[headingIndex];
+          headingIndex += 1;
+        }
+        return <BlockView key={i} block={b} headingId={headingId} checkOffset={offset} onToggleCheck={onToggleCheck} />;
       })}
     </div>
   );

@@ -63,3 +63,32 @@ for (const [label, width, height] of [['desktop', 1280, 800], ['phone', 375, 800
     await context.close();
   });
 }
+
+test('long note reader shows read time, Contents jump list, and Top button', async ({ page }) => {
+  await ready(page);
+  const filler = Array.from({ length: 40 }, (_, i) => `Paragraph ${i + 1}: offer and acceptance principles.`).join('\n\n');
+  await page.evaluate(
+    (longText) =>
+      (window as unknown as { __store: { getState: () => S } }).__store.getState().addNote({
+        title: 'Long contract outline',
+        body: `# Part one\n\n${longText}\n\n## Part two\n\n${longText}`,
+        course: 'LAW 101',
+        pinned: false
+      }),
+    filler
+  );
+
+  await page.getByRole('button', { name: /Long contract outline/ }).first().click();
+  const note = page.getByRole('dialog', { name: 'Long contract outline' });
+  await expect(note.getByText(/min read/)).toBeVisible();
+
+  const contents = note.getByTestId('note-contents');
+  await expect(contents).toBeVisible();
+  await contents.locator('summary').click();
+  await contents.getByRole('button', { name: 'Part two' }).click();
+
+  const topBtn = note.getByRole('button', { name: 'Top', exact: true });
+  await expect(topBtn).toBeVisible();
+  await topBtn.click();
+  await expect.poll(() => note.evaluate((el) => el.scrollTop)).toBeLessThan(10);
+});
