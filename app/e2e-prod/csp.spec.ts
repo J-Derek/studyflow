@@ -84,7 +84,7 @@ test('the production build runs with the policy enforced: theme script, boot, no
   await page.goto(`${base}/notes`);
   await page.waitForFunction(() => !!(window as unknown as Partial<W>).__store?.getState().userId);
   await page.getByRole('button', { name: /CSP note/ }).first().click();
-  await page.locator('input[type=file][aria-label="Choose PDF files"]').setInputFiles({ name: 'slides.pdf', mimeType: 'application/pdf', buffer: PDF });
+  await page.locator('input[type=file][aria-label^="Attach file"]').setInputFiles({ name: 'slides.pdf', mimeType: 'application/pdf', buffer: PDF });
   await expect(page.getByTitle('Open slides.pdf')).toBeVisible({ timeout: 15_000 });
   // The test browser has no PDF viewer, so a blob: PDF opened in a new tab is downloaded instead of shown (real Chrome shows it).
   // Either way the file must arrive intact, which is what this checks; a CSP block would stop it.
