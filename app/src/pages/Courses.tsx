@@ -23,6 +23,20 @@ import { SelectCheck, SelectionBar, SelectToggle } from '../components/BulkSelec
 /** Deleting a course never deletes its work or notes: they keep their course text and show under Other. */
 const KEEPS_ITEMS = 'Its grades go with it. Its work, classes and notes stay, under Other.';
 
+function deleteCourseBody(summary?: CourseSummary): string {
+  if (!summary) return KEEPS_ITEMS;
+  const deadlines = summary.pending.length + summary.done.length;
+  const parts = [
+    deadlines > 0 ? plural(deadlines, 'deadline') : '',
+    summary.classes.length > 0 ? plural(summary.classes.length, 'class', 'classes') : '',
+    summary.notes.length > 0 ? plural(summary.notes.length, 'note') : ''
+  ].filter(Boolean);
+  if (parts.length === 0) return KEEPS_ITEMS;
+  const list = parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`;
+  const total = deadlines + summary.classes.length + summary.notes.length;
+  return `Its grades go with it. ${list} ${total === 1 ? 'stays' : 'stay'} under Other.`;
+}
+
 // Files are kept by the files Worker; without it (or before it is set up) there is nothing to show.
 const FILES_ON = !!(import.meta.env.VITE_FILES_API_URL as string | undefined);
 const DAY = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -77,7 +91,7 @@ const Section: React.FC<{ title: string; icon: LucideIcon; count?: number; actio
 );
 
 /** The rare course actions sit behind one button (Delete today; grading is edited under Grades), so the page stays calm. */
-const CourseMenu: React.FC<{ course: CourseGrade; onDeleted: () => void }> = ({ course, onDeleted }) => {
+const CourseMenu: React.FC<{ course: CourseGrade; summary?: CourseSummary; onDeleted: () => void }> = ({ course, summary, onDeleted }) => {
   const deleteCourseGrade = useStudyFlowStore((s) => s.deleteCourseGrade);
   const [open, setOpen] = useState(false);
   const [sharing, setSharing] = useState(false);
@@ -120,7 +134,7 @@ const CourseMenu: React.FC<{ course: CourseGrade; onDeleted: () => void }> = ({ 
             aria-label={`Delete course ${course.courseCode}`}
             onClick={async () => {
               setOpen(false); // closed whatever the answer, so the next tap on the options button always opens it
-              if (await confirmAction({ title: `Delete ${course.courseCode}?`, body: KEEPS_ITEMS, confirmLabel: 'Delete course' })) {
+              if (await confirmAction({ title: `Delete ${course.courseCode}?`, body: deleteCourseBody(summary), confirmLabel: 'Delete course' })) {
                 deleteCourseGrade(course.id);
                 onDeleted();
               }
@@ -185,7 +199,7 @@ const CourseDetail: React.FC<{ course: CourseGrade; onBack: () => void }> = ({ c
         >
           <ArrowLeft className="h-4 w-4" aria-hidden="true" /> All courses
         </button>
-        <CourseMenu course={course} onDeleted={onBack} />
+        <CourseMenu course={course} summary={summary} onDeleted={onBack} />
       </div>
 
       <div className={`${SURFACE} p-4 flex items-start justify-between gap-4`}>
