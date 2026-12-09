@@ -2,6 +2,10 @@
 
 Add an entry at every handoff. Record only what you verified.
 
+## 2026-12-09, Antigravity: Shared docs synced after #132 and #133 (`docs/sync-after-133`)
+- Merged PR #132 (`feat/wysiwyg-editor` -> `main` `3e233cc`) and PR #133 (`fix/ux-polish-exports-folding` -> `main` `879b49c`), both with full CI green.
+- Updated `TASKS.md`, `PROJECT_CONTEXT.md`, and `CHANGELOG_AI.md` to reflect merged state (`87` Vitest files / `585` tests, Tiptap WYSIWYG, real PDF export, foldable course sections, `+ Add class`, compact assignment cards, GPA coverage note, left-aligned Settings).
+
 ## 2026-12-09, Antigravity: UX, folding, GPA coverage, and real PDF export (`fix/ux-polish-exports-folding`)
 - Branch `fix/ux-polish-exports-folding` from `origin/main` `c839690` (merged `origin/main` `3e233cc` after `#132` merged).
 - Added zero-dependency multi-page PDF 1.4 generator `app/src/lib/exportPdf.ts` (+ `exportPdf.test.ts`) and wired `ExportButtons.tsx` PDF action to download a real `.pdf` document (while keeping `#print-root` intact for browser print).
