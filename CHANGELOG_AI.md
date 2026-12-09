@@ -2,6 +2,16 @@
 
 Add an entry at every handoff. Record only what you verified.
 
+## 2026-12-09, Antigravity: UX, folding, GPA coverage, and real PDF export (`fix/ux-polish-exports-folding`)
+- Branch `fix/ux-polish-exports-folding` from `origin/main` `c839690` (merged `origin/main` `3e233cc` after `#132` merged).
+- Added zero-dependency multi-page PDF 1.4 generator `app/src/lib/exportPdf.ts` (+ `exportPdf.test.ts`) and wired `ExportButtons.tsx` PDF action to download a real `.pdf` document (while keeping `#print-root` intact for browser print).
+- Updated `app/src/pages/Courses.tsx`: made every `Section` (`Grades`, `Notes`, `Deadlines`, `Classes`, `Files`) foldable anytime; added inline `+ Add class` form under `Classes`; wired `popstate` hardware-Back support for `CourseDetail`.
+- Updated `app/src/pages/Assignments.tsx`: compacted note previews to 1 line and removed empty `Add notes` row from list cards; updated `app/e2e/today-edit.spec.ts` to open notes via the `More actions` menu.
+- Updated `app/src/pages/Grades.tsx` (`GpaStrip`): added `"Based on X of Y courses with graded work"` coverage note when unadded or ungraded courses exist.
+- Updated `app/src/pages/Settings.tsx`: left-aligned `max-w-3xl` container instead of narrow centered `max-w-xl mx-auto`.
+- Checks: `npx tsc -b` (0 errors), `npm test` (86 files / 582 tests passed), `npm run lint` (0 errors) in `app/`; full Playwright e2e runs in CI.
+- Next: CI on PR #133; Claude reviews & merges when green.
+
 ## 2026-12-09, Antigravity: Single-pane WYSIWYG editor (`feat/wysiwyg-editor`)
 - Branch `feat/wysiwyg-editor` from `main` `c839690` (after `#131` merged).
 - Installed `@tiptap/react`, `@tiptap/pm`, `@tiptap/starter-kit`, `@tiptap/extension-task-list`, `@tiptap/extension-task-item`.

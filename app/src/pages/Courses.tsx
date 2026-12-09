@@ -68,7 +68,7 @@ const Standing: React.FC<{ text: string }> = ({ text }) => (
   <span className="shrink-0 px-2 py-0.5 rounded-md text-xs tabular-nums font-semibold bg-zinc-100 dark:bg-zinc-800 text-zinc-800 dark:text-zinc-200">{text}</span>
 );
 
-/** One part of a course: open when it has active items, or tucked closed when empty/unused. */
+/** One part of a course: foldable anytime, starting open when it has active items or collapsed when empty/unused. */
 const Section: React.FC<{
   title: string;
   icon: LucideIcon;
@@ -76,40 +76,34 @@ const Section: React.FC<{
   action?: React.ReactNode;
   empty: string | false;
   defaultOpen?: boolean;
+  forceOpen?: boolean;
   children?: React.ReactNode;
-}> = ({ title, icon: Icon, count, action, empty, defaultOpen = true, children }) => (
-  <section aria-label={title} className={`${SURFACE} px-4 ${defaultOpen ? 'pb-4' : ''}`}>
-    {defaultOpen ? (
-      <>
-        <div className="flex items-center justify-between gap-2 min-h-[56px]">
-          <h3 className="flex items-center gap-2 text-sm font-semibold text-zinc-900 dark:text-zinc-100">
-            <Icon className={`h-4 w-4 shrink-0 ${MUTED}`} aria-hidden="true" />
-            {title}
-            {count !== undefined && count > 0 && <span className={`font-normal tabular-nums ${MUTED}`}>{count}</span>}
-          </h3>
-          {action}
-        </div>
-        {empty ? <p className={`text-sm ${MUTED}`}>{empty}</p> : children}
-      </>
-    ) : (
-      <details className="group">
-        <summary className="flex items-center justify-between gap-2 min-h-[56px] cursor-pointer list-none [&::-webkit-details-marker]:hidden">
-          <h3 className="flex items-center gap-2 text-sm font-semibold text-zinc-900 dark:text-zinc-100">
-            <Icon className={`h-4 w-4 shrink-0 ${MUTED}`} aria-hidden="true" />
-            {title}
-            {count !== undefined && count > 0 && <span className={`font-normal tabular-nums ${MUTED}`}>{count}</span>}
-            {empty && <span className={`font-normal text-xs ${MUTED}`}>· {empty}</span>}
-          </h3>
-          <ChevronRight className={`h-4 w-4 shrink-0 ${MUTED} transition-transform group-open:rotate-90`} aria-hidden="true" />
-        </summary>
-        <div className="pb-4 space-y-3">
-          {action && <div>{action}</div>}
-          {!empty && children}
-        </div>
-      </details>
-    )}
-  </section>
-);
+}> = ({ title, icon: Icon, count, action, empty, defaultOpen = true, forceOpen, children }) => {
+  const [open, setOpen] = useState(defaultOpen);
+  useEffect(() => {
+    if (forceOpen) setOpen(true);
+  }, [forceOpen]);
+  return (
+    <section aria-label={title} className={`${SURFACE} px-4 ${open ? 'pb-4' : ''}`}>
+      <div className="flex items-center justify-between gap-2 min-h-[56px]">
+        <button
+          type="button"
+          aria-expanded={open}
+          onClick={() => setOpen((o) => !o)}
+          className="flex-1 min-w-0 min-h-[44px] flex items-center gap-2 text-left cursor-pointer"
+        >
+          <Icon className={`h-4 w-4 shrink-0 ${MUTED}`} aria-hidden="true" />
+          <span className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">{title}</span>
+          {count !== undefined && count > 0 && <span className={`text-sm font-normal tabular-nums ${MUTED}`}>{count}</span>}
+          {!open && empty && <span className={`font-normal text-xs truncate ${MUTED}`}>· {empty}</span>}
+          <ChevronRight className={`ml-auto h-4 w-4 shrink-0 ${MUTED} motion-safe:transition-transform ${open ? 'rotate-90' : ''}`} aria-hidden="true" />
+        </button>
+        {action && <div className="shrink-0">{action}</div>}
+      </div>
+      {open && (empty ? <p className={`text-sm ${MUTED}`}>{empty}</p> : children)}
+    </section>
+  );
+};
 
 /** The rare course actions sit behind one button (Delete today; grading is edited under Grades), so the page stays calm. */
 const CourseMenu: React.FC<{ course: CourseGrade; summary?: CourseSummary; onDeleted: () => void }> = ({ course, summary, onDeleted }) => {
@@ -198,9 +192,14 @@ const NoteFiles: React.FC<{ note: Note }> = ({ note }) => {
 /** One course on one screen: its standing at the top, then deadlines, notes, grades and classes, each with one action. Reading, writing, attaching and checking work all happen here. */
 const CourseDetail: React.FC<{ course: CourseGrade; onBack: () => void }> = ({ course, onBack }) => {
   const summary = useSummaries([course]).get(course.id)!;
-  const { notes, addNote, updateNote, deleteNote } = useStudyFlowStore();
+  const { notes, addNote, updateNote, deleteNote, addSession } = useStudyFlowStore();
   const scale = useStudyFlowStore((s) => s.user.gradingScale) ?? 'us4';
   const [adding, setAdding] = useState(false);
+  const [addingClass, setAddingClass] = useState(false);
+  const [classDay, setClassDay] = useState(1);
+  const [classStart, setClassStart] = useState('09:00');
+  const [classEnd, setClassEnd] = useState('11:00');
+  const [classType, setClassType] = useState<'lecture' | 'lab' | 'study'>('lecture');
   // null: closed. { id: null }: new note for this course. { id }: that note; read: opened straight in the reader.
   const [noteOpen, setNoteOpen] = useState<{ id: string | null; read?: boolean } | null>(null);
   // Start reading opens the pinned note first, then the one edited last.
@@ -297,7 +296,95 @@ const CourseDetail: React.FC<{ course: CourseGrade; onBack: () => void }> = ({ c
       </Section>
     ),
     classes: (
-      <Section key="classes" title="Classes" icon={Clock} count={summary.classes.length} defaultOpen={plan.open.classes} empty={summary.classes.length === 0 && 'None in the timetable.'}>
+      <Section
+        key="classes"
+        title="Classes"
+        icon={Clock}
+        count={summary.classes.length}
+        defaultOpen={plan.open.classes}
+        forceOpen={addingClass}
+        empty={summary.classes.length === 0 && !addingClass && 'None in the timetable.'}
+        action={
+          <button
+            type="button"
+            onClick={() => setAddingClass((v) => !v)}
+            aria-label="Add class time for this course"
+            className={SECONDARY_BUTTON}
+          >
+            <Plus className="h-3.5 w-3.5" aria-hidden="true" /> Add class
+          </button>
+        }
+      >
+        {addingClass && (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              addSession({
+                title: course.courseName ? `${course.courseCode} — ${course.courseName}` : course.courseCode,
+                course: course.courseCode,
+                dayOfWeek: classDay,
+                startTime: classStart,
+                endTime: classEnd,
+                type: classType
+              });
+              setAddingClass(false);
+            }}
+            className="mb-3 flex flex-wrap items-end gap-2 rounded-lg border border-zinc-200/80 dark:border-zinc-800/80 p-3"
+          >
+            <label className="text-xs text-zinc-600 dark:text-zinc-400">
+              Day
+              <select
+                value={classDay}
+                onChange={(e) => setClassDay(Number(e.target.value))}
+                className="mt-1 block min-h-[40px] rounded-md border border-zinc-300 dark:border-zinc-700 bg-transparent px-2 text-sm text-zinc-900 dark:text-zinc-100"
+              >
+                {DAY.map((d, i) => (
+                  <option key={d} value={i}>
+                    {d}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="text-xs text-zinc-600 dark:text-zinc-400">
+              Start
+              <input
+                type="time"
+                value={classStart}
+                onChange={(e) => setClassStart(e.target.value)}
+                required
+                className="mt-1 block min-h-[40px] rounded-md border border-zinc-300 dark:border-zinc-700 bg-transparent px-2 text-sm text-zinc-900 dark:text-zinc-100"
+              />
+            </label>
+            <label className="text-xs text-zinc-600 dark:text-zinc-400">
+              End
+              <input
+                type="time"
+                value={classEnd}
+                onChange={(e) => setClassEnd(e.target.value)}
+                required
+                className="mt-1 block min-h-[40px] rounded-md border border-zinc-300 dark:border-zinc-700 bg-transparent px-2 text-sm text-zinc-900 dark:text-zinc-100"
+              />
+            </label>
+            <label className="text-xs text-zinc-600 dark:text-zinc-400">
+              Type
+              <select
+                value={classType}
+                onChange={(e) => setClassType(e.target.value as 'lecture' | 'lab' | 'study')}
+                className="mt-1 block min-h-[40px] rounded-md border border-zinc-300 dark:border-zinc-700 bg-transparent px-2 text-sm text-zinc-900 dark:text-zinc-100"
+              >
+                <option value="lecture">Lecture</option>
+                <option value="lab">Lab</option>
+                <option value="study">Study</option>
+              </select>
+            </label>
+            <button
+              type="submit"
+              className="min-h-[40px] px-3 rounded-lg bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 text-sm font-medium cursor-pointer"
+            >
+              Save
+            </button>
+          </form>
+        )}
         <ul className="space-y-1">
           {summary.classes.map((s) => (
             <li key={s.id} className="flex flex-wrap items-center gap-x-2 min-h-[32px] text-sm text-zinc-800 dark:text-zinc-200">
@@ -399,6 +486,13 @@ export const CoursesPage: React.FC = () => {
   const [selected, setSelected] = useState<Set<string> | null>(null);
   const scale = useStudyFlowStore((s) => s.user.gradingScale) ?? 'us4';
   const [openId, setOpenId] = useState<string | null>(null);
+  useEffect(() => {
+    if (!openId) return;
+    window.history.pushState({ courseId: openId }, '');
+    const onPop = () => setOpenId(null);
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, [openId]);
   const [adding, setAdding] = useState(false);
   const isPhone = useIsPhone();
   const [chosenView, setChosenView] = useState<CoursesView | null>(readCoursesView);
