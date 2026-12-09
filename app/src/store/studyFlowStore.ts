@@ -929,6 +929,7 @@ export const useStudyFlowStore = create<StudyFlowState>()(
           ...session,
           title: clampText(session.title, LIMITS.blockTitle),
           course: clampText(session.course, LIMITS.blockCourse),
+          ...(session.location !== undefined ? { location: clampText(session.location, LIMITS.blockLocation) || undefined } : {}),
           id: `s-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
         };
         set((state) => ({
@@ -949,6 +950,7 @@ export const useStudyFlowStore = create<StudyFlowState>()(
         const updated: StudySession = { ...current, ...updates, id };
         if (updates.title !== undefined) updated.title = clampText(updates.title, LIMITS.blockTitle);
         if (updates.course !== undefined) updated.course = clampText(updates.course, LIMITS.blockCourse);
+        if (updates.location !== undefined) updated.location = clampText(updates.location, LIMITS.blockLocation) || undefined;
         set((state) => ({ sessions: state.sessions.map((s) => (s.id === id ? updated : s)) }));
         const uid = get().userId;
         if (uid) {

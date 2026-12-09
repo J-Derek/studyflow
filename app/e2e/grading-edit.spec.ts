@@ -17,6 +17,7 @@ test('a student can change assessment names and weights, add and remove them', a
   );
 
   await page.locator('[data-course="LAW 101"]').click();
+  await page.getByRole('button', { name: /^Grades/ }).click();
   // a score entered first must survive the edit
   await page.getByLabel('Marks for Midterm exam, out of 30').fill('24');
 
@@ -49,6 +50,7 @@ test('a student can change assessment names and weights, add and remove them', a
   // and it is still there after a reload
   await page.reload();
   await page.locator('[data-course="LAW 101"]').click();
+  await page.getByRole('button', { name: /^Grades/ }).click();
   await expect(page.getByLabel('Marks for CAT 1, out of 15')).toHaveValue('12');
   await expect(page.getByLabel('Marks for Practical, out of 30')).toBeVisible();
 });
@@ -63,6 +65,7 @@ test('cancelling the edit changes nothing', async ({ page }) => {
     })
   );
   await page.locator('[data-course="MTH 201"]').click();
+  await page.getByRole('button', { name: /^Grades/ }).click();
   await page.getByRole('button', { name: 'Edit grading' }).click();
   await page.getByLabel('Name of assessment 1').fill('Something else');
   // the last assessment cannot be removed
@@ -84,6 +87,7 @@ test('removing a scored assessment asks first, and all-zero weights cannot be sa
     })
   );
   await page.locator('[data-course="CHE 110"]').click();
+  await page.getByRole('button', { name: /^Grades/ }).click();
   await page.getByRole('button', { name: 'Edit grading' }).click();
   await expect(page.getByText('Your score: 31.2 / 40')).toBeVisible();
 

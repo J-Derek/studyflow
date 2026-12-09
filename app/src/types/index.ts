@@ -67,6 +67,10 @@ export interface StudySession {
    * saved before this existed have no date and stay weekly until edited.
    */
   date?: string;
+  /** Physical room/venue or online meeting; omitted behaves as 'physical'. */
+  mode?: 'physical' | 'online';
+  /** Room/venue name when physical, or meeting link/platform when online. */
+  location?: string;
   /** Set when this belongs to a past semester/term (its period id). Missing means current. */
   archivedPeriod?: string;
   color?: string;

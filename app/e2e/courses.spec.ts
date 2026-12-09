@@ -162,6 +162,7 @@ test('with three courses, each code appears once on the list, and a score entere
 
   await expect(page.locator('[data-course="PHY 101"]')).not.toContainText('%');
   await page.locator('[data-course="PHY 101"]').click();
+  await page.getByRole('button', { name: /^Grades/ }).click();
   await page.getByLabel('Marks for Midterm, out of 50').fill('45');
   await page.getByRole('button', { name: 'All courses' }).click();
   await expect(page.locator('[data-course="PHY 101"]')).toContainText('90.0%');

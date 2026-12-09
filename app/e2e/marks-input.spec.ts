@@ -15,6 +15,7 @@ async function openCourse(page: Page, courseCode: string, assessments: unknown[]
     [courseCode, assessments] as const
   );
   await page.locator(`[data-course="${courseCode}"]`).click();
+  await page.getByRole('button', { name: /^Grades/ }).click();
 }
 
 test('a saved percentage shows as marks out of the weight, with the percentage beside it', async ({ page }) => {

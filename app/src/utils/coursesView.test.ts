@@ -39,7 +39,7 @@ describe('courseSectionPlan', () => {
       classesCount: 2
     });
     expect(plan.order).toEqual(['classes', 'deadlines', 'notes', 'files', 'grades']);
-    expect(plan.open).toEqual({ classes: true, deadlines: true, notes: true, files: true, grades: true });
+    expect(plan.open).toEqual({ classes: true, deadlines: true, notes: true, files: true, grades: false });
   });
 
   it('puts Notes first and collapses empty/unused sections when nothing is due', () => {

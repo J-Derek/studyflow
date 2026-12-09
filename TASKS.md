@@ -1,9 +1,10 @@
 # TASKS.md: single list of active, pending and done work
 
-Update this at every handoff (see `AGENTS.md`). Last updated: 2026-12-09 by Antigravity, `fix/ux-polish-exports-folding`. Nothing here is verified beyond what each line says.
+Update this at every handoff (see `AGENTS.md`). Last updated: 2026-12-10 by Antigravity, `feat/ux-10x-notes-layout-classes`. Nothing here is verified beyond what each line says.
 
 ## NEXT STEPS (for the next agent)
-Claude: review and squash-merge PR #133 (`fix/ux-polish-exports-folding`) once CI is green. Then Derek tests on phone, turns on App Check Enforce when verified traffic is ready, and decides when to start Kai (AI) v2.
+1. Derek deploys `firestore.rules` BEFORE merging PR (`.\app\node_modules\.bin\firebase.cmd deploy --only firestore:rules --project studyflow-app-8f038`) because `isValidSession` now allows optional `mode` (`physical`/`online`) and `location`.
+2. Merge `feat/ux-10x-notes-layout-classes` once CI is green, then Derek tests on phone & desktop and decides when to start Kai (AI) v2.
 
 ## Active plan (UX and logic, written by Antigravity, reviewed by Claude)
 One PR at a time, each branched from the new `main`:
@@ -14,7 +15,8 @@ One PR at a time, each branched from the new `main`:
 5. DONE #130: added `courseSectionPlan` (`coursesView.ts` + tests) and collapsible `Section` in `Courses.tsx` (today's classes first + `Today` badge, Notes first when nothing due, empty sections collapsed).
 6. DONE #131: Derek picked Option 2 (warm off-white tile `#FAF9F6`, three ascending indigo bars `#1E1B4B`, emerald accent dot `#059669`); updated `BrandMark.tsx`, `favicon.svg`, `icons.svg`, `favicon-32.png`, `favicon-48.png`, `favicon.ico`, `app/public/icons/*`, and `brand-and-copy.spec.ts`.
 7. DONE #132: replaced `<textarea>` + split Preview in `WritingEditor.tsx` with a single-pane full-width Tiptap WYSIWYG editor (`wysiwygMarkdown.ts` bridge keeps `miniMarkdown` storage/exports/sharing unchanged).
-8. IN REVIEW PR #133 `fix/ux-polish-exports-folding`: real downloadable PDF export (`exportPdf.ts`), foldable `Section` on all Course sections including `Grades`, `+ Add class` inline form, `popstate` hardware Back on `CourseDetail`, compact Assignment cards, `GpaStrip` graded-unit coverage note, left-aligned `Settings`.
+8. DONE #133: real downloadable PDF export (`exportPdf.ts`), foldable `Section` on all Course sections including `Grades`, `+ Add class` inline form, `popstate` hardware Back on `CourseDetail`, compact Assignment cards, `GpaStrip` graded-unit coverage note, left-aligned `Settings`.
+9. IN REVIEW `feat/ux-10x-notes-layout-classes`: fluid full-width workspace layout + `Full width` Note toggle, 10/10 `NoteDialog` (sticky formatting toolbar, top `Files` pill, inline course pill, `popstate` Back), bounded/foldable `AssignmentDetail` notes, `Select all` / `Clear all` toggle + Timetable bulk select, `Grades` folded by default with header standing, `Physical`/`Online` classes + `Join` link (`firestore.rules` updated), removed redundant `Write the first note` CTA, shared page `← Back to StudyFlow` nav + `formatPercent` fix (`76.7%`).
 
 ## Waiting on Derek
 - Turn on App Check **Enforce** for Cloud Firestore once Firebase shows mostly verified traffic (it was 14% right after launch).

@@ -22,6 +22,7 @@ import { KindBadge } from '../components/KindBadge';
 import { BusyWeekNotice } from '../components/BusyWeekNotice';
 import { WritingSpace } from '../components/WritingSpace';
 import { celebrate } from '../components/CelebrateBurst';
+import { safeHref } from '../utils/miniMarkdown';
 import { kindOf } from '../utils/kinds';
 import { classesOn, selectPendingDeadlines } from '../utils/calendarMonth';
 import { localDateISO } from '../utils/limits';
@@ -408,6 +409,14 @@ export const Dashboard: React.FC<DashboardProps> = ({
                         {session.course}
                       </span>
                       <span className="text-xs capitalize text-zinc-600 dark:text-zinc-400 tabular-nums">{session.type}</span>
+                      {session.mode === 'online' && <span className="px-1.5 py-0.5 rounded text-[11px] font-medium bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300">Online</span>}
+                      {session.mode === 'online' && session.location && safeHref(session.location) ? (
+                        <a href={safeHref(session.location)!} target="_blank" rel="noopener noreferrer" className="text-xs font-medium text-blue-600 dark:text-blue-400 underline underline-offset-2">
+                          Join
+                        </a>
+                      ) : session.location ? (
+                        <span className="text-xs text-zinc-600 dark:text-zinc-400 truncate">{session.location}</span>
+                      ) : null}
                       {isNow && <span className="text-xs font-medium text-emerald-800 dark:text-emerald-300">Now</span>}
                     </div>
                     <h3 className="text-xs font-medium text-zinc-900 dark:text-zinc-100 truncate">{session.title}</h3>

@@ -135,6 +135,8 @@ function isValidSession(item: unknown): item is StudySession {
   if (typeof s.endTime !== 'string' || !TIME_RE.test(s.endTime)) return false;
   if (!['lecture', 'lab', 'study', 'review', 'exam'].includes(s.type as string)) return false;
   if (s.date !== undefined && (typeof s.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(s.date))) return false;
+  if (s.mode !== undefined && s.mode !== 'physical' && s.mode !== 'online') return false;
+  if (s.location !== undefined && (typeof s.location !== 'string' || s.location.length > 300)) return false;
 
   return true;
 }

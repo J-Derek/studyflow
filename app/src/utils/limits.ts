@@ -11,6 +11,7 @@ export const LIMITS = {
   subtasksPerAssignment: 100,
   blockTitle: 200,
   blockCourse: 200,
+  blockLocation: 300,
   courseCode: 50,
   courseName: 200,
   assessmentName: 60,
