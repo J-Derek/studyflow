@@ -15,7 +15,7 @@ StudyFlow is a calm, phone-first study planner for Kenyan university students (a
 
 ## Working rules
 1. One branch and one PR per task, from the latest `origin/main`. Never push to `main`.
-2. Merge only when every GitHub check is green, pinned to the head commit: `gh pr merge N --squash --match-head-commit <sha>`. Derek has approved merge-when-green; ask if unsure.
+2. You may push your own task branch and open a PR. Merging is done only by the agent Derek names (today Claude), only when every GitHub check is green, pinned to the head commit: `gh pr merge N --squash --match-head-commit <sha>`. Antigravity does not merge. Never force-push, delete branches, or discard changes you did not make, without Derek's say-so.
 3. Keep PRs small. After a squash merge, branch the next PR from the new `main`.
 4. Smallest complete change: reuse existing components and helpers, add nothing nobody asked for, add one test for new logic, update every spec you break (keep what the spec checks; fix the page, not the test).
 5. Never stage or commit `scripts/`, `promo-video/`, `.wrangler/`, or local notes files such as `ANTIGRAVITY-BRIEF.md`, `HANDOFF-NEXT.md`, `KILO-CLINE-TASKS.md`.
@@ -51,10 +51,36 @@ Known flaky e2e: `signed-in-reload:101`, `profile-sync:50`, `one-off-and-semeste
 - Headless Chromium downloads blob PDFs instead of rendering them; tests use the download event.
 - Network errors (`ENOTFOUND`, `TLS handshake timeout`) are not CI failures: retry.
 
-## Handoff protocol (do this whenever you stop, finish or are interrupted)
-1. Update `TASKS.md`: current task, done, not done, and the **exact next action**.
-2. Add an entry to `CHANGELOG_AI.md`: agent, date, branch, latest commit, files changed, checks run and their real results, errors, decisions.
-3. Append any technical decision to `decisions.md` with the reason.
-4. Commit these doc updates on your task branch (they ride in your PR), or in a small docs PR.
-5. Never write that something works or was tested unless you ran it. Write "not verified" instead.
-6. Tell Derek in 2 or 3 lines what changed and what is next.
+## Project memory is mandatory (every task, however small)
+The memory files are part of the work. A task is not done until they match the code.
+
+### Before you start
+1. Read `AGENTS.md`, `PROJECT_CONTEXT.md` and `TASKS.md`; skim the relevant parts of `decisions.md` and `CHANGELOG_AI.md`.
+2. Run `git status`, `git branch --show-current` and `git log -5 --oneline`, and look at the real code you will touch.
+3. Compare what the docs say with what the code does. If they differ, the code wins: fix the docs and tell Derek.
+
+### While you work, update the docs when
+- a feature is added or changed; a bug is found or fixed;
+- architecture, data shape or Firestore rules change;
+- a dependency is added, removed or upgraded;
+- a technical decision is made;
+- a task is finished, postponed or dropped;
+- you discover a limitation or known issue.
+
+### Before you stop (also when interrupted or unfinished)
+1. `TASKS.md`: done, ongoing, pending, and a **NEXT STEPS** section with the exact next action for the next agent.
+2. `CHANGELOG_AI.md`: a new entry with agent, date, branch, latest commit, files changed, checks run and their real results, errors and failed tests.
+3. `PROJECT_CONTEXT.md`: only if stack, structure or features changed.
+4. `decisions.md`: append, with the reason, if a significant decision was made.
+5. Record unresolved bugs, failing tests and known limitations in `TASKS.md`.
+6. Commit these doc updates in the same task commit or PR where it fits, or in a small docs PR. Do not push or merge beyond what rule 2 allows.
+
+### Accuracy rules
+- Never write that something is done unless it exists in the code. Never invent test results: write "not verified" when you did not run it.
+- Never delete history (decisions, changelog entries). Append.
+- Do not duplicate facts across files; link to the file that owns them.
+- Describe what is implemented, not what is planned. Plans live only under "pending" in `TASKS.md`.
+- Keep the existing file names and style.
+
+### Handoff summary (give this to Derek and put it in the changelog entry)
+What was done; what remains; files changed; what needs verification; the exact next action.

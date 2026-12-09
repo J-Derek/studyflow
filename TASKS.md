@@ -2,7 +2,7 @@
 
 Update this at every handoff (see `AGENTS.md`). Last updated: 2026-12-09 by Claude, `main` at 1912521. Nothing here is verified beyond what each line says.
 
-## Next action
+## NEXT STEPS (for the next agent)
 Antigravity: PR 3 `feat/notes-editor-and-checklists` from the latest `origin/main`, then wait for review and merge before PR 4 (plan: below).
 
 ## Active plan (UX and logic, written by Antigravity, reviewed by Claude)
@@ -22,4 +22,4 @@ One PR at a time, each branched from the new `main`:
 Kai (AI) v2 starting with "import timetable from photo or PDF" (needs sign-in required, App Check enforced, key in the Worker with per-user daily cap, billing alert, privacy update); billing alert; GitHub branch protection; lawyer review of legal pages; final domain; Android app as a Trusted Web Activity.
 
 ## Done recently
-#118 course sharing, #119 account menu v2, #26 App Check (Enforce off), #120 phone week as day groups plus one semester card, #121 notes autosave, #122 360px phone polish, #123 logo as home link, #124 as above.
+#118 course sharing, #119 account menu v2, #26 App Check (Enforce off), #120 phone week as day groups plus one semester card, #121 notes autosave, #122 360px phone polish, #123 logo as home link, #124 as above, #126 shared AI memory files.
