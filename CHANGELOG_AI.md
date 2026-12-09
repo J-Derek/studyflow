@@ -8,7 +8,7 @@ Add an entry at every handoff. Record only what you verified.
 - Grouped `Share by link`, `Word`, and `PDF` inside an `Export` menu in `ExportButtons.tsx` / `NoteDialog.tsx` (`variant="menu"`).
 - Added `⋮` overflow menus (`Share`/`Pin`/`Select`/`Delete` on Notes cards; `Open notes`/`Mark complete`/`Select`/`Edit`/`Delete` on Assignment rows) and `useLongPress` multi-select in `Notes.tsx` and `Assignments.tsx`.
 - Updated `app/e2e/notes-format.spec.ts` + `app/e2e/share-note.spec.ts` and added `app/e2e/action-menus.spec.ts`.
-- Fixed CI failures on `5ef69de`: called `e.stopImmediatePropagation()` on `Escape` in `ActionMenu.tsx` (prevents closing parent `NoteDialog`), and reordered `action-menus.spec.ts` so steady long-press runs before drag-scroll.
+- Fixed CI failures on `5ef69de` / `8bce257`: used capture-phase `keydown` + `e.stopImmediatePropagation()` on `Escape` in `ActionMenu.tsx` (so `Escape` closes the menu before `useDialog`'s bubble listener closes `NoteDialog`), and reordered `action-menus.spec.ts` so steady long-press runs before drag-scroll.
 - Checks: local `npx tsc -b`, `npm test`, `npm run lint` run in `app/`; full Playwright e2e runs in CI.
 - Next: CI on PR 2, Claude reviews & merges when green, then Antigravity starts PR 4 (`feat/comfy-note-reader`) from new `main`.
 
