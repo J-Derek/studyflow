@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
 import { createPortal } from 'react-dom';
-import { FileDown, Loader2, Printer } from 'lucide-react';
+import { FileDown, Link2, Loader2, Printer, Share2 } from 'lucide-react';
 import type { ParseOptions } from '../utils/miniMarkdown';
 import { MiniMarkdown } from './MiniMarkdown';
+import { ActionMenu, type ActionMenuItem } from './ActionMenu';
 
 const button =
   'inline-flex items-center gap-1.5 min-h-[44px] px-3 rounded-md border border-zinc-300 dark:border-zinc-600 text-sm font-medium text-zinc-800 dark:text-zinc-100 hover:bg-zinc-50 dark:hover:bg-zinc-800 disabled:opacity-60 cursor-pointer';
@@ -14,13 +15,17 @@ interface ExportButtonsProps {
   format?: ParseOptions;
   /** Called first, so what is typed is saved before it is exported. */
   onBeforeExport?: () => void;
+  /** Group Share, Word and PDF into one Export menu (used on NoteDialog View mode). */
+  variant?: 'buttons' | 'menu';
+  onShare?: () => void;
+  shared?: boolean;
 }
 
 /**
  * Export to Word (.docx) and to PDF (the browser's print dialog has "Save as PDF"), for assignment writing and for notes alike.
  * The page prints its own copy of the text (#print-root, see index.css): hidden on screen, the only thing shown when printing.
  */
-export const ExportButtons: React.FC<ExportButtonsProps> = ({ title, text, format, onBeforeExport }) => {
+export const ExportButtons: React.FC<ExportButtonsProps> = ({ title, text, format, onBeforeExport, variant = 'buttons', onShare, shared }) => {
   const [exporting, setExporting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -43,16 +48,55 @@ export const ExportButtons: React.FC<ExportButtonsProps> = ({ title, text, forma
     window.print();
   };
 
+  const menuItems: ActionMenuItem[] = [
+    ...(onShare
+      ? [
+          {
+            id: 'share',
+            label: shared ? 'Shared by link' : 'Share by link',
+            icon: <Link2 className="h-4 w-4" />,
+            active: !!shared,
+            onClick: onShare
+          }
+        ]
+      : []),
+    {
+      id: 'word',
+      label: exporting ? 'Making Word file…' : 'Word',
+      icon: exporting ? <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" /> : <FileDown className="h-4 w-4" />,
+      disabled: exporting,
+      onClick: () => void exportWord()
+    },
+    {
+      id: 'pdf',
+      label: 'PDF',
+      icon: <Printer className="h-4 w-4" />,
+      onClick: exportPdf
+    }
+  ];
+
   return (
     <>
-      <button type="button" onClick={exportWord} disabled={exporting} className={button}>
-        {exporting ? <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <FileDown className="h-4 w-4" aria-hidden="true" />}
-        Word
-      </button>
-      <button type="button" onClick={exportPdf} className={button}>
-        <Printer className="h-4 w-4" aria-hidden="true" />
-        PDF
-      </button>
+      {variant === 'menu' ? (
+        <ActionMenu
+          label="Export"
+          text="Export"
+          icon={<Share2 className="h-4 w-4" aria-hidden="true" />}
+          buttonClassName="border border-zinc-300 dark:border-zinc-600"
+          items={menuItems}
+        />
+      ) : (
+        <>
+          <button type="button" onClick={exportWord} disabled={exporting} className={button}>
+            {exporting ? <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <FileDown className="h-4 w-4" aria-hidden="true" />}
+            Word
+          </button>
+          <button type="button" onClick={exportPdf} className={button}>
+            <Printer className="h-4 w-4" aria-hidden="true" />
+            PDF
+          </button>
+        </>
+      )}
       {/* An alert is read out when it appears; it only takes a line of its own when there is something to say */}
       {error && (
         <span role="alert" className="basis-full py-1 text-xs text-red-700 dark:text-red-300">

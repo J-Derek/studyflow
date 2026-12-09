@@ -2,6 +2,16 @@
 
 Add an entry at every handoff. Record only what you verified.
 
+## 2026-12-09, Antigravity: PR 2 (`feat/action-menus-and-long-press`)
+- Branch `feat/action-menus-and-long-press` from `main` `ae98c15`.
+- Added reusable `app/src/components/ActionMenu.tsx` (AccountMenu dismissal/focus pattern, 44px tap targets, `title` on icon-only triggers only) and `app/src/lib/useLongPress.ts` (+ `useLongPress.test.ts`).
+- Grouped `Share by link`, `Word`, and `PDF` inside an `Export` menu in `ExportButtons.tsx` / `NoteDialog.tsx` (`variant="menu"`).
+- Added `⋮` overflow menus (`Share`/`Pin`/`Select`/`Delete` on Notes cards; `Open notes`/`Mark complete`/`Select`/`Edit`/`Delete` on Assignment rows) and `useLongPress` multi-select in `Notes.tsx` and `Assignments.tsx`.
+- Updated `app/e2e/notes-format.spec.ts` + `app/e2e/share-note.spec.ts` and added `app/e2e/action-menus.spec.ts`.
+- Fixed CI failures on `5ef69de` / `8bce257`: used capture-phase `keydown` + `e.stopImmediatePropagation()` on `Escape` in `ActionMenu.tsx` (so `Escape` closes the menu before `useDialog`'s bubble listener closes `NoteDialog`), and reordered `action-menus.spec.ts` so steady long-press runs before drag-scroll.
+- Checks: local `npx tsc -b`, `npm test`, `npm run lint` run in `app/`; full Playwright e2e runs in CI.
+- Next: CI on PR 2, Claude reviews & merges when green, then Antigravity starts PR 4 (`feat/comfy-note-reader`) from new `main`.
+
 ## 2026-12-09, Antigravity: PR 3 (`feat/notes-editor-and-checklists`, PR #125) + CI & merge-conflict resolution
 - Branch `feat/notes-editor-and-checklists` (merged `origin/main` `1d0cc44` to include PR #126 and PR #127 shared memory docs/rules).
 - Implemented PR 3 (`127c4c2`): unified `NoteAttachments` (`NotePdfs` deleted), streamlined `NoteDialog` + `WritingEditor` (`hidePreview`, `hideExport`), added `- [ ]`/`- [x]` checklists across `miniMarkdown`, `markdownEdit`, `FormatToolbar`, `MiniMarkdown` (View-mode tick autosave + read-only `☐`/`☑` in `SharedNotePage`/PDF), and `exportDocx`, plus `beforeinput`/`keydown` Enter list continuation.

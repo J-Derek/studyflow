@@ -1,7 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { deleteFilesForNote } from '../lib/localFiles';
-import { FileText, LayoutGrid, Link2, List, Pin, Plus, Search } from 'lucide-react';
+import { CheckSquare, FileText, LayoutGrid, Link2, List, Pin, PinOff, Plus, Search, Trash2 } from 'lucide-react';
 import { EmptyIllustration } from '../components/EmptyIllustration';
+import { ActionMenu } from '../components/ActionMenu';
+import { useLongPress } from '../lib/useLongPress';
 import { useStudyFlowStore } from '../store/studyFlowStore';
 import type { Assignment, Note } from '../types';
 import { NoteDialog } from '../components/NoteDialog';
@@ -40,6 +42,96 @@ const Preview: React.FC<{ text: string }> = ({ text }) => {
     >
       {text}
     </span>
+  );
+};
+
+interface NoteCardProps {
+  note: Note;
+  view: NotesView;
+  selected: Set<string> | null;
+  onOpen: () => void;
+  onTogglePin: () => void;
+  onShare: () => void;
+  onSelect: () => void;
+  onToggleSelected: () => void;
+  onDelete: () => void;
+}
+
+const NoteCard: React.FC<NoteCardProps> = ({ note: n, view, selected, onOpen, onTogglePin, onShare, onSelect, onToggleSelected, onDelete }) => {
+  const { handlers, consumeLongPress } = useLongPress(onSelect, !selected);
+
+  return (
+    <li className="relative">
+      <button
+        type="button"
+        inert={!!selected}
+        {...handlers}
+        onClick={() => {
+          if (consumeLongPress()) return;
+          onOpen();
+        }}
+        className={`w-full h-full flex flex-col items-start justify-start text-left pr-24 rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-surface-light dark:bg-surface-dark hover:border-zinc-400 dark:hover:border-zinc-600 transition-colors cursor-pointer select-none ${
+          view === 'list' ? 'px-4 py-3' : 'p-4'
+        }`}
+      >
+        <span className="flex w-full flex-wrap items-center gap-2 text-xs text-zinc-600 dark:text-zinc-400">
+          {n.course && <span className="px-1.5 py-0.5 rounded bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300">{n.course}</span>}
+          <span>{formatDate(n.editedAt)}</span>
+        </span>
+        <span className={`mt-1.5 font-display text-lg font-semibold text-zinc-900 dark:text-zinc-50 [overflow-wrap:anywhere] ${view === 'list' ? 'line-clamp-1' : 'line-clamp-2'}`}>{n.title}</span>
+        {n.body && view === 'grid' && <Preview text={plainText(n.body, NOTE_FORMAT)} />}
+        {n.body && view === 'list' && (
+          <span className="mt-0.5 w-full text-sm text-zinc-700 dark:text-zinc-300 [overflow-wrap:anywhere] line-clamp-1">{plainText(n.body, NOTE_FORMAT)}</span>
+        )}
+      </button>
+      <button
+        type="button"
+        inert={!!selected}
+        aria-pressed={n.pinned}
+        aria-label={n.pinned ? `Unpin note ${n.title}` : `Pin note ${n.title}`}
+        title={n.pinned ? 'Unpin' : 'Pin to top'}
+        onClick={onTogglePin}
+        className="absolute top-1 right-12 min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer"
+      >
+        <Pin className={`h-4 w-4 ${n.pinned ? 'fill-current text-blue-700 dark:text-blue-400' : ''}`} aria-hidden="true" />
+      </button>
+      <div className="absolute top-1 right-1">
+        <ActionMenu
+          label={`More actions for ${n.title}`}
+          inert={!!selected}
+          items={[
+            {
+              id: 'share',
+              label: n.shareId ? 'Shared by link' : 'Share by link',
+              ariaLabel: n.shareId ? `Shared by link: manage the link for ${n.title}` : `Share note ${n.title}`,
+              icon: <Link2 className="h-4 w-4" />,
+              active: !!n.shareId,
+              onClick: onShare
+            },
+            {
+              id: 'pin',
+              label: n.pinned ? 'Unpin' : 'Pin to top',
+              icon: n.pinned ? <PinOff className="h-4 w-4" /> : <Pin className="h-4 w-4" />,
+              onClick: onTogglePin
+            },
+            {
+              id: 'select',
+              label: 'Select',
+              icon: <CheckSquare className="h-4 w-4" />,
+              onClick: onSelect
+            },
+            {
+              id: 'delete',
+              label: 'Delete',
+              icon: <Trash2 className="h-4 w-4" />,
+              danger: true,
+              onClick: onDelete
+            }
+          ]}
+        />
+      </div>
+      {selected && <SelectCheck label={`Select note ${n.title}`} checked={selected.has(n.id)} onChange={onToggleSelected} corner="right" />}
+    </li>
   );
 };
 
@@ -247,48 +339,22 @@ export const NotesPage: React.FC = () => {
               {showHeadings && <h2 className="text-xs font-semibold uppercase tracking-wide text-zinc-600 dark:text-zinc-400 [overflow-wrap:anywhere]">{g.label}</h2>}
         <ul className={view === 'list' ? 'space-y-2' : 'grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3'}>
           {g.items.map((n) => (
-            <li key={n.id} className="relative">
-              <button
-                type="button"
-                inert={!!selected}
-                onClick={() => openPage(n.id)}
-                className={`w-full h-full flex flex-col items-start justify-start text-left pr-24 rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-surface-light dark:bg-surface-dark hover:border-zinc-400 dark:hover:border-zinc-600 transition-colors cursor-pointer ${
-                  view === 'list' ? 'px-4 py-3' : 'p-4'
-                }`}
-              >
-                <span className="flex w-full flex-wrap items-center gap-2 text-xs text-zinc-600 dark:text-zinc-400">
-                  {n.course && <span className="px-1.5 py-0.5 rounded bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300">{n.course}</span>}
-                  <span>{formatDate(n.editedAt)}</span>
-                </span>
-                <span className={`mt-1.5 font-display text-lg font-semibold text-zinc-900 dark:text-zinc-50 [overflow-wrap:anywhere] ${view === 'list' ? 'line-clamp-1' : 'line-clamp-2'}`}>{n.title}</span>
-                {n.body && view === 'grid' && <Preview text={plainText(n.body, NOTE_FORMAT)} />}
-                {n.body && view === 'list' && (
-                  <span className="mt-0.5 w-full text-sm text-zinc-700 dark:text-zinc-300 [overflow-wrap:anywhere] line-clamp-1">{plainText(n.body, NOTE_FORMAT)}</span>
-                )}
-              </button>
-              <button
-                type="button"
-                inert={!!selected}
-                aria-pressed={n.pinned}
-                aria-label={n.pinned ? `Unpin note ${n.title}` : `Pin note ${n.title}`}
-                title={n.pinned ? 'Unpin' : 'Pin to top'}
-                onClick={() => updateNote(n.id, { pinned: !n.pinned }, { touch: false })}
-                className="absolute top-1 right-1 min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer"
-              >
-                <Pin className={`h-4 w-4 ${n.pinned ? 'fill-current text-blue-700 dark:text-blue-400' : ''}`} aria-hidden="true" />
-              </button>
-              <button
-                type="button"
-                inert={!!selected}
-                aria-label={n.shareId ? `Shared by link: manage the link for ${n.title}` : `Share note ${n.title}`}
-                title={n.shareId ? 'Shared by link' : 'Share by link'}
-                onClick={() => setSharingId(n.id)}
-                className="absolute top-1 right-12 min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer"
-              >
-                <Link2 className={`h-4 w-4 ${n.shareId ? 'text-blue-700 dark:text-blue-400' : ''}`} aria-hidden="true" />
-              </button>
-              {selected && <SelectCheck label={`Select note ${n.title}`} checked={selected.has(n.id)} onChange={() => toggleSelected(n.id)} corner="right" />}
-            </li>
+            <NoteCard
+              key={n.id}
+              note={n}
+              view={view}
+              selected={selected}
+              onOpen={() => openPage(n.id)}
+              onTogglePin={() => updateNote(n.id, { pinned: !n.pinned }, { touch: false })}
+              onShare={() => setSharingId(n.id)}
+              onSelect={() => setSelected(new Set([n.id]))}
+              onToggleSelected={() => toggleSelected(n.id)}
+              onDelete={() => {
+                dropFiles(justDeleted);
+                deleteNote(n.id);
+                setJustDeleted([n]);
+              }}
+            />
           ))}
         </ul>
             </section>
@@ -357,6 +423,7 @@ export const NotesPage: React.FC = () => {
             updateNote(n.id, { pinned: !n.pinned }, { touch: false });
             close();
           }}
+          onShare={(n) => setSharingId(n.id)}
         />
       )}
 

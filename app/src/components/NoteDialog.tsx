@@ -28,6 +28,7 @@ interface NoteDialogProps {
   onSave: (data: Draft, id: string | null) => string;
   onDelete: (note: Note) => void;
   onTogglePin: (note: Note) => void;
+  onShare?: (note: Note) => void;
   onClose: () => void;
 }
 
@@ -48,7 +49,7 @@ const isBlank = (d: Draft) => d.title.trim() === '' && d.body.trim() === '';
  * A note as its own full-screen page: read it, edit it in place, keep its files. Edits save by themselves (a second after you
  * stop typing, and when you leave). The actions bar stays at the top while you scroll. A new note opens straight in the editor.
  */
-export const NoteDialog: React.FC<NoteDialogProps> = ({ note, defaultCourse, onSave, onDelete, onTogglePin, onClose }) => {
+export const NoteDialog: React.FC<NoteDialogProps> = ({ note, defaultCourse, onSave, onDelete, onTogglePin, onShare, onClose }) => {
   const [mode, setMode] = useState<'view' | 'edit'>(note ? 'view' : 'edit');
   const [draft, setDraft] = useState<Draft>(() => ({ title: note?.title ?? '', body: note?.body ?? '', course: note?.course ?? defaultCourse ?? '', pinned: note?.pinned ?? false }));
   const [saving, setSaving] = useState(false);
@@ -128,7 +129,14 @@ export const NoteDialog: React.FC<NoteDialogProps> = ({ note, defaultCourse, onS
           {note.pinned ? <PinOff className="h-4 w-4" aria-hidden="true" /> : <Pin className="h-4 w-4" aria-hidden="true" />}
           <span>{note.pinned ? 'Unpin' : 'Pin to top'}</span>
         </button>
-        <ExportButtons title={note.title || 'Note'} text={note.body} format={NOTE_FORMAT} />
+        <ExportButtons
+          variant="menu"
+          title={note.title || 'Note'}
+          text={note.body}
+          format={NOTE_FORMAT}
+          onShare={onShare ? () => onShare(note) : undefined}
+          shared={!!note.shareId}
+        />
         <button type="button" onClick={() => onDelete(note)} className={`${barButton} text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/30`}>
           <Trash2 className="h-4 w-4" aria-hidden="true" />
           <span>Delete</span>

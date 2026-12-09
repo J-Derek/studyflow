@@ -58,14 +58,17 @@ test('a note exports to Word and to PDF, including checklists', async ({ page })
   const dialog = page.getByRole('dialog');
 
   const download = page.waitForEvent('download');
-  await dialog.getByRole('button', { name: 'Word', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Export', exact: true }).click();
+  await dialog.getByRole('menuitem', { name: 'Word' }).click();
   const file = await download;
   expect(file.suggestedFilename()).toBe('Exam-tips.docx');
   const xml = strFromU8(unzipSync(new Uint8Array(await readFile((await file.path())!)))['word/document.xml']!);
   for (const needle of ['Exam tips', 'Revise', 'useful', '☐ ', 'open task', '☑ ', 'done task', '<w:b/>']) expect(xml, needle).toContain(needle);
 
   // PDF uses the print copy: only the note, with its title and checklist symbols
-  await expect(dialog.getByRole('button', { name: 'PDF', exact: true })).toBeVisible();
+  await dialog.getByRole('button', { name: 'Export', exact: true }).click();
+  await expect(dialog.getByRole('menuitem', { name: 'PDF' })).toBeVisible();
+  await dialog.getByRole('button', { name: 'Export', exact: true }).click();
   await page.emulateMedia({ media: 'print' });
   const printRoot = page.getByTestId('print-root');
   await expect(printRoot).toBeVisible();
