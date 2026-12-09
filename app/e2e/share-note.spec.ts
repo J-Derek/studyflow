@@ -33,14 +33,16 @@ test('a guest cannot share; signed in, share a note, open the link signed out, t
   );
 
   // a guest is asked to sign in first: a guest's link could be left behind after signing in to another account
-  await page.getByRole('button', { name: 'Share note Contract law week 3' }).click();
+  await page.getByRole('button', { name: 'More actions for Contract law week 3' }).click();
+  await page.getByRole('menuitem', { name: 'Share note Contract law week 3' }).click();
   const dialog = page.getByRole('dialog', { name: /Share/ });
   await expect(dialog.getByText('Sign in with Google to share notes by link.')).toBeVisible();
   await expect(dialog.getByRole('button', { name: 'Create link' })).toHaveCount(0);
   await dialog.getByRole('button', { name: 'Close' }).click();
 
   await googleSignIn(page);
-  await page.getByRole('button', { name: 'Share note Contract law week 3' }).click();
+  await page.getByRole('button', { name: 'More actions for Contract law week 3' }).click();
+  await page.getByRole('menuitem', { name: 'Share note Contract law week 3' }).click();
   await dialog.getByRole('button', { name: 'Create link' }).click();
   const urlBox = dialog.getByTestId('share-url');
   await expect(urlBox).toHaveValue(/\/s\/[A-Za-z0-9_-]{24}$/);

@@ -4,11 +4,14 @@ import {
   Search, 
   CheckCircle2, 
   Circle, 
+  FileText,
   Trash2, 
   Edit3, 
   CheckSquare
 } from 'lucide-react';
 import { EmptyIllustration } from '../components/EmptyIllustration';
+import { ActionMenu } from '../components/ActionMenu';
+import { useLongPress } from '../lib/useLongPress';
 import { useStudyFlowStore } from '../store/studyFlowStore';
 import type { Assignment, Subtask } from '../types';
 import { getDaysRemaining, plural } from '../utils/formatters';
@@ -28,7 +31,37 @@ import { SelectCheck, SelectionBar, SelectToggle } from '../components/BulkSelec
 import { groupByCourse } from '../utils/courses';
 
 /** Anything on a card that does its own job when clicked; a click there must not also open the card's details. */
-const OWN_CONTROLS = 'button, a, input, label, select, textarea, details';
+const OWN_CONTROLS = 'button, a, input, label, select, textarea, details, [role="menu"]';
+
+const LongPressRow: React.FC<{
+  enabled: boolean;
+  onLongPress: () => void;
+  onClick: (e: React.MouseEvent<HTMLDivElement>) => void;
+  onKeyDown: (e: React.KeyboardEvent<HTMLDivElement>) => void;
+  inert?: boolean;
+  ariaLabel: string;
+  className: string;
+  children: React.ReactNode;
+}> = ({ enabled, onLongPress, onClick, onKeyDown, inert, ariaLabel, className, children }) => {
+  const { handlers, consumeLongPress } = useLongPress(onLongPress, enabled, OWN_CONTROLS);
+  return (
+    <div
+      inert={inert}
+      role="group"
+      aria-label={ariaLabel}
+      tabIndex={0}
+      {...handlers}
+      onClick={(e) => {
+        if (consumeLongPress()) return;
+        onClick(e);
+      }}
+      onKeyDown={onKeyDown}
+      className={className}
+    >
+      {children}
+    </div>
+  );
+};
 
 export const AssignmentsPage: React.FC = () => {
   const { assignments, drafts, grades, toggleAssignmentComplete, updateAssignment, deleteAssignment, restoreAssignment, toggleSubtask, addSubtask } = useStudyFlowStore();
@@ -328,14 +361,14 @@ export const AssignmentsPage: React.FC = () => {
                 </h2>
               )}
               <div className="relative">
-              <div
+              <LongPressRow
+                enabled={!selected}
+                onLongPress={() => setSelected(new Set([asg.id]))}
                 inert={!!selected}
-                role="group"
-                aria-label={`Open details for "${asg.title}"`}
-                tabIndex={0}
+                ariaLabel={`Open details for "${asg.title}"`}
                 onClick={(e) => openFromCard(e, asg)}
                 onKeyDown={(e) => openFromKey(e, asg)}
-                className={`p-3.5 cursor-pointer focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue-600 dark:focus-visible:outline-blue-400 transition-[background-color] duration-200 motion-reduce:transition-none hover:bg-zinc-50/70 dark:hover:bg-zinc-800/40 flex flex-col gap-1 md:gap-2.5 ${
+                className={`p-3.5 cursor-pointer select-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue-600 dark:focus-visible:outline-blue-400 transition-[background-color] duration-200 motion-reduce:transition-none hover:bg-zinc-50/70 dark:hover:bg-zinc-800/40 flex flex-col gap-1 md:gap-2.5 ${
                   // finished: a muted background and the struck-through title; no fading, which dropped its text below 4.5:1 contrast
                   isCompleted ? 'bg-zinc-50 dark:bg-zinc-900/60 border-l-4 border-l-emerald-600 dark:border-l-emerald-500' : ''
                 }`}
@@ -447,6 +480,47 @@ export const AssignmentsPage: React.FC = () => {
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
+                      <ActionMenu
+                        label={`More actions for "${asg.title}"`}
+                        inert={!!selected}
+                        buttonClassName="-my-3"
+                        items={[
+                          {
+                            id: 'notes',
+                            label: preview ? 'Open notes' : 'Add notes',
+                            icon: <FileText className="h-4 w-4" />,
+                            onClick: () => openPage(asg)
+                          },
+                          {
+                            id: 'toggle',
+                            label: isCompleted ? 'Mark incomplete' : 'Mark complete',
+                            icon: isCompleted ? <Circle className="h-4 w-4" /> : <CheckCircle2 className="h-4 w-4" />,
+                            onClick: () => toggleAssignmentComplete(asg.id)
+                          },
+                          {
+                            id: 'select',
+                            label: 'Select',
+                            icon: <CheckSquare className="h-4 w-4" />,
+                            onClick: () => setSelected(new Set([asg.id]))
+                          },
+                          {
+                            id: 'edit',
+                            label: 'Edit',
+                            icon: <Edit3 className="h-4 w-4" />,
+                            onClick: () => handleEdit(asg)
+                          },
+                          {
+                            id: 'delete',
+                            label: 'Delete',
+                            icon: <Trash2 className="h-4 w-4" />,
+                            danger: true,
+                            onClick: () => {
+                              deleteAssignment(asg.id);
+                              setJustDeleted([asg]);
+                            }
+                          }
+                        ]}
+                      />
                     </div>
                   </div>
                 </div>
@@ -540,7 +614,7 @@ export const AssignmentsPage: React.FC = () => {
                     </button>
                   </div>
                 )}
-              </div>
+              </LongPressRow>
               {selected && <SelectCheck label={`Select assignment ${asg.title}`} checked={selected.has(asg.id)} onChange={() => toggleSelected(asg.id)} corner="left" />}
               </div>
               </React.Fragment>
