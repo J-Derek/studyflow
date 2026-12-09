@@ -2,6 +2,12 @@
 
 Add an entry at every handoff. Record only what you verified.
 
+## 2026-12-09, Antigravity: PR 5 (`feat/smart-course-hub`)
+- Rebased cleanly onto `main` `746720b` (after `#129` merged).
+- Added `courseSectionPlan` (`app/src/utils/coursesView.ts` + `coursesView.test.ts`) and collapsible `<Section />` in `Courses.tsx` (today's classes first + `Today` badge, Notes surfaced first when nothing due, empty sections collapsed; `Grades` stays open whenever assessments exist so score/what-if flows work in 1 tap).
+- Checks: local `npx tsc -b`, `npm test`, `npm run lint` run in `app/`; full Playwright e2e runs in CI.
+- Next: CI on PR 5, Claude reviews & merges when green, then PR 6 (`feat/bespoke-brand-logo`) once Derek chooses from `logo-options.md`.
+
 ## 2026-12-09, Antigravity: PR 4 (`feat/comfy-note-reader`)
 - Rebased cleanly onto `main` `d68eff7` (after `#128` merged).
 - Added `readTimeMinutes` (`app/src/utils/wordCount.ts` + `wordCount.test.ts`), `extractHeadings` (`app/src/utils/miniMarkdown.ts` + `miniMarkdown.test.ts`), anchor IDs in `MiniMarkdown.tsx`, and View-mode `Contents (N)` jump list + read-time metadata + floating `Top` button in `NoteDialog.tsx`, plus e2e coverage in `app/e2e/notes-reader.spec.ts`.

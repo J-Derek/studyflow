@@ -31,3 +31,46 @@ export function saveCoursesView(view: CoursesView, storage: StorageLike | null =
     /* storage unavailable or full: nothing else to do */
   }
 }
+
+export type CourseSectionKey = 'classes' | 'deadlines' | 'notes' | 'files' | 'grades';
+
+export interface CourseSectionInput {
+  hasClassesToday: boolean;
+  pendingCount: number;
+  notesCount: number;
+  filesVisible: boolean;
+  hasGrades: boolean;
+  classesCount: number;
+}
+
+/**
+ * Orders and defaults Course detail sections by what needs attention right now:
+ * today's classes first if any, then due deadlines; if nothing urgent is waiting, Notes rises first;
+ * empty/unused sections start collapsed.
+ */
+export function courseSectionPlan(input: CourseSectionInput): {
+  order: CourseSectionKey[];
+  open: Record<CourseSectionKey, boolean>;
+} {
+  const order: CourseSectionKey[] = [];
+  if (input.hasClassesToday) order.push('classes');
+  if (input.pendingCount > 0) {
+    order.push('deadlines', 'notes');
+  } else {
+    order.push('notes', 'deadlines');
+  }
+  if (input.filesVisible) order.push('files');
+  order.push('grades');
+  if (!input.hasClassesToday) order.push('classes');
+
+  return {
+    order,
+    open: {
+      classes: input.classesCount > 0,
+      deadlines: input.pendingCount > 0,
+      notes: input.notesCount > 0,
+      files: input.filesVisible,
+      grades: input.hasGrades
+    }
+  };
+}
