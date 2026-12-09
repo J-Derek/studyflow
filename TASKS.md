@@ -2,13 +2,13 @@
 
 Update this at every handoff (see `AGENTS.md`). Last updated: 2026-12-09 by Antigravity, `feat/notes-editor-and-checklists` (PR #125). Nothing here is verified beyond what each line says.
 
-## Next action
-Derek: approve pushing the updated `feat/notes-editor-and-checklists` commit (with the `beforeinput` native listener fix, `notes-reader.spec.ts` selector fix, and shared-memory updates), then let CI re-run before Claude reviews and merges PR #125. After PR #125 merges, start PR 2 `feat/action-menus-and-long-press` from the new `main`.
+## NEXT STEPS (for the next agent)
+Claude: review and squash-merge PR #125 (`feat/notes-editor-and-checklists`) once CI passes on this merge commit. Then Antigravity: branch PR 2 `feat/action-menus-and-long-press` from the new `main`.
 
 ## Active plan (UX and logic, written by Antigravity, reviewed by Claude)
 One PR at a time, each branched from the new `main`:
 1. DONE #124: stop a shared course link when its course is deleted; exact kept-item counts in the delete confirm; music icons on Focus timer.
-2. IN REVIEW PR #125 `feat/notes-editor-and-checklists`: one "Attach file" control (merged `NotePdfs` into `NoteAttachments`), dropped split Preview & toolbar Word/PDF from Note Edit, added `- [ ]` checklists with View-mode tap-to-tick autosave + Word/PDF/shared-note support, and `beforeinput` + `keydown` Enter list continuation. Run `48264897358` passed `notes-format`, `notes-reader`, and `account-isolation`; only `app/e2e-prod/csp.spec.ts:87` failed on the old `Choose PDF files` selector — fixed locally and awaiting push authorization.
+2. IN REVIEW PR #125 `feat/notes-editor-and-checklists`: one "Attach file" control (merged `NotePdfs` into `NoteAttachments`), dropped split Preview & toolbar Word/PDF from Note Edit, added `- [ ]` checklists with View-mode tap-to-tick autosave + Word/PDF/shared-note support, and `beforeinput` + `keydown` Enter list continuation. All CI checks passed on `02a0744`; merged `origin/main` (`1d0cc44`) to resolve `TASKS.md`/`CHANGELOG_AI.md` conflict from `#127`.
 3. TODO PR 2 `feat/action-menus-and-long-press`: reuse existing menus for a `⋮` overflow on Notes cards and Assignment rows, group Share and export on the note reader; long-press multi-select last, drop it if fiddly on a phone.
 4. TODO PR 4 `feat/comfy-note-reader`: contents list, read time, Top button (skip fold-sections for now).
 5. TODO PR 5 `feat/smart-course-hub`: only after PRs 1 to 3 have been used for a few days.
@@ -22,4 +22,4 @@ One PR at a time, each branched from the new `main`:
 Kai (AI) v2 starting with "import timetable from photo or PDF" (needs sign-in required, App Check enforced, key in the Worker with per-user daily cap, billing alert, privacy update); billing alert; GitHub branch protection; lawyer review of legal pages; final domain; Android app as a Trusted Web Activity.
 
 ## Done recently
-#118 course sharing, #119 account menu v2, #26 App Check (Enforce off), #120 phone week as day groups plus one semester card, #121 notes autosave, #122 360px phone polish, #123 logo as home link, #124 as above.
+#118 course sharing, #119 account menu v2, #26 App Check (Enforce off), #120 phone week as day groups plus one semester card, #121 notes autosave, #122 360px phone polish, #123 logo as home link, #124 as above, #126 shared AI memory files, #127 mandatory memory-maintenance rules.
