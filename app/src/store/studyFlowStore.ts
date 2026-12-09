@@ -57,6 +57,7 @@ import { MAX_DRAFT_BODY, type AssignmentFieldChanges } from '../services/firesto
 import { normalizeAssessments } from '../utils/assessments';
 import { notifyPathChange } from '../lib/route';
 import { stopAllSharing, stopSharing } from '../services/sharedNotes';
+import { findCourseShare, stopSharingCourse } from '../services/sharedCourses';
 import { recentWrites } from '../services/mergeById';
 
 export type NavigationTab = 'dashboard' | 'assignments' | 'calendar' | 'timer' | 'courses' | 'notes';
@@ -240,6 +241,7 @@ const SYNC_WHAT: Record<string, string> = {
   syncNoteToFirestore: 'your note',
   deleteNoteFromFirestore: 'a note you deleted',
   stopSharing: 'stopping the link to a note you deleted',
+  stopSharingCourse: 'stopping the link to a course you deleted',
   stopAllSharing: 'stopping the links to your shared notes',
   deletePeriodFromFirestore: 'a semester record you deleted',
   syncDraftToFirestore: 'your writing',
@@ -1010,7 +1012,13 @@ export const useStudyFlowStore = create<StudyFlowState>()(
       deleteCourseGrade: (courseId) => {
         set((state) => ({ grades: state.grades.filter((c) => c.id !== courseId) }));
         const uid = get().userId;
-        if (uid) deleteGradeFromFirestore(uid, courseId).catch(failed('deleteGradeFromFirestore', () => deleteGradeFromFirestore(uid, courseId)));
+        if (uid) {
+          deleteGradeFromFirestore(uid, courseId).catch(failed('deleteGradeFromFirestore', () => deleteGradeFromFirestore(uid, courseId)));
+          if (!get().isAnonymous) {
+            const stopLink = () => findCourseShare(uid, courseId).then((id) => (id ? stopSharingCourse(uid, id) : undefined));
+            stopLink().catch(failed('stopSharingCourse', stopLink));
+          }
+        }
       },
 
       // Focus Timer

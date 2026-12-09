@@ -44,13 +44,43 @@ const FocusFlame: React.FC<{ lit: boolean; delay: number }> = ({ lit, delay }) =
   </svg>
 );
 
-/** Official home pages of music apps, opened in a new tab (no logos, no embeds). */
-const MUSIC_APPS = [
-  { name: 'Spotify', href: 'https://open.spotify.com/', accent: '#1DB954' },
-  { name: 'YouTube Music', href: 'https://music.youtube.com/', accent: '#FF0000' },
-  { name: 'YouTube', href: 'https://www.youtube.com/', accent: '#FF0000' },
-  { name: 'Apple Music', href: 'https://music.apple.com/', accent: '#FA243C' },
-  { name: 'Amazon Music', href: 'https://music.amazon.com/', accent: '#00A8B5' }
+/** Official brand icons where guidelines allow standalone icons; plain music-note icon for Apple/Amazon. */
+const MusicAppIcon: React.FC<{ id: 'spotify' | 'yt-music' | 'youtube' | 'apple' | 'amazon' }> = ({ id }) => {
+  switch (id) {
+    case 'spotify':
+      return (
+        <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0" aria-hidden="true">
+          <circle cx="12" cy="12" r="11" fill="#1DB954" />
+          <path d="M7.2 9.7c3.3-1 7.6-.8 10.4.9M7.8 12.6c2.8-.8 6.4-.6 8.8.8M8.4 15.3c2.2-.6 5-.4 7 .7" fill="none" stroke="#fff" strokeWidth="1.7" strokeLinecap="round" />
+        </svg>
+      );
+    case 'yt-music':
+      return (
+        <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0" aria-hidden="true">
+          <circle cx="12" cy="12" r="11" fill="#FF0000" />
+          <circle cx="12" cy="12" r="6.8" fill="none" stroke="#fff" strokeWidth="1.2" />
+          <polygon points="10.4,9.1 15.6,12 10.4,14.9" fill="#fff" />
+        </svg>
+      );
+    case 'youtube':
+      return (
+        <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0" aria-hidden="true">
+          <rect x="1.5" y="4.5" width="21" height="15" rx="4.2" fill="#FF0000" />
+          <polygon points="10,8.8 16,12 10,15.2" fill="#fff" />
+        </svg>
+      );
+    case 'apple':
+    case 'amazon':
+      return <Music className="h-4 w-4 shrink-0 text-zinc-600 dark:text-zinc-400" aria-hidden="true" />;
+  }
+};
+
+const MUSIC_APPS: { id: 'spotify' | 'yt-music' | 'youtube' | 'apple' | 'amazon'; name: string; href: string }[] = [
+  { id: 'spotify', name: 'Spotify', href: 'https://open.spotify.com/' },
+  { id: 'yt-music', name: 'YouTube Music', href: 'https://music.youtube.com/' },
+  { id: 'youtube', name: 'YouTube', href: 'https://www.youtube.com/' },
+  { id: 'apple', name: 'Apple Music', href: 'https://music.apple.com/' },
+  { id: 'amazon', name: 'Amazon Music', href: 'https://music.amazon.com/' }
 ];
 
 export const FocusTimerPage: React.FC = () => {
@@ -489,7 +519,7 @@ export const FocusTimerPage: React.FC = () => {
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-2 min-h-[44px] px-3 rounded-full border border-zinc-200/80 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-850 text-xs font-medium text-zinc-800 dark:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 dark:focus-visible:ring-blue-400 focus-visible:ring-offset-2 focus-visible:ring-offset-surface-light dark:focus-visible:ring-offset-surface-dark"
               >
-                <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full shrink-0" style={{ backgroundColor: app.accent }} />
+                <MusicAppIcon id={app.id} />
                 {app.name}
               </a>
             ))}

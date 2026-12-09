@@ -23,6 +23,11 @@ vi.mock('firebase/firestore', () => ({
 }));
 const shares = vi.hoisted(() => ({ stopSharing: vi.fn(async (_uid: string, _id: string) => undefined), stopAllSharing: vi.fn(async (_uid: string) => 0) }));
 vi.mock('../services/sharedNotes', () => shares);
+const courseShares = vi.hoisted(() => ({
+  findCourseShare: vi.fn(async (_uid: string, _courseId: string) => null as string | null),
+  stopSharingCourse: vi.fn(async (_uid: string, _shareId: string) => undefined)
+}));
+vi.mock('../services/sharedCourses', () => courseShares);
 
 import { useStudyFlowStore } from './studyFlowStore';
 import { canRetry, clearSyncErrors, getSyncErrors } from '../lib/syncErrors';
@@ -39,6 +44,8 @@ beforeEach(() => {
   deleted.length = 0;
   shares.stopSharing.mockClear();
   shares.stopAllSharing.mockReset().mockResolvedValue(0);
+  courseShares.findCourseShare.mockReset().mockResolvedValue(null);
+  courseShares.stopSharingCourse.mockClear();
   clearSyncErrors();
   s().resetStore();
   s().setAuthUser('A', false, 'a@x.com', 'A');
@@ -77,5 +84,31 @@ describe('Restoring a backup', () => {
     await flush();
     expect(shares.stopSharing.mock.calls.map((c) => c[1]).sort()).toEqual([LINK(1), LINK(3)]);
     expect(s().notes).toEqual([expect.objectContaining({ id: 'kept', title: 'from the file', shareId: LINK(2) })]);
+  });
+});
+
+describe('Deleting a course', () => {
+  it('revokes an active shared-course link when the course is deleted', async () => {
+    courseShares.findCourseShare.mockResolvedValueOnce(LINK(9));
+    useStudyFlowStore.setState({
+      grades: [{ id: 'c1', courseCode: 'CSC 201', courseName: 'Algorithms', credits: 3, targetLetter: 'A', color: '#2563EB', assessments: [] }]
+    });
+    s().deleteCourseGrade('c1');
+    await flush();
+    expect(courseShares.findCourseShare).toHaveBeenCalledWith('A', 'c1');
+    expect(courseShares.stopSharingCourse).toHaveBeenCalledWith('A', LINK(9));
+  });
+
+  it('deletes a course with no shared link cleanly without errors', async () => {
+    courseShares.findCourseShare.mockResolvedValueOnce(null);
+    useStudyFlowStore.setState({
+      grades: [{ id: 'c2', courseCode: 'LAW 101', courseName: 'Contracts', credits: 2, targetLetter: 'B', color: '#0EA5E9', assessments: [] }]
+    });
+    s().deleteCourseGrade('c2');
+    await flush();
+    expect(s().grades).toHaveLength(0);
+    expect(courseShares.findCourseShare).toHaveBeenCalledWith('A', 'c2');
+    expect(courseShares.stopSharingCourse).not.toHaveBeenCalled();
+    expect(getSyncErrors()).toEqual([]);
   });
 });
