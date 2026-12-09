@@ -35,18 +35,22 @@ test('write, format, autosave, close, and find it again after a reload', async (
   await expect(page.getByTestId('draft-status')).toContainText('Saved', { timeout: 5000 });
   await expect(page.getByTestId('draft-status')).toContainText('3 words');
 
-  // the Heading button turns the line into a heading; the preview follows
+  // the Heading button turns the line into a heading live in WYSIWYG (no split preview)
   await area(page).click();
   await space.getByRole('button', { name: 'Heading' }).click();
-  await expect(area(page)).toHaveValue('## Offer and acceptance');
-  await expect(page.getByTestId('draft-preview').getByRole('heading', { name: 'Offer and acceptance' })).toBeVisible();
+  await expect(area(page).locator('h2')).toHaveText('Offer and acceptance');
+  await expect(page.getByTestId('draft-preview')).toHaveCount(0);
 
-  // bold on a selection
-  await area(page).fill('plain words here');
-  await area(page).evaluate((el) => (el as HTMLTextAreaElement).setSelectionRange(6, 11));
+  // bold live formatting
+  await area(page).fill('plain ');
+  await area(page).click();
+  await page.keyboard.press('End');
   await space.getByRole('button', { name: 'Bold' }).click();
-  await expect(area(page)).toHaveValue('plain **words** here');
-  await expect(page.getByTestId('draft-preview').locator('strong')).toHaveText('words');
+  await page.keyboard.type('words');
+  await space.getByRole('button', { name: 'Bold' }).click();
+  await page.keyboard.type(' here');
+  await expect(area(page).locator('strong')).toHaveText('words');
+  await expect(area(page)).toContainText('plain words here');
 
   // closing saves at once (no waiting for the timer), and the text is there next time, also after a reload
   await area(page).fill('Final text kept');
@@ -57,39 +61,24 @@ test('write, format, autosave, close, and find it again after a reload', async (
   await page.reload();
   await page.waitForFunction(() => !!(window as unknown as Partial<W>).__store?.getState().userId);
   await page.getByRole('button', { name: 'Full screen' }).click(); // the reload kept the assignment's page
-  await expect(area(page)).toHaveValue('Final text kept');
+  await expect(area(page)).toContainText('Final text kept');
 });
 
-// Derek's report: the Bold button left "****". The button must not take the cursor away from the text (on a phone that hides the
-// keyboard and loses the selection), the placeholder must be selected at once so typing replaces it, and a second press undoes it.
-test('Bold with nothing selected: the text box keeps the cursor, typing replaces the placeholder, pressing again leaves no stars', async ({ page }) => {
+test('Bold toggle keeps the cursor in the editor and steps out cleanly on second press', async ({ page }) => {
   await open(page);
   const space = page.getByTestId('writing-space');
-  await area(page).fill('Intro ');
+  await area(page).click();
+  await page.keyboard.type('Intro ');
   await area(page).evaluate((el) => {
-    const t = el as HTMLTextAreaElement;
-    t.setSelectionRange(6, 6);
-    t.addEventListener('blur', () => ((window as unknown as { __blurred?: boolean }).__blurred = true));
+    el.addEventListener('blur', () => ((window as unknown as { __blurred?: boolean }).__blurred = true));
   });
   await space.getByRole('button', { name: 'Bold' }).click();
   expect(await page.evaluate(() => (window as unknown as { __blurred?: boolean }).__blurred)).toBeUndefined();
-  // read straight after the click, without waiting: the placeholder is already selected
-  expect(await area(page).evaluate((el) => [(el as HTMLTextAreaElement).value, (el as HTMLTextAreaElement).selectionStart, (el as HTMLTextAreaElement).selectionEnd])).toEqual(['Intro **bold text**', 8, 17]);
   await page.keyboard.type('key point');
-  await expect(area(page)).toHaveValue('Intro **key point**');
-  // pressing Bold again at the end of the bold words steps out of them, so the next words are plain
   await space.getByRole('button', { name: 'Bold' }).click();
   await page.keyboard.type(' and more');
-  await expect(area(page)).toHaveValue('Intro **key point** and more');
-
-  // changing your mind: a second press takes the untouched placeholder and its stars away
-  await area(page).fill('');
-  await space.getByRole('button', { name: 'Italic' }).click();
-  await space.getByRole('button', { name: 'Italic' }).click();
-  await expect(area(page)).toHaveValue('');
-  await space.getByRole('button', { name: 'Bold' }).click();
-  await space.getByRole('button', { name: 'Bold' }).click();
-  await expect(area(page)).toHaveValue('');
+  await expect(area(page).locator('strong')).toHaveText('key point');
+  await expect(area(page)).toContainText('Intro key point and more');
 });
 
 test('the draft reaches the account, and what is typed is never treated as HTML', async ({ page }) => {
@@ -97,9 +86,9 @@ test('the draft reaches the account, and what is typed is never treated as HTML'
   await area(page).fill('<img src=x onerror="window.__pwned=1"> and <script>window.__pwned=2</script>');
   const uid = await page.evaluate(() => (window as unknown as W).__store.getState().userId);
   await expect(page.getByTestId('draft-status')).toContainText('Saved', { timeout: 5000 });
-  await expect(page.getByTestId('draft-preview')).toContainText('<img src=x');
+  await expect(area(page)).toContainText('<img src=x');
   expect(await page.evaluate(() => (window as unknown as { __pwned?: number }).__pwned)).toBeUndefined();
-  expect(await page.locator('[data-testid="draft-preview"] img, [data-testid="draft-preview"] script').count()).toBe(0);
+  expect(await area(page).locator('img, script').count()).toBe(0);
   await expect
     .poll(async () => {
       const id = await page.evaluate(() => (window as unknown as { __store: { getState: () => { assignments: { id: string; title: string }[] } } }).__store.getState().assignments[0]!.id);
@@ -111,9 +100,22 @@ test('the draft reaches the account, and what is typed is never treated as HTML'
 
 test('Word export downloads a real .docx with the title and the text', async ({ page }) => {
   await open(page);
-  await area(page).fill('# Introduction\n\nThis is **important** and this is a list:\n\n- first\n- second');
+  const space = page.getByTestId('writing-space');
+  await area(page).click();
+  await space.getByRole('button', { name: 'Heading' }).click();
+  await page.keyboard.type('Introduction');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('This is ');
+  await space.getByRole('button', { name: 'Bold' }).click();
+  await page.keyboard.type('important');
+  await space.getByRole('button', { name: 'Bold' }).click();
+  await page.keyboard.press('Enter');
+  await space.getByRole('button', { name: 'Bulleted list' }).click();
+  await page.keyboard.type('first');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('second');
   const download = page.waitForEvent('download');
-  await page.getByTestId('writing-space').getByRole('button', { name: 'Word' }).click();
+  await space.getByRole('button', { name: 'Word' }).click();
   const file = await download;
   expect(file.suggestedFilename()).toBe('Contract-law-essay.docx');
   const bytes = await readFile((await file.path())!);
@@ -124,7 +126,7 @@ test('Word export downloads a real .docx with the title and the text', async ({ 
 test('PDF: printing shows only the text with its title, black on white, even in dark mode', async ({ page }) => {
   await open(page);
   await page.evaluate(() => (window as unknown as W).__store.getState().setTheme('dark'));
-  await area(page).fill('## Part one\n\nBody text for the PDF.');
+  await area(page).fill('Body text for the PDF.');
   await expect(page.getByTestId('draft-status')).toContainText('Saved', { timeout: 5000 });
   await page.emulateMedia({ media: 'print' });
   const printRoot = page.getByTestId('print-root');
@@ -141,16 +143,17 @@ test('PDF: printing shows only the text with its title, black on white, even in 
   await expect(printRoot).toBeHidden();
 });
 
-test('on a phone: Write/Preview tabs, 44px controls, fits the screen, no accessibility problems in light or dark', async ({ page }) => {
+test('on a phone: full-width WYSIWYG, 44px controls, fits the screen, no accessibility problems in light or dark', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 740 });
   await open(page);
   const space = page.getByTestId('writing-space');
-  await area(page).fill('## Heading\n\nSome words');
-  await expect(page.getByTestId('draft-preview')).toBeHidden();
-  await space.getByRole('button', { name: 'preview', exact: true }).click();
-  await expect(page.getByTestId('draft-preview')).toBeVisible();
-  await expect(area(page)).toBeHidden();
-  await space.getByRole('button', { name: 'write', exact: true }).click();
+  await area(page).click();
+  await space.getByRole('button', { name: 'Heading' }).click();
+  await page.keyboard.type('Heading');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('Some words');
+  await expect(page.getByTestId('draft-preview')).toHaveCount(0);
+  await expect(area(page).locator('h2')).toHaveText('Heading');
 
   for (const b of await space.locator('button').all()) {
     if (await b.isVisible()) expect((await b.boundingBox())!.height, await b.innerText() || (await b.getAttribute('aria-label')) || '').toBeGreaterThanOrEqual(44);
@@ -175,5 +178,5 @@ test('the Today screen has a Write button on Next up, and the Escape key closes 
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('writing-space')).toHaveCount(0);
   await page.getByRole('button', { name: 'Write', exact: true }).click();
-  await expect(area(page)).toHaveValue('Draft from Today');
+  await expect(area(page)).toContainText('Draft from Today');
 });

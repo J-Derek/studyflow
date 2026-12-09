@@ -53,7 +53,6 @@ export const NoteDialog: React.FC<NoteDialogProps> = ({ note, defaultCourse, onS
   const [mode, setMode] = useState<'view' | 'edit'>(note ? 'view' : 'edit');
   const [draft, setDraft] = useState<Draft>(() => ({ title: note?.title ?? '', body: note?.body ?? '', course: note?.course ?? defaultCourse ?? '', pinned: note?.pinned ?? false }));
   const [saving, setSaving] = useState(false);
-  const bodyRef = useRef<HTMLTextAreaElement>(null);
   const latest = useRef(draft);
   const idRef = useRef<string | null>(note?.id ?? null);
   const savedRef = useRef(JSON.stringify(draft));
@@ -116,14 +115,6 @@ export const NoteDialog: React.FC<NoteDialogProps> = ({ note, defaultCourse, onS
   const viewWords = wordCountOf(draft.body);
   const readMins = readTimeMinutes(draft.body);
   const headings = mode === 'view' && draft.body ? extractHeadings(draft.body, NOTE_FORMAT) : [];
-  // Edit from reading: the cursor goes into the text, so typing lands in the note.
-  useEffect(() => {
-    const el = bodyRef.current;
-    if (mode === 'edit' && note && el) {
-      el.focus();
-      el.setSelectionRange(el.value.length, el.value.length);
-    }
-  }, [mode, note]);
 
   const actions =
     mode === 'view' && note ? (
@@ -266,13 +257,12 @@ export const NoteDialog: React.FC<NoteDialogProps> = ({ note, defaultCourse, onS
                 id="note-body"
                 label="Note"
                 hideLabel
-                hidePreview
                 hideExport
+                autoFocus={mode === 'edit' && !!note}
                 text={draft.body}
                 onChange={(next) => edit({ body: next.slice(0, NOTE_BODY_MAX) })}
                 maxLength={NOTE_BODY_MAX}
                 placeholder="Write here. Use the buttons for headings, bold, italic, lists and checklists."
-                textRef={bodyRef}
                 format={NOTE_FORMAT}
                 exportTitle={draft.title || 'Note'}
                 footer={

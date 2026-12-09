@@ -224,16 +224,8 @@ const NotesEditor: React.FC<{ assignment: Assignment; registerFlush: (f: () => v
   onFullScreen
 }) => {
   const { text, change, flush, status, wordCount } = useDraftText(assignment.id);
-  const areaRef = useRef<HTMLTextAreaElement>(null);
   const boxId = useId();
   useEffect(() => registerFlush(flush), [flush, registerFlush]);
-  // The notes box grows with the text, so the page is the only thing that scrolls (a box with its own scroll inside a scrolling page is hard to use on a phone).
-  useEffect(() => {
-    const el = areaRef.current;
-    if (!el) return;
-    el.style.height = 'auto';
-    el.style.height = `${Math.max(280, el.scrollHeight + 2)}px`;
-  }, [text]);
 
   return (
     <section aria-labelledby={`${boxId}-h`} className="space-y-2">
@@ -253,7 +245,6 @@ const NotesEditor: React.FC<{ assignment: Assignment; registerFlush: (f: () => v
         onChange={change}
         maxLength={MAX_DRAFT_BODY}
         placeholder="What the lecturer said, page numbers, your draft. Use the buttons above for headings, bold, italic and lists."
-        textRef={areaRef}
         exportTitle={assignment.title}
         onBeforeExport={flush}
         toolbarExtra={

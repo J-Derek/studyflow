@@ -44,7 +44,8 @@ test('writing for an assignment shows in Notes, is searchable, and opens the wri
   await expect(space).toBeVisible();
   await expect(space).toContainText('Writing: Contract law essay');
   const area = page.getByRole('textbox', { name: 'Your writing' });
-  await expect(area).toHaveValue('## Offer\n\nAn **offer** must be clear.');
+  await expect(area.locator('h2')).toHaveText('Offer');
+  await expect(area.locator('strong')).toHaveText('offer');
   await area.fill('Acceptance must mirror the offer.');
   await space.getByRole('button', { name: 'Close writing space' }).click();
   await expect(space).toHaveCount(0);

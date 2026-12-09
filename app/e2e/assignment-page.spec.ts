@@ -80,7 +80,8 @@ test('an old short note is moved into the notes once, and the card offers one ki
   await expect(c.getByText('Add a note', { exact: true })).toHaveCount(0);
 
   await c.getByText('LAW 101').click();
-  await expect(notesBox(page)).toHaveValue('Bring the bundle\n\nOpening speech');
+  await expect(notesBox(page)).toContainText('Bring the bundle');
+  await expect(notesBox(page)).toContainText('Opening speech');
   const stored = () =>
     page.evaluate((i) => {
       const s = (window as unknown as W).__store.getState();
@@ -91,7 +92,8 @@ test('an old short note is moved into the notes once, and the card offers one ki
   // opening it again does not add the old note a second time
   await page.getByRole('button', { name: 'All assignments' }).click();
   await card(page, 'Moot court').getByText('LAW 101').click();
-  await expect(notesBox(page)).toHaveValue('Bring the bundle\n\nOpening speech');
+  await expect(notesBox(page)).toContainText('Bring the bundle');
+  await expect(notesBox(page)).toContainText('Opening speech');
 
   // the edit dialog has no notes box of its own
   await page.getByRole('button', { name: 'Edit', exact: true }).click();
@@ -121,16 +123,16 @@ test('notes save on the page, Full screen opens them, and closing keeps the text
   const space = page.getByTestId('writing-space');
   await expect(space).toBeVisible();
   const area = page.getByRole('textbox', { name: 'Your writing' });
-  await expect(area).toHaveValue('Duty of care');
+  await expect(area).toContainText('Duty of care');
   await area.fill('Duty of care and breach');
   await space.getByRole('button', { name: 'Close writing space' }).click();
   await expect(space).toHaveCount(0);
-  await expect(notesBox(page)).toHaveValue('Duty of care and breach');
+  await expect(notesBox(page)).toContainText('Duty of care and breach');
 
   // what was typed just before Full screen is there too (saved before it opens)
   await notesBox(page).fill('Typed then straight to full screen');
   await page.getByRole('button', { name: 'Full screen' }).click();
-  await expect(area).toHaveValue('Typed then straight to full screen');
+  await expect(area).toContainText('Typed then straight to full screen');
   await page.keyboard.press('Escape');
   await expect(space).toHaveCount(0);
 });

@@ -1,4 +1,4 @@
-import React, { useId, useRef } from 'react';
+import React, { useId } from 'react';
 import { X } from 'lucide-react';
 import type { Assignment } from '../types';
 import { useDialog } from '../lib/useDialog';
@@ -13,7 +13,6 @@ import { WritingEditor } from './WritingEditor';
  */
 export const WritingSpace: React.FC<{ assignment: Assignment; onClose: () => void }> = ({ assignment, onClose }) => {
   const { text, change, flush, status, wordCount } = useDraftText(assignment.id);
-  const areaRef = useRef<HTMLTextAreaElement>(null);
   const titleId = useId();
 
   const close = () => {
@@ -50,7 +49,6 @@ export const WritingSpace: React.FC<{ assignment: Assignment; onClose: () => voi
           onChange={change}
           maxLength={MAX_DRAFT_BODY}
           placeholder="Start writing. Use the buttons above for headings, bold, italic and lists."
-          textRef={areaRef}
           exportTitle={assignment.title}
           onBeforeExport={flush}
           fill
