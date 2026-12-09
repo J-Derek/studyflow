@@ -212,7 +212,7 @@ const CourseDetail: React.FC<{ course: CourseGrade; onBack: () => void }> = ({ c
   const standing = standingOf(summary.gradePct, scale);
   const todayDay = new Date().getDay();
   const hasClassesToday = summary.classes.some((s) => s.dayOfWeek === todayDay);
-  const hasGrades = course.assessments.some((a) => a.score !== undefined);
+  const hasGrades = course.assessments.length > 0;
   const filesVisible = FILES_ON && summary.notes.length > 0;
   const plan = courseSectionPlan({
     hasClassesToday,
