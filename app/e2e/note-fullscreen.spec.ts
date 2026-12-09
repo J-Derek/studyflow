@@ -19,10 +19,13 @@ test('the note editor fills the page, keeps what was typed, and Escape leaves it
   expect((await body.boundingBox())!.height).toBeGreaterThan(300);
 
   // still editable, and the formatting buttons still work
-  await body.press('End');
-  await body.pressSequentially(' and more');
+  await body.click();
+  await body.press('Control+End');
+  await body.pressSequentially(' and more ');
   await dialog.getByRole('button', { name: 'Bold' }).click();
-  await expect(body).toHaveValue(/First line and more.*\*\*/s);
+  await body.pressSequentially('bold');
+  await expect(body).toContainText('First line and more');
+  await expect(body.locator('strong')).toHaveText('bold');
 
   await dialog.getByRole('button', { name: 'Done', exact: true }).click();
   await expect(page.getByText('Physics').first()).toBeVisible();

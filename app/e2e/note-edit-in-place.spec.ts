@@ -26,6 +26,8 @@ for (const [label, size] of [['desktop', { width: 1280, height: 800 }], ['phone'
     await page.getByRole('button', { name: 'Edit', exact: true }).click();
     const area = page.getByLabel('Note', { exact: true });
     await expect(area).toBeVisible();
+    await area.click();
+    await page.keyboard.press('Control+End');
     await page.keyboard.type(' ADDED');
     await page.getByRole('button', { name: 'Done', exact: true }).click();
 
