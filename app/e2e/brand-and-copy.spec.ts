@@ -3,11 +3,11 @@ import { expect, test } from '@playwright/test';
 /** One brand mark everywhere, and plain words instead of hype. */
 type W = { __store?: { getState: () => { userId: string | null } } };
 
-test('the sidebar shows the StudyFlow layers mark, not a generic icon', async ({ page }) => {
+test('the sidebar shows the StudyFlow brand mark, not a generic icon', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto('/');
   await page.waitForFunction(() => !!(window as unknown as W).__store?.getState().userId);
-  const mark = page.locator('aside svg rect[fill="#312E81"]').first();
+  const mark = page.locator('aside svg rect[fill="#FAF9F6"]').first();
   await expect(mark).toBeAttached();
 });
 

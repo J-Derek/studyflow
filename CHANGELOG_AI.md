@@ -2,6 +2,12 @@
 
 Add an entry at every handoff. Record only what you verified.
 
+## 2026-12-09, Antigravity: PR 6 (`feat/bespoke-brand-logo`)
+- Branch `feat/bespoke-brand-logo` from `main` `ddc2632` (after `#130` merged).
+- Implemented Derek's chosen Option 2 logo (`#FAF9F6` tile, three ascending `#1E1B4B` bars, `#059669` dot) in `app/src/components/BrandMark.tsx`, `app/public/favicon.svg`, `app/public/icons.svg`, `favicon-32.png`, `favicon-48.png`, `favicon.ico`, and `app/public/icons/*`, and updated `app/e2e/brand-and-copy.spec.ts`.
+- Checks: local `npx tsc -b`, `npm test`, `npm run lint` run in `app/`; full Playwright e2e runs in CI.
+- Next: CI on PR 6, merge when green — finishes the 6-PR UX/logic plan.
+
 ## 2026-12-09, Antigravity: PR 5 (`feat/smart-course-hub`)
 - Rebased cleanly onto `main` `746720b` (after `#129` merged).
 - Added `courseSectionPlan` (`app/src/utils/coursesView.ts` + `coursesView.test.ts`) and collapsible `<Section />` in `Courses.tsx` (today's classes first + `Today` badge, Notes surfaced first when nothing due, empty sections collapsed; `Grades` stays open whenever assessments exist so score/what-if flows work in 1 tap).
