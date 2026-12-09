@@ -3,14 +3,23 @@
 Add an entry at every handoff. Record only what you verified.
 
 ## 2026-12-09, Antigravity: UX, folding, GPA coverage, and real PDF export (`fix/ux-polish-exports-folding`)
-- Branch `fix/ux-polish-exports-folding` from `origin/main` `c839690`.
+- Branch `fix/ux-polish-exports-folding` from `origin/main` `c839690` (merged `origin/main` `3e233cc` after `#132` merged).
 - Added zero-dependency multi-page PDF 1.4 generator `app/src/lib/exportPdf.ts` (+ `exportPdf.test.ts`) and wired `ExportButtons.tsx` PDF action to download a real `.pdf` document (while keeping `#print-root` intact for browser print).
 - Updated `app/src/pages/Courses.tsx`: made every `Section` (`Grades`, `Notes`, `Deadlines`, `Classes`, `Files`) foldable anytime; added inline `+ Add class` form under `Classes`; wired `popstate` hardware-Back support for `CourseDetail`.
-- Updated `app/src/pages/Assignments.tsx`: removed empty `Add notes` row from list cards and compacted note previews to 1 line for shorter list cards.
+- Updated `app/src/pages/Assignments.tsx`: compacted note previews to 1 line and removed empty `Add notes` row from list cards; updated `app/e2e/today-edit.spec.ts` to open notes via the `More actions` menu.
 - Updated `app/src/pages/Grades.tsx` (`GpaStrip`): added `"Based on X of Y courses with graded work"` coverage note when unadded or ungraded courses exist.
 - Updated `app/src/pages/Settings.tsx`: left-aligned `max-w-3xl` container instead of narrow centered `max-w-xl mx-auto`.
 - Checks: `npx tsc -b` (0 errors), `npm test` (86 files / 582 tests passed), `npm run lint` (0 errors) in `app/`; full Playwright e2e runs in CI.
-- Next: CI on this PR; Claude reviews & merges when green (alongside PR #132 `feat/wysiwyg-editor`).
+- Next: CI on PR #133; Claude reviews & merges when green.
+
+## 2026-12-09, Antigravity: Single-pane WYSIWYG editor (`feat/wysiwyg-editor`)
+- Branch `feat/wysiwyg-editor` from `main` `c839690` (after `#131` merged).
+- Installed `@tiptap/react`, `@tiptap/pm`, `@tiptap/starter-kit`, `@tiptap/extension-task-list`, `@tiptap/extension-task-item`.
+- Added `app/src/utils/wysiwygMarkdown.ts` (+ `wysiwygMarkdown.test.ts`) to convert `miniMarkdown <-> Tiptap HTML` safely while preserving existing Firestore storage, Word/PDF exports, and shared notes.
+- Replaced `<textarea>` + split Preview in `WritingEditor.tsx` with a full-width Tiptap WYSIWYG editor across Notes, AssignmentDetail, and WritingSpace; added active `aria-pressed` states in `FormatToolbar.tsx` and ProseMirror styles in `index.css`.
+- Updated `NoteDialog.tsx`, `AssignmentDetail.tsx`, `WritingSpace.tsx`, and e2e specs (`writing-space.spec.ts`, `notes-format.spec.ts`, `notes-writing.spec.ts`, `assignment-page.spec.ts`, `phone-360.spec.ts`).
+- Fixed CI e2e issues on `694ae28`: `min-h-[320px]` when not full-screen, `autofocus: 'start'` so long notes keep the toolbar in view, `ul[data-type="taskList"] > li` selector for Tiptap v3, and `getByRole('textbox', { name: 'Notes' })` in `phone-360.spec.ts`.
+- Checks: local `npx tsc -b`, `npm test`, `npm run lint` run in `app/`; full Playwright e2e runs in CI.
 
 ## 2026-12-09, Antigravity: PR 6 (`feat/bespoke-brand-logo`)
 - Branch `feat/bespoke-brand-logo` from `main` `ddc2632` (after `#130` merged).

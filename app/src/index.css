@@ -220,3 +220,18 @@ summary:focus-visible,
   /* zero specificity: a dialog's own max-height class (and the full-screen sheets) still win */
   :where([role='dialog'][aria-modal='true']:not([data-fullscreen]):not(.fixed)) { max-height: calc(var(--vvh, 100dvh) - 2rem); overflow-y: auto; }
 }
+
+/* Tiptap WYSIWYG editor typography and interactive checklists */
+.sf-prosemirror > * + * { margin-top: 0.65rem; }
+.sf-prosemirror h1 { @apply font-display text-2xl font-semibold text-zinc-900 dark:text-zinc-50; }
+.sf-prosemirror h2 { @apply font-display text-lg font-semibold text-zinc-900 dark:text-zinc-50 mt-4; }
+.sf-prosemirror h3 { @apply font-semibold text-zinc-900 dark:text-zinc-50 mt-3; }
+.sf-prosemirror ul:not([data-type='taskList']) { @apply list-disc pl-5 space-y-1; }
+.sf-prosemirror ol { @apply list-decimal pl-5 space-y-1; }
+.sf-prosemirror a { @apply text-blue-700 dark:text-blue-300 underline underline-offset-2; }
+.sf-prosemirror ul[data-type='taskList'] { @apply list-none pl-0 space-y-1; }
+.sf-prosemirror ul[data-type='taskList'] li { @apply flex items-start gap-2.5 min-h-[36px]; }
+.sf-prosemirror ul[data-type='taskList'] li > label { @apply flex items-center pt-0.5 select-none cursor-pointer; }
+.sf-prosemirror ul[data-type='taskList'] li > label input[type='checkbox'] { @apply h-4 w-4 rounded border-zinc-400 dark:border-zinc-500 text-blue-600 cursor-pointer; }
+.sf-prosemirror ul[data-type='taskList'] li > div { @apply flex-1 min-w-0; }
+.sf-prosemirror ul[data-type='taskList'] li[data-checked='true'] > div { @apply line-through text-zinc-500 dark:text-zinc-400; }

@@ -17,15 +17,15 @@ test('the note editor has the formatting buttons, and a saved note reads formatt
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Title').fill('Week 3');
   const body = dialog.getByLabel('Note');
-  await body.fill('Offer and acceptance\nSlides: https://example.com/w3');
-
-  // the same buttons as the writing space, and they keep the cursor in the text
-  await body.evaluate((el) => (el as HTMLTextAreaElement).setSelectionRange(0, 5));
-  await dialog.getByRole('button', { name: 'Bold' }).click();
-  await expect(body).toHaveValue('**Offer** and acceptance\nSlides: https://example.com/w3');
-  await body.evaluate((el) => (el as HTMLTextAreaElement).setSelectionRange(0, 0));
+  await body.click();
   await dialog.getByRole('button', { name: 'Heading' }).click();
-  await expect(body).toHaveValue('## **Offer** and acceptance\nSlides: https://example.com/w3');
+  await dialog.getByRole('button', { name: 'Bold' }).click();
+  await page.keyboard.type('Offer');
+  await dialog.getByRole('button', { name: 'Bold' }).click();
+  await page.keyboard.type(' and acceptance');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('Slides: https://example.com/w3');
+  await expect(body.locator('h2 strong')).toHaveText('Offer');
   for (const name of ['Italic', 'Bulleted list', 'Numbered list', 'Checklist']) await expect(dialog.getByRole('button', { name, exact: true })).toBeVisible();
   await dialog.getByRole('button', { name: 'Done', exact: true }).click();
 
@@ -81,19 +81,18 @@ test('a note exports to Word and to PDF, including checklists', async ({ page })
   await page.emulateMedia({ media: 'screen' });
 });
 
-test('ticking a checklist item in View mode saves through autosave, and beforeinput Enter continues lists', async ({ page }) => {
+test('ticking a checklist item in View mode saves through autosave, and Enter continues checklists in WYSIWYG', async ({ page }) => {
   await ready(page);
   await page.getByRole('button', { name: 'Add your first note' }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Title').fill('Checklist note');
   const body = dialog.getByLabel('Note');
-  await body.fill('- [ ] first item');
-  await body.evaluate((el) => {
-    const t = el as HTMLTextAreaElement;
-    t.setSelectionRange(t.value.length, t.value.length);
-    t.dispatchEvent(new InputEvent('beforeinput', { bubbles: true, cancelable: true, inputType: 'insertLineBreak' }));
-  });
-  await expect(body).toHaveValue('- [ ] first item\n- [ ] ');
+  await body.click();
+  await dialog.getByRole('button', { name: 'Checklist' }).click();
+  await page.keyboard.type('first item');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('second item');
+  await expect(body.locator('ul[data-type="taskList"] > li')).toHaveCount(2);
   await dialog.getByRole('button', { name: 'Done', exact: true }).click();
 
   // Reopen in View mode and tick the checkbox; wait for autosave and verify after reload.
