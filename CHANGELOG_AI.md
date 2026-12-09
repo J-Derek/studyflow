@@ -12,7 +12,8 @@ Add an entry at every handoff. Record only what you verified.
 - **Physical vs Online classes (`firestore.rules` updated):** Added optional `mode?: 'physical' | 'online'` and `location?: string` (`LIMITS.blockLocation = 300`) to `StudySession`, `firestoreMappers.ts`, `backupValidator.ts`, `shareCourse.ts`, `studyFlowStore.ts`, `Calendar.tsx`, `Courses.tsx`, `Dashboard.tsx`, `SharedCourseView.tsx`, and `firestore.rules` (`isValidSession`).
 - **Shared views:** Added `← Back to StudyFlow` top navigation in `SharedNotePage.tsx`, fixed raw decimal score display (`formatPercent`) in `SharedCourseView.tsx`, and folded empty shared sections.
 - **Checks:** `npx tsc -b` (0 errors), `npm test` (87 files / 586 tests passed), `npm run lint` (0 errors); updated `coursesView.test.ts`, `firestoreMappers.test.ts`, and affected E2E specs (`courses-notes.spec.ts`, `courses.spec.ts`, `grades-cloud-clamp.spec.ts`, `grading-edit.spec.ts`, `marks-input.spec.ts`, `quick-fixes.spec.ts`, `what-if-honest.spec.ts`).
-- **Next:** Deploy `firestore.rules` BEFORE merging this PR (`firebase deploy --only firestore:rules --project studyflow-app-8f038`), then merge once CI is green.
+- **E2E follow-up (`875fad6`):** Fixed `Pin to top` aria-label collision in `NoteDialog.tsx`, kept `< 600` char assignment notes open inline in `AssignmentDetail.tsx` (clamping `>= 600` chars), removed duplicate checkbox from `SelectionBar` in `BulkSelect.tsx`, and unfolded `Grades` in `courses.spec.ts`.
+- **Next:** Derek already deployed `firestore.rules`; merge PR #135 once CI is green.
 
 ## 2026-12-09, Antigravity: UX, folding, GPA coverage, and real PDF export (`fix/ux-polish-exports-folding`)
 - Branch `fix/ux-polish-exports-folding` from `origin/main` `c839690` (merged `origin/main` `3e233cc` after `#132` merged).

@@ -3,8 +3,7 @@
 Update this at every handoff (see `AGENTS.md`). Last updated: 2026-12-10 by Antigravity, `feat/ux-10x-notes-layout-classes`. Nothing here is verified beyond what each line says.
 
 ## NEXT STEPS (for the next agent)
-1. Derek deploys `firestore.rules` BEFORE merging PR (`.\app\node_modules\.bin\firebase.cmd deploy --only firestore:rules --project studyflow-app-8f038`) because `isValidSession` now allows optional `mode` (`physical`/`online`) and `location`.
-2. Merge `feat/ux-10x-notes-layout-classes` once CI is green, then Derek tests on phone & desktop and decides when to start Kai (AI) v2.
+Derek already deployed `firestore.rules` (`isValidSession` `mode` & `location`). Merge PR #135 (`feat/ux-10x-notes-layout-classes` at `875fad6`) once CI is green, then Derek tests on phone & desktop and decides when to start Kai (AI) v2.
 
 ## Active plan (UX and logic, written by Antigravity, reviewed by Claude)
 One PR at a time, each branched from the new `main`:
