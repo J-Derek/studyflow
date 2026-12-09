@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { COURSES_VIEW_KEY, readCoursesView, saveCoursesView } from './coursesView';
+import { COURSES_VIEW_KEY, courseSectionPlan, readCoursesView, saveCoursesView } from './coursesView';
 
 function memStorage() {
   const map = new Map<string, string>();
@@ -25,5 +25,33 @@ describe('coursesView device preference', () => {
     expect(readCoursesView(s)).toBe('grid');
     saveCoursesView('list', s);
     expect(readCoursesView(s)).toBe('list');
+  });
+});
+
+describe('courseSectionPlan', () => {
+  it('puts today classes and pending deadlines first, keeping active sections open', () => {
+    const plan = courseSectionPlan({
+      hasClassesToday: true,
+      pendingCount: 2,
+      notesCount: 1,
+      filesVisible: true,
+      hasGrades: true,
+      classesCount: 2
+    });
+    expect(plan.order).toEqual(['classes', 'deadlines', 'notes', 'files', 'grades']);
+    expect(plan.open).toEqual({ classes: true, deadlines: true, notes: true, files: true, grades: true });
+  });
+
+  it('puts Notes first and collapses empty/unused sections when nothing is due', () => {
+    const plan = courseSectionPlan({
+      hasClassesToday: false,
+      pendingCount: 0,
+      notesCount: 2,
+      filesVisible: false,
+      hasGrades: false,
+      classesCount: 0
+    });
+    expect(plan.order).toEqual(['notes', 'deadlines', 'grades', 'classes']);
+    expect(plan.open).toEqual({ classes: false, deadlines: false, notes: true, files: false, grades: false });
   });
 });

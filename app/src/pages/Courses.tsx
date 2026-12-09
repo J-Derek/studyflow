@@ -6,7 +6,7 @@ import { courseSummary, newCourseFromCode, unlistedCourses } from '../utils/cour
 import { gradeLabel, targetLabel, type GradingScale } from '../utils/gradingScale';
 import { getDaysRemaining, plural } from '../utils/formatters';
 import { kindOf, CLASS_TYPE_META } from '../utils/kinds';
-import { readCoursesView, saveCoursesView, type CoursesView } from '../utils/coursesView';
+import { readCoursesView, saveCoursesView, courseSectionPlan, type CoursesView, type CourseSectionKey } from '../utils/coursesView';
 import { useIsPhone } from '../lib/useIsPhone';
 import { KindBadge } from '../components/KindBadge';
 import { confirmAction } from '../lib/confirm';
@@ -68,25 +68,46 @@ const Standing: React.FC<{ text: string }> = ({ text }) => (
   <span className="shrink-0 px-2 py-0.5 rounded-md text-xs tabular-nums font-semibold bg-zinc-100 dark:bg-zinc-800 text-zinc-800 dark:text-zinc-200">{text}</span>
 );
 
-/** One part of a course: a heading with its count and one action, then its content or a short empty line. */
-const Section: React.FC<{ title: string; icon: LucideIcon; count?: number; action?: React.ReactNode; empty: string | false; children?: React.ReactNode }> = ({
-  title,
-  icon: Icon,
-  count,
-  action,
-  empty,
-  children
-}) => (
-  <section aria-label={title} className={`${SURFACE} px-4 pb-4`}>
-    <div className="flex items-center justify-between gap-2 min-h-[56px]">
-      <h3 className="flex items-center gap-2 text-sm font-semibold text-zinc-900 dark:text-zinc-100">
-        <Icon className={`h-4 w-4 shrink-0 ${MUTED}`} aria-hidden="true" />
-        {title}
-        {count !== undefined && count > 0 && <span className={`font-normal tabular-nums ${MUTED}`}>{count}</span>}
-      </h3>
-      {action}
-    </div>
-    {empty ? <p className={`text-sm ${MUTED}`}>{empty}</p> : children}
+/** One part of a course: open when it has active items, or tucked closed when empty/unused. */
+const Section: React.FC<{
+  title: string;
+  icon: LucideIcon;
+  count?: number;
+  action?: React.ReactNode;
+  empty: string | false;
+  defaultOpen?: boolean;
+  children?: React.ReactNode;
+}> = ({ title, icon: Icon, count, action, empty, defaultOpen = true, children }) => (
+  <section aria-label={title} className={`${SURFACE} px-4 ${defaultOpen ? 'pb-4' : ''}`}>
+    {defaultOpen ? (
+      <>
+        <div className="flex items-center justify-between gap-2 min-h-[56px]">
+          <h3 className="flex items-center gap-2 text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+            <Icon className={`h-4 w-4 shrink-0 ${MUTED}`} aria-hidden="true" />
+            {title}
+            {count !== undefined && count > 0 && <span className={`font-normal tabular-nums ${MUTED}`}>{count}</span>}
+          </h3>
+          {action}
+        </div>
+        {empty ? <p className={`text-sm ${MUTED}`}>{empty}</p> : children}
+      </>
+    ) : (
+      <details className="group">
+        <summary className="flex items-center justify-between gap-2 min-h-[56px] cursor-pointer list-none [&::-webkit-details-marker]:hidden">
+          <h3 className="flex items-center gap-2 text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+            <Icon className={`h-4 w-4 shrink-0 ${MUTED}`} aria-hidden="true" />
+            {title}
+            {count !== undefined && count > 0 && <span className={`font-normal tabular-nums ${MUTED}`}>{count}</span>}
+            {empty && <span className={`font-normal text-xs ${MUTED}`}>· {empty}</span>}
+          </h3>
+          <ChevronRight className={`h-4 w-4 shrink-0 ${MUTED} transition-transform group-open:rotate-90`} aria-hidden="true" />
+        </summary>
+        <div className="pb-4 space-y-3">
+          {action && <div>{action}</div>}
+          {!empty && children}
+        </div>
+      </details>
+    )}
   </section>
 );
 
@@ -189,6 +210,111 @@ const CourseDetail: React.FC<{ course: CourseGrade; onBack: () => void }> = ({ c
   const openNote = noteOpen?.id ? notes.find((n) => n.id === noteOpen.id) ?? null : null;
   const noteDialogOpen = noteOpen !== null && (noteOpen.id === null || openNote !== null);
   const standing = standingOf(summary.gradePct, scale);
+  const todayDay = new Date().getDay();
+  const hasClassesToday = summary.classes.some((s) => s.dayOfWeek === todayDay);
+  const hasGrades = course.assessments.some((a) => a.score !== undefined);
+  const filesVisible = FILES_ON && summary.notes.length > 0;
+  const plan = courseSectionPlan({
+    hasClassesToday,
+    pendingCount: summary.pending.length,
+    notesCount: summary.notes.length,
+    filesVisible,
+    hasGrades,
+    classesCount: summary.classes.length
+  });
+
+  const sections: Record<CourseSectionKey, React.ReactNode> = {
+    deadlines: (
+      <React.Fragment key="deadlines">
+        <Section
+          title="Deadlines"
+          icon={CalendarClock}
+          count={summary.pending.length}
+          defaultOpen={plan.open.deadlines}
+          empty={summary.pending.length === 0 && 'Nothing due.'}
+          action={
+            <button type="button" onClick={() => setAdding(true)} aria-label="Add deadline for this course" className={SECONDARY_BUTTON}>
+              <Plus className="h-3.5 w-3.5" aria-hidden="true" /> Add deadline
+            </button>
+          }
+        >
+          <ul className="divide-y divide-zinc-200/70 dark:divide-zinc-800/70">
+            {summary.pending.map((a) => (
+              <li key={a.id} className="flex items-center gap-2 py-2.5 min-h-[44px] text-sm">
+                <span className="flex-1 min-w-0 text-zinc-900 dark:text-zinc-100 [overflow-wrap:anywhere]">{a.title}</span>
+                {kindOf(a) !== 'assignment' && <KindBadge kind={kindOf(a)} />}
+                <span className={`tabular-nums text-xs shrink-0 ${MUTED}`}>{getDaysRemaining(a.dueDate).label}</span>
+              </li>
+            ))}
+          </ul>
+        </Section>
+        {summary.done.length > 0 && <p className={`-mt-2 px-1 text-xs ${MUTED}`}>{summary.done.length} finished</p>}
+      </React.Fragment>
+    ),
+    notes: (
+      <Section
+        key="notes"
+        title="Notes"
+        icon={NotebookPen}
+        count={summary.notes.length}
+        defaultOpen={plan.open.notes}
+        empty={summary.notes.length === 0 && 'No notes yet.'}
+        action={
+          <button type="button" onClick={() => setNoteOpen({ id: null })} aria-label="New note for this course" className={SECONDARY_BUTTON}>
+            <Plus className="h-3.5 w-3.5" aria-hidden="true" /> New note
+          </button>
+        }
+      >
+        <ul className="divide-y divide-zinc-200/70 dark:divide-zinc-800/70">
+          {summary.notes.map((n) => (
+            <li key={n.id}>
+              <button
+                type="button"
+                onClick={() => setNoteOpen({ id: n.id })}
+                className="w-full flex items-center gap-2 min-h-[44px] py-2 text-left text-sm text-zinc-900 dark:text-zinc-100 hover:underline underline-offset-2 cursor-pointer [overflow-wrap:anywhere]"
+              >
+                <NotebookPen className={`h-4 w-4 shrink-0 ${MUTED}`} aria-hidden="true" />
+                <span className="flex-1 min-w-0">{n.title}</span>
+                <ChevronRight className={`h-4 w-4 shrink-0 ${MUTED}`} aria-hidden="true" />
+              </button>
+            </li>
+          ))}
+        </ul>
+      </Section>
+    ),
+    files: filesVisible ? (
+      <Section key="files" title="Files" icon={Paperclip} empty={false}>
+        <ul className="divide-y divide-zinc-200/70 dark:divide-zinc-800/70">
+          {summary.notes.map((n) => (
+            <NoteFiles key={n.id} note={n} />
+          ))}
+        </ul>
+      </Section>
+    ) : null,
+    grades: (
+      <Section key="grades" title="Grades" icon={GraduationCap} defaultOpen={plan.open.grades} empty={false}>
+        <CourseGrades course={course} />
+      </Section>
+    ),
+    classes: (
+      <Section key="classes" title="Classes" icon={Clock} count={summary.classes.length} defaultOpen={plan.open.classes} empty={summary.classes.length === 0 && 'None in the timetable.'}>
+        <ul className="space-y-1">
+          {summary.classes.map((s) => (
+            <li key={s.id} className="flex flex-wrap items-center gap-x-2 min-h-[32px] text-sm text-zinc-800 dark:text-zinc-200">
+              <span className="tabular-nums">
+                {DAY[s.dayOfWeek]}
+                {s.date ? ` ${s.date}` : ''} {s.startTime} - {s.endTime}
+              </span>
+              {s.dayOfWeek === todayDay && (
+                <span className="px-1.5 py-0.5 rounded text-xs font-medium bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300">Today</span>
+              )}
+              <span className={MUTED}>· {CLASS_TYPE_META[s.type]?.label ?? s.type}</span>
+            </li>
+          ))}
+        </ul>
+      </Section>
+    )
+  };
   return (
     <div data-testid="course-detail" className="space-y-4">
       <div className="flex items-center justify-between gap-2">
@@ -232,84 +358,7 @@ const CourseDetail: React.FC<{ course: CourseGrade; onBack: () => void }> = ({ c
         )}
       </div>
 
-      <Section
-        title="Deadlines"
-        icon={CalendarClock}
-        count={summary.pending.length}
-        empty={summary.pending.length === 0 && 'Nothing due.'}
-        action={
-          <button type="button" onClick={() => setAdding(true)} aria-label="Add deadline for this course" className={SECONDARY_BUTTON}>
-            <Plus className="h-3.5 w-3.5" aria-hidden="true" /> Add deadline
-          </button>
-        }
-      >
-        <ul className="divide-y divide-zinc-200/70 dark:divide-zinc-800/70">
-          {summary.pending.map((a) => (
-            <li key={a.id} className="flex items-center gap-2 py-2.5 min-h-[44px] text-sm">
-              <span className="flex-1 min-w-0 text-zinc-900 dark:text-zinc-100 [overflow-wrap:anywhere]">{a.title}</span>
-              {kindOf(a) !== 'assignment' && <KindBadge kind={kindOf(a)} />}
-              <span className={`tabular-nums text-xs shrink-0 ${MUTED}`}>{getDaysRemaining(a.dueDate).label}</span>
-            </li>
-          ))}
-        </ul>
-      </Section>
-      {summary.done.length > 0 && <p className={`-mt-2 px-1 text-xs ${MUTED}`}>{summary.done.length} finished</p>}
-
-      <Section
-        title="Notes"
-        icon={NotebookPen}
-        count={summary.notes.length}
-        empty={summary.notes.length === 0 && 'No notes yet.'}
-        action={
-          <button type="button" onClick={() => setNoteOpen({ id: null })} aria-label="New note for this course" className={SECONDARY_BUTTON}>
-            <Plus className="h-3.5 w-3.5" aria-hidden="true" /> New note
-          </button>
-        }
-      >
-        <ul className="divide-y divide-zinc-200/70 dark:divide-zinc-800/70">
-          {summary.notes.map((n) => (
-            <li key={n.id}>
-              <button
-                type="button"
-                onClick={() => setNoteOpen({ id: n.id })}
-                className="w-full flex items-center gap-2 min-h-[44px] py-2 text-left text-sm text-zinc-900 dark:text-zinc-100 hover:underline underline-offset-2 cursor-pointer [overflow-wrap:anywhere]"
-              >
-                <NotebookPen className={`h-4 w-4 shrink-0 ${MUTED}`} aria-hidden="true" />
-                <span className="flex-1 min-w-0">{n.title}</span>
-                <ChevronRight className={`h-4 w-4 shrink-0 ${MUTED}`} aria-hidden="true" />
-              </button>
-            </li>
-          ))}
-        </ul>
-      </Section>
-
-      {FILES_ON && summary.notes.length > 0 && (
-        <Section title="Files" icon={Paperclip} empty={false}>
-          <ul className="divide-y divide-zinc-200/70 dark:divide-zinc-800/70">
-            {summary.notes.map((n) => (
-              <NoteFiles key={n.id} note={n} />
-            ))}
-          </ul>
-        </Section>
-      )}
-
-      <Section title="Grades" icon={GraduationCap} empty={false}>
-        <CourseGrades course={course} />
-      </Section>
-
-      <Section title="Classes" icon={Clock} count={summary.classes.length} empty={summary.classes.length === 0 && 'None in the timetable.'}>
-        <ul className="space-y-1">
-          {summary.classes.map((s) => (
-            <li key={s.id} className="flex flex-wrap items-center gap-x-2 min-h-[32px] text-sm text-zinc-800 dark:text-zinc-200">
-              <span className="tabular-nums">
-                {DAY[s.dayOfWeek]}
-                {s.date ? ` ${s.date}` : ''} {s.startTime} - {s.endTime}
-              </span>
-              <span className={MUTED}>· {CLASS_TYPE_META[s.type]?.label ?? s.type}</span>
-            </li>
-          ))}
-        </ul>
-      </Section>
+      {plan.order.map((k) => sections[k])}
 
       <AssignmentModal isOpen={adding} onClose={() => setAdding(false)} initialCourse={course.courseCode} />
       {noteDialogOpen && (
