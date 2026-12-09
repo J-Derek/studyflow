@@ -2,6 +2,14 @@
 
 Add an entry at every handoff. Record only what you verified.
 
+## 2026-12-09, Antigravity: Single-pane WYSIWYG editor (`feat/wysiwyg-editor`)
+- Branch `feat/wysiwyg-editor` from `main` `c839690` (after `#131` merged).
+- Installed `@tiptap/react`, `@tiptap/pm`, `@tiptap/starter-kit`, `@tiptap/extension-task-list`, `@tiptap/extension-task-item`.
+- Added `app/src/utils/wysiwygMarkdown.ts` (+ `wysiwygMarkdown.test.ts`) to convert `miniMarkdown <-> Tiptap HTML` safely while preserving existing Firestore storage, Word/PDF exports, and shared notes.
+- Replaced `<textarea>` + split Preview in `WritingEditor.tsx` with a full-width Tiptap WYSIWYG editor across Notes, AssignmentDetail, and WritingSpace; added active `aria-pressed` states in `FormatToolbar.tsx` and ProseMirror styles in `index.css`.
+- Updated `NoteDialog.tsx`, `AssignmentDetail.tsx`, `WritingSpace.tsx`, and e2e specs (`writing-space.spec.ts`, `notes-format.spec.ts`, `notes-writing.spec.ts`, `assignment-page.spec.ts`).
+- Checks: local `npx tsc -b`, `npm test`, `npm run lint` run in `app/`; full Playwright e2e runs in CI.
+
 ## 2026-12-09, Antigravity: PR 6 (`feat/bespoke-brand-logo`)
 - Branch `feat/bespoke-brand-logo` from `main` `ddc2632` (after `#130` merged).
 - Implemented Derek's chosen Option 2 logo (`#FAF9F6` tile, three ascending `#1E1B4B` bars, `#059669` dot) in `app/src/components/BrandMark.tsx`, `app/public/favicon.svg`, `app/public/icons.svg`, `favicon-32.png`, `favicon-48.png`, `favicon.ico`, and `app/public/icons/*`, and updated `app/e2e/brand-and-copy.spec.ts`.

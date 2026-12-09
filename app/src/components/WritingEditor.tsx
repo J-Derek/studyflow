@@ -1,37 +1,42 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { flushSync } from 'react-dom';
+import { EditorContent, useEditor } from '@tiptap/react';
+import StarterKit from '@tiptap/starter-kit';
+import TaskList from '@tiptap/extension-task-list';
+import TaskItem from '@tiptap/extension-task-item';
 import { FormatButtons } from './FormatToolbar';
 import { ExportButtons } from './ExportButtons';
-import { MiniMarkdown } from './MiniMarkdown';
-import { useFormatting } from '../lib/useFormatting';
-import { continueListOnEnter } from '../utils/markdownEdit';
+import type { FormatKind } from '../utils/markdownEdit';
 import type { ParseOptions } from '../utils/miniMarkdown';
+import { htmlToMarkdown, markdownToHtml } from '../utils/wysiwygMarkdown';
 
 interface WritingEditorProps {
-  /** The text box's id. */
+  /** The editor's id. */
   id: string;
-  /** The text box's accessible name. */
+  /** The editor's accessible name. */
   label: string;
   /** Keep the label for screen readers only (the surrounding page already names the box). */
   hideLabel?: boolean;
   text: string;
-  /** Receives the new text; the caller clips it to its own limit and stores it. */
+  /** Receives the new markdown text; the caller clips it to its own limit and stores it. */
   onChange: (next: string) => void;
   maxLength: number;
   placeholder: string;
-  textRef: React.RefObject<HTMLTextAreaElement | null>;
-  /** Markdown options for the preview and the exports (notes keep line breaks and link bare addresses). */
+  /** Legacy ref prop kept optional for callers. */
+  textRef?: React.RefObject<HTMLTextAreaElement | null>;
+  /** Focus the editor on mount (e.g. switching from Note View to Edit). */
+  autoFocus?: boolean;
+  /** Markdown options for parsing and exports (notes keep line breaks and link bare addresses). */
   format?: ParseOptions;
   exportTitle: string;
   /** Runs before an export, so a pending autosave lands first. */
   onBeforeExport?: () => void;
-  /** Shown under the text box: word count, limits, saving state. */
+  /** Shown under the editor: word count, limits, saving state. */
   footer?: React.ReactNode;
   /** Extra buttons at the end of the toolbar (for example Full screen). */
   toolbarExtra?: React.ReactNode;
-  /** Fill the height of the parent (full-screen writing); otherwise the box sizes to its text, so the page is the only scroll. */
+  /** Fill the height of the parent (full-screen writing); otherwise the box grows with its text. */
   fill?: boolean;
-  /** Hide the Write/Preview split (e.g. NoteDialog switches straight to the formatted reader on Done). */
+  /** Kept optional for callers; the editor is always single-pane WYSIWYG. */
   hidePreview?: boolean;
   /** Hide Word/PDF buttons from the edit toolbar when they live in View mode. */
   hideExport?: boolean;
@@ -39,9 +44,9 @@ interface WritingEditorProps {
 }
 
 /**
- * The one writing box for notes and assignments: formatting buttons, the text box, a live preview (tabs on a phone, side by side from
- * tablet width) and export to Word or PDF. It does not save anything itself: assignments autosave through useDraftText, and notes save
- * with their own Save button. Nothing the student types is ever treated as HTML.
+ * Single-pane Tiptap WYSIWYG editor shared by Notes and Assignments.
+ * Stores and emits the app's miniMarkdown subset so sync, shared notes, and Word/PDF exports stay unchanged.
+ * Raw user text is always HTML-escaped through markdownToHtml before reaching ProseMirror.
  */
 export const WritingEditor: React.FC<WritingEditorProps> = ({
   id,
@@ -51,101 +56,114 @@ export const WritingEditor: React.FC<WritingEditorProps> = ({
   onChange,
   maxLength,
   placeholder,
-  textRef,
+  autoFocus = false,
   format,
   exportTitle,
   onBeforeExport,
   footer,
   toolbarExtra,
   fill,
-  hidePreview = false,
   hideExport = false,
   className
 }) => {
-  const [mobileTab, setMobileTab] = useState<'write' | 'preview'>('write');
-  const applyFormat = useFormatting(textRef, text, onChange);
+  const [, setTick] = useState(0);
+  const lastEmitted = useRef(text);
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
 
-  const applyEnterContinuation = (e: { preventDefault: () => void }, el: HTMLTextAreaElement): boolean => {
-    const out = continueListOnEnter(el.value, el.selectionStart, el.selectionEnd);
-    if (!out) return false;
-    e.preventDefault();
-    flushSync(() => onChangeRef.current(out.text));
-    el.setSelectionRange(out.start, out.end);
-    return true;
-  };
-
-  // Android Chrome / Gboard often sends key="Unidentified" (keyCode 229) on keydown, so a native beforeinput listener catches soft Enter reliably.
-  useEffect(() => {
-    const el = textRef.current;
-    if (!el) return;
-    const onBeforeInput = (e: InputEvent) => {
-      if (e.inputType === 'insertLineBreak' || e.inputType === 'insertParagraph') {
-        applyEnterContinuation(e, el);
+  const editor = useEditor({
+    extensions: [
+      StarterKit.configure({
+        heading: { levels: [1, 2, 3] },
+        codeBlock: false,
+        blockquote: false,
+        horizontalRule: false,
+        code: false
+      }),
+      TaskList,
+      TaskItem.configure({ nested: false })
+    ],
+    content: markdownToHtml(text, format),
+    autofocus: autoFocus ? 'end' : false,
+    editorProps: {
+      attributes: {
+        id,
+        role: 'textbox',
+        'aria-label': label,
+        'aria-multiline': 'true',
+        spellcheck: 'true',
+        class: `sf-prosemirror w-full outline-none p-3.5 text-sm leading-relaxed text-zinc-900 dark:text-zinc-100 ${
+          fill ? 'min-h-[240px] h-full' : 'min-h-[280px]'
+        }`
       }
-    };
-    el.addEventListener('beforeinput', onBeforeInput);
-    return () => el.removeEventListener('beforeinput', onBeforeInput);
-  }, [textRef]);
-
-  const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.key === 'Enter' && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && !e.nativeEvent.isComposing) {
-      applyEnterContinuation(e, e.currentTarget);
+    },
+    onUpdate: ({ editor: ed }) => {
+      const md = htmlToMarkdown(ed.getHTML()).slice(0, maxLength);
+      lastEmitted.current = md;
+      onChangeRef.current(md);
+    },
+    onTransaction: () => {
+      setTick((n) => n + 1);
     }
+  });
+
+  // Sync external text changes (initial load, switching notes, or closing/reopening Full screen).
+  useEffect(() => {
+    if (!editor || text === lastEmitted.current) return;
+    lastEmitted.current = text;
+    editor.commands.setContent(markdownToHtml(text, format), { emitUpdate: false });
+  }, [editor, text, format]);
+
+  const applyFormat = (kind: FormatKind) => {
+    if (!editor) return;
+    const chain = editor.chain().focus();
+    if (kind === 'heading') chain.toggleHeading({ level: 2 }).run();
+    else if (kind === 'bold') chain.toggleBold().run();
+    else if (kind === 'italic') chain.toggleItalic().run();
+    else if (kind === 'bullet') chain.toggleBulletList().run();
+    else if (kind === 'numbered') chain.toggleOrderedList().run();
+    else if (kind === 'checklist') chain.toggleTaskList().run();
   };
+
+  const active: Partial<Record<FormatKind, boolean>> = editor
+    ? {
+        heading: editor.isActive('heading', { level: 2 }),
+        bold: editor.isActive('bold'),
+        italic: editor.isActive('italic'),
+        bullet: editor.isActive('bulletList'),
+        numbered: editor.isActive('orderedList'),
+        checklist: editor.isActive('taskList')
+      }
+    : {};
+
+  const isEmpty = !text.trim() && (!editor || editor.isEmpty);
 
   return (
     <div className={className ?? 'flex flex-col'}>
       <div role="toolbar" aria-label="Formatting" className="flex flex-wrap items-center gap-1 pb-1.5">
-        <FormatButtons onFormat={applyFormat} />
+        <FormatButtons onFormat={applyFormat} active={active} />
         <span className="flex-1" />
         {!hideExport && <ExportButtons title={exportTitle} text={text} format={format} onBeforeExport={onBeforeExport} />}
         {toolbarExtra}
       </div>
 
-      {/* On a phone the two halves are tabs; from tablet width they sit side by side */}
-      {!hidePreview && (
-        <div className="md:hidden flex gap-1 pt-2" role="group" aria-label="Show">
-          {(['write', 'preview'] as const).map((t) => (
-            <button
-              key={t}
-              type="button"
-              aria-pressed={mobileTab === t}
-              onClick={() => setMobileTab(t)}
-              className={`flex-1 min-h-[44px] rounded-md text-sm font-medium capitalize cursor-pointer ${
-                mobileTab === t ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900' : 'text-zinc-700 dark:text-zinc-300 bg-zinc-100 dark:bg-zinc-800'
-              }`}
-            >
-              {t}
-            </button>
-          ))}
+      <div className={`${fill ? 'flex-1 min-h-0 ' : ''}flex flex-col pt-2`}>
+        <label htmlFor={id} className={hideLabel ? 'sr-only' : 'block pb-1 text-xs font-medium text-zinc-700 dark:text-zinc-300'}>
+          {label}
+        </label>
+        <div
+          className={`sf-wysiwyg relative ${
+            fill ? 'flex-1 min-h-[240px] overflow-y-auto' : 'min-h-[280px]'
+          } w-full rounded-lg border border-zinc-200 dark:border-zinc-700 bg-surface-light dark:bg-zinc-900 focus-within:ring-2 focus-within:ring-blue-500`}
+        >
+          {isEmpty && (
+            <p aria-hidden="true" className="pointer-events-none absolute inset-x-3.5 top-3.5 text-sm leading-relaxed text-zinc-500 dark:text-zinc-400">
+              {placeholder}
+            </p>
+          )}
+          <EditorContent editor={editor} className={fill ? 'h-full' : undefined} />
         </div>
-      )}
-
-      <div className={`${fill ? 'flex-1 min-h-0 ' : ''}grid ${hidePreview ? 'grid-cols-1' : 'md:grid-cols-2 md:divide-x divide-zinc-200 dark:divide-zinc-800'} gap-0`}>
-        <div className={`${hidePreview || mobileTab === 'write' ? 'flex' : 'hidden'} md:flex flex-col min-h-0 ${hidePreview ? 'pt-2' : 'pt-3 md:py-3 md:pr-3'}`}>
-          <label htmlFor={id} className={hideLabel ? 'sr-only' : 'block pb-1 text-xs font-medium text-zinc-700 dark:text-zinc-300'}>
-            {label}
-          </label>
-          <textarea
-            id={id}
-            ref={textRef}
-            value={text}
-            onChange={(e) => onChange(e.target.value)}
-            onKeyDown={handleKeyDown}
-            maxLength={maxLength}
-            spellCheck
-            placeholder={placeholder}
-            className={`${fill ? 'flex-1 min-h-[240px]' : hidePreview ? 'min-h-[52dvh]' : 'min-h-[320px]'} w-full resize-y rounded-lg border border-zinc-200 dark:border-zinc-700 bg-surface-light dark:bg-zinc-900 p-3.5 text-sm leading-relaxed text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-500 dark:placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-blue-500`}
-          />
-          {footer}
-        </div>
-        {!hidePreview && (
-          <div className={`${mobileTab === 'preview' ? 'block' : 'hidden'} md:block overflow-y-auto min-h-0 pt-3 md:py-3 md:pl-3`} data-testid="draft-preview">
-            {text.trim() === '' ? <p className="text-sm text-zinc-600 dark:text-zinc-400">The preview shows here as you write.</p> : <MiniMarkdown text={text} format={format} />}
-          </div>
-        )}
+        {footer}
       </div>
     </div>
   );
