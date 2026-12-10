@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Play,
   Pause,
@@ -21,6 +21,9 @@ import { remainingSeconds } from '../lib/timerEngine';
 import { LENGTH_KEY, MODE_NAME, savedMinutes } from '../lib/timerLength';
 import { readCuesMuted, writeCuesMuted } from '../lib/timerCues';
 import { TimerLengthDialog } from '../components/TimerLengthDialog';
+import { CoursePicker } from '../components/CoursePicker';
+import { recordCourseFocus } from '../utils/focusCourses';
+import { LIMITS } from '../utils/limits';
 import { useDialog } from '../lib/useDialog';
 import type { SoundscapeType } from '../types';
 
@@ -88,6 +91,7 @@ export const FocusTimerPage: React.FC = () => {
   const {
     timer,
     nowMs,
+    focusCompletedAtMs,
     lastCue,
     pomodorosCompleted,
     timerSettings,
@@ -111,6 +115,27 @@ export const FocusTimerPage: React.FC = () => {
   // The length dialog (opened by tapping the time on the ring), and whether the end-of-block sounds are muted on this device.
   const [lengthOpen, setLengthOpen] = useState(false);
   const [cuesMuted, setCuesMuted] = useState(readCuesMuted);
+  const [focusCourse, setFocusCourse] = useState(() => {
+    try {
+      return typeof localStorage !== 'undefined' ? localStorage.getItem('studyflow_focus_course') ?? '' : '';
+    } catch {
+      return '';
+    }
+  });
+  const handleFocusCourseChange = (next: string) => {
+    setFocusCourse(next);
+    try {
+      localStorage.setItem('studyflow_focus_course', next);
+    } catch {
+      /* ignore storage blocks */
+    }
+  };
+  const lastRecordedFocusRef = useRef<number | null>(focusCompletedAtMs);
+  useEffect(() => {
+    if (!focusCompletedAtMs || focusCompletedAtMs === lastRecordedFocusRef.current) return;
+    lastRecordedFocusRef.current = focusCompletedAtMs;
+    if (focusCourse) recordCourseFocus(focusCourse, Math.round(timerSettings.focusDuration / 60));
+  }, [focusCompletedAtMs, focusCourse, timerSettings.focusDuration]);
   // Background sound is one row; its choices open in a sheet.
   const [soundOpen, setSoundOpen] = useState(false);
   const soundSheetRef = useDialog(soundOpen, () => setSoundOpen(false));
@@ -212,7 +237,7 @@ export const FocusTimerPage: React.FC = () => {
   const soundscapesList = (soundTarget === 'focus' ? focusChoices : breakChoices).map((id) => ({ id, ...sounds[id] }));
 
   return (
-    <div className="space-y-6 animate-fade-in pb-16 max-w-2xl mx-auto">
+    <div className="space-y-3 sm:space-y-5 animate-fade-in pb-16 max-w-2xl mx-auto">
       {/* Header */}
       <div className="text-center space-y-1">
         <h1 className="sr-only md:not-sr-only text-3xl md:text-4xl font-semibold text-zinc-900 dark:text-zinc-50 tracking-tight">
@@ -221,6 +246,21 @@ export const FocusTimerPage: React.FC = () => {
         <p className="hidden md:block text-xs text-zinc-600 dark:text-zinc-400 font-sans">
           Work in timed blocks, then take a break.
         </p>
+      </div>
+
+      <div className="flex justify-center">
+        <div className="w-full max-w-xs">
+          <label htmlFor="focus-course" className="sr-only">
+            Course (optional)
+          </label>
+          <CoursePicker
+            id="focus-course"
+            value={focusCourse}
+            onChange={handleFocusCourseChange}
+            maxLength={LIMITS.blockCourse}
+            className="w-full px-3 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-surface-light dark:bg-zinc-900 text-xs text-zinc-800 dark:text-zinc-200"
+          />
+        </div>
       </div>
 
       <div role="status" aria-live="polite" className="sr-only">{announcement}</div>

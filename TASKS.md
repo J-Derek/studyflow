@@ -1,9 +1,9 @@
 # TASKS.md: single list of active, pending and done work
 
-Update this at every handoff (see `AGENTS.md`). Last updated: 2026-12-10 by Antigravity, `feat/ux-10x-notes-layout-classes`. Nothing here is verified beyond what each line says.
+Update this at every handoff (see `AGENTS.md`). Last updated: 2026-12-10 by Antigravity, `feat/relational-course-links`. Nothing here is verified beyond what each line says.
 
 ## NEXT STEPS (for the next agent)
-Derek already deployed `firestore.rules` (`isValidSession` `mode` & `location`). Merge PR #135 (`feat/ux-10x-notes-layout-classes` at `875fad6`) once CI is green, then Derek tests on phone & desktop and decides when to start Kai (AI) v2.
+Merge `feat/relational-course-links` once CI is green, then Derek tests on phone & desktop and decides when to start Kai (AI) v2.
 
 ## Active plan (UX and logic, written by Antigravity, reviewed by Claude)
 One PR at a time, each branched from the new `main`:
@@ -15,7 +15,8 @@ One PR at a time, each branched from the new `main`:
 6. DONE #131: Derek picked Option 2 (warm off-white tile `#FAF9F6`, three ascending indigo bars `#1E1B4B`, emerald accent dot `#059669`); updated `BrandMark.tsx`, `favicon.svg`, `icons.svg`, `favicon-32.png`, `favicon-48.png`, `favicon.ico`, `app/public/icons/*`, and `brand-and-copy.spec.ts`.
 7. DONE #132: replaced `<textarea>` + split Preview in `WritingEditor.tsx` with a single-pane full-width Tiptap WYSIWYG editor (`wysiwygMarkdown.ts` bridge keeps `miniMarkdown` storage/exports/sharing unchanged).
 8. DONE #133: real downloadable PDF export (`exportPdf.ts`), foldable `Section` on all Course sections including `Grades`, `+ Add class` inline form, `popstate` hardware Back on `CourseDetail`, compact Assignment cards, `GpaStrip` graded-unit coverage note, left-aligned `Settings`.
-9. IN REVIEW `feat/ux-10x-notes-layout-classes`: fluid full-width workspace layout + `Full width` Note toggle, 10/10 `NoteDialog` (sticky formatting toolbar, top `Files` pill, inline course pill, `popstate` Back), bounded/foldable `AssignmentDetail` notes, `Select all` / `Clear all` toggle + Timetable bulk select, `Grades` folded by default with header standing, `Physical`/`Online` classes + `Join` link (`firestore.rules` updated), removed redundant `Write the first note` CTA, shared page `← Back to StudyFlow` nav + `formatPercent` fix (`76.7%`).
+9. DONE #135: fluid full-width workspace layout + `Full width` Note toggle, 10/10 `NoteDialog` (sticky formatting toolbar, top `Files` pill, inline course pill, `popstate` Back), bounded/foldable `AssignmentDetail` notes, `Select all` / `Clear all` toggle + Timetable bulk select, `Grades` folded by default with header standing, `Physical`/`Online` classes + `Join` link (`firestore.rules` updated), removed redundant `Write the first note` CTA, shared page `← Back to StudyFlow` nav + `formatPercent` fix (`76.7%`).
+10. IN REVIEW `feat/relational-course-links`: Timetable `<CoursePicker />`, clickable Deadlines & Classes inside `CourseDetail`, safe `renameCourse` cascade across assignments/sessions/notes + `Edit course` modal, `Also add to Timetable` for new `exam`/`test` deadlines, and Focus Timer course tracking (`focusCourses.ts` + `CourseDetail` study time).
 
 ## Waiting on Derek
 - Turn on App Check **Enforce** for Cloud Firestore once Firebase shows mostly verified traffic (it was 14% right after launch).

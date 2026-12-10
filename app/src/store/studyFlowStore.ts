@@ -49,6 +49,7 @@ import { DEFAULT_SOUND, DEFAULT_TIMER_SETTINGS, DEFAULT_VOLUME, sanitizeTimerPre
 import { reportSyncError } from '../lib/syncErrors';
 import { TIMER_LIMITS_MIN, idleTimer, pause as pauseEngine, reset as resetEngine, start as startEngine, switchMode, type TimerState } from '../lib/timerEngine';
 import { buildSampleData, isLegacySeedId } from '../utils/sampleData';
+import { belongsToCourse } from '../utils/courses';
 import { clampScore } from '../utils/academicCalculations';
 import { afterUncomplete, statusProgress } from '../utils/progress';
 import { rollRepeats } from '../utils/repeat';
@@ -192,6 +193,7 @@ interface StudyFlowState {
   /** Replaces a course's assessments (names, weights, scores), after tidying them. */
   setCourseAssessments: (courseId: string, assessments: Assessment[]) => void;
   addCourseGrade: (course: Omit<CourseGrade, 'id'>) => void;
+  renameCourse: (courseId: string, updates: { courseCode: string; courseName: string; credits?: number }) => void;
   deleteCourseGrade: (courseId: string) => void;
 
   // Focus Timer
@@ -1009,6 +1011,52 @@ export const useStudyFlowStore = create<StudyFlowState>()(
         set((state) => ({ grades: [...state.grades, newCourse] }));
         const uid = get().userId;
         if (uid) syncGradeToFirestore(uid, newCourse).catch(failed('syncGradeToFirestore', () => syncGradeToFirestore(uid, newCourse)));
+      },
+
+      renameCourse: (courseId, updates) => {
+        const current = get().grades.find((c) => c.id === courseId);
+        if (!current) return;
+        const nextCode = clampText(updates.courseCode, LIMITS.courseCode) || current.courseCode;
+        const nextName = clampText(updates.courseName, LIMITS.courseName);
+        const nextCredits =
+          updates.credits !== undefined && Number.isFinite(updates.credits)
+            ? Math.max(0, Math.min(30, updates.credits))
+            : current.credits;
+        const nextCourse: CourseGrade = { ...current, courseCode: nextCode, courseName: nextName, credits: nextCredits };
+
+        const changedAssignments: Assignment[] = [];
+        const changedSessions: StudySession[] = [];
+        const changedNotes: Note[] = [];
+
+        set((state) => ({
+          grades: state.grades.map((c) => (c.id === courseId ? nextCourse : c)),
+          assignments: state.assignments.map((a) => {
+            if (!belongsToCourse(a.course, current) || a.course === nextCode) return a;
+            const next = { ...a, course: nextCode };
+            changedAssignments.push(next);
+            return next;
+          }),
+          sessions: state.sessions.map((s) => {
+            if (!belongsToCourse(s.course, current) || s.course === nextCode) return s;
+            const next = { ...s, course: nextCode };
+            changedSessions.push(next);
+            return next;
+          }),
+          notes: state.notes.map((n) => {
+            if (!belongsToCourse(n.course, current) || n.course === nextCode) return n;
+            const next = { ...n, course: nextCode };
+            changedNotes.push(next);
+            return next;
+          })
+        }));
+
+        const uid = get().userId;
+        if (uid) {
+          syncGradeToFirestore(uid, nextCourse).catch(failed('syncGradeToFirestore', () => syncGradeToFirestore(uid, nextCourse)));
+          changedAssignments.forEach((a) => syncAssignmentToFirestore(uid, a).catch(failed('syncAssignmentToFirestore')));
+          changedSessions.forEach((s) => syncSessionToFirestore(uid, s).catch(failed('syncSessionToFirestore')));
+          changedNotes.forEach((n) => syncNoteToFirestore(uid, n).catch(failed('syncNoteToFirestore')));
+        }
       },
 
       deleteCourseGrade: (courseId) => {
