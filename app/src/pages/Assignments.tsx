@@ -5,10 +5,12 @@ import {
   CheckCircle2, 
   Circle, 
   FileText,
-  Trash2, 
-  Edit3, 
+  Paperclip,
+  Trash2,
+  Edit3,
   CheckSquare
 } from 'lucide-react';
+import { summarizeCachedFiles, subscribeFilesCache, warmNoteFiles } from '../lib/filesCache';
 import { EmptyIllustration } from '../components/EmptyIllustration';
 import { ActionMenu } from '../components/ActionMenu';
 import { useLongPress } from '../lib/useLongPress';
@@ -97,6 +99,11 @@ export const AssignmentsPage: React.FC = () => {
 
   const [currentPage, setCurrentPage] = useState(1);
   const ITEMS_PER_PAGE = 8;
+  const [, setFilesTick] = useState(0);
+  useEffect(() => {
+    warmNoteFiles(assignments.map((a) => `asg_${a.id}`));
+    return subscribeFilesCache(() => setFilesTick((n) => n + 1));
+  }, [assignments]);
 
   // Reset page when filters change
   useEffect(() => {
@@ -169,7 +176,7 @@ export const AssignmentsPage: React.FC = () => {
     });
   const deleteChosen = async () => {
     const batch = chosen;
-    const many = plural(batch.length, 'assignment');
+    const many = plural(batch.length, 'task');
     if (!(await confirmAction({ title: `Delete ${many}?`, body: 'Their notes and checklists go too. You can undo this for a few seconds.', confirmLabel: `Delete ${many}` }))) return;
     batch.forEach((a) => deleteAssignment(a.id));
     setJustDone([]);
@@ -204,7 +211,7 @@ export const AssignmentsPage: React.FC = () => {
     <div className="space-y-5 animate-fade-in pb-16">
       <div className="flex items-end justify-between gap-3">
         <div>
-        <h1 className="sr-only md:not-sr-only text-3xl md:text-4xl font-semibold text-zinc-900 dark:text-zinc-50 tracking-tight">Assignments</h1>
+        <h1 className="sr-only md:not-sr-only text-3xl md:text-4xl font-semibold text-zinc-900 dark:text-zinc-50 tracking-tight">Tasks</h1>
         <p className="hidden md:block text-sm text-zinc-600 dark:text-zinc-400">Everything due, in one list.</p>
         </div>
         {assignments.length > 0 && !selected && <SelectToggle onClick={() => setSelected(new Set())} />}
@@ -230,7 +237,7 @@ export const AssignmentsPage: React.FC = () => {
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-zinc-600 dark:text-zinc-400" />
             <input
               type="text"
-              aria-label="Search assignments" placeholder="Search by title, course or notes"
+              aria-label="Search tasks" placeholder="Search by title, course or notes"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="min-h-[44px] md:min-h-0 w-full pl-9 pr-3 py-1.5 text-xs rounded-lg border border-zinc-200 dark:border-zinc-700/80 bg-zinc-50/50 dark:bg-zinc-850 text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-500 dark:placeholder:text-zinc-400 focus:outline-none focus:ring-1 focus:ring-blue-500 dark:focus:ring-blue-400 transition"
@@ -294,7 +301,7 @@ export const AssignmentsPage: React.FC = () => {
           </div>
 
           <div className="text-xs tabular-nums text-zinc-600 dark:text-zinc-400">
-            {filteredAssignments.length} of {plural(assignments.length, 'assignment')}
+            {filteredAssignments.length} of {plural(assignments.length, 'task')}
           </div>
         </div>
       </div>
@@ -309,7 +316,7 @@ export const AssignmentsPage: React.FC = () => {
               <CheckSquare className="h-8 w-8 text-zinc-600 dark:text-zinc-400 mx-auto mb-2" />
             )}
             <h2 className="text-xs font-medium text-zinc-800 dark:text-zinc-200">
-              {assignments.length === 0 ? 'No assignments yet' : 'No assignments match filters'}
+              {assignments.length === 0 ? 'No tasks yet' : 'No tasks match filters'}
             </h2>
             <p className="text-xs text-zinc-600 dark:text-zinc-400 max-w-sm mx-auto mt-0.5">
               {assignments.length === 0
@@ -328,7 +335,7 @@ export const AssignmentsPage: React.FC = () => {
                   className="px-3.5 py-1.5 min-h-[44px] rounded-lg bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 text-xs font-medium hover:bg-zinc-800 dark:hover:bg-white/90 transition shadow-2xs cursor-pointer inline-flex items-center gap-1.5 max-w-full"
                 >
                   <Plus className="h-3.5 w-3.5 shrink-0" />
-                  <span className="truncate">Add “{searchQuery.trim()}” as an assignment</span>
+                  <span className="truncate">Add “{searchQuery.trim()}” as a task</span>
                 </button>
               </div>
             )}
@@ -339,7 +346,7 @@ export const AssignmentsPage: React.FC = () => {
                   className="px-3.5 py-1.5 min-h-[44px] rounded-lg bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 text-xs font-medium hover:bg-zinc-800 dark:hover:bg-white/90 transition shadow-2xs cursor-pointer inline-flex items-center gap-1.5"
                 >
                   <Plus className="h-3.5 w-3.5" />
-                  <span>Add your first assignment</span>
+                  <span>Add your first task</span>
                 </button>
               </div>
             )}
@@ -352,6 +359,7 @@ export const AssignmentsPage: React.FC = () => {
             const progress = progressInfo(asg);
             // One kind of note: the notes on the assignment's page (an older short note shows until the page folds it in).
             const preview = notesPreview(notesById.get(asg.id) || asg.notes || '');
+            const fileBadge = summarizeCachedFiles([`asg_${asg.id}`]);
 
             const group = groupOf.get(asg.id)!;
             return (
@@ -406,6 +414,12 @@ export const AssignmentsPage: React.FC = () => {
                         {asg.title}
                       </span>
                       {kindOf(asg) !== 'assignment' && <KindBadge kind={kindOf(asg)} />}
+                      {fileBadge.label && (
+                        <span className="shrink-0 inline-flex items-center gap-1 text-xs px-1.5 py-0.5 rounded bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300">
+                          <Paperclip className="h-3 w-3" aria-hidden="true" />
+                          {fileBadge.label}
+                        </span>
+                      )}
                       {asg.sample && (
                         <span className="shrink-0 text-xs font-medium px-1.5 py-0.5 rounded border border-zinc-300 dark:border-zinc-600 text-zinc-600 dark:text-zinc-400">
                           Sample
@@ -645,7 +659,7 @@ export const AssignmentsPage: React.FC = () => {
           role="status"
           className="sf-enter fixed left-1/2 -translate-x-1/2 bottom-20 md:bottom-6 z-40 flex items-center gap-4 rounded-lg bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 px-4 py-2.5 text-sm shadow-lg max-w-[calc(100vw-2rem)]"
         >
-          <span className="truncate">Marked {plural(justDone.length, 'assignment')} done</span>
+          <span className="truncate">Marked {plural(justDone.length, 'task')} done</span>
           <button
             type="button"
             onClick={() => {
@@ -670,7 +684,7 @@ export const AssignmentsPage: React.FC = () => {
           role="status"
           className="sf-enter fixed left-1/2 -translate-x-1/2 bottom-20 md:bottom-6 z-40 flex items-center gap-4 rounded-lg bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 px-4 py-2.5 text-sm shadow-lg max-w-[calc(100vw-2rem)]"
         >
-          <span className="truncate">{justDeleted.length === 1 ? `Deleted “${justDeleted[0]!.title}”` : `Deleted ${plural(justDeleted.length, 'assignment')}`}</span>
+          <span className="truncate">{justDeleted.length === 1 ? `Deleted “${justDeleted[0]!.title}”` : `Deleted ${plural(justDeleted.length, 'task')}`}</span>
           <button
             type="button"
             onClick={() => {

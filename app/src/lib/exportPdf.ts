@@ -124,6 +124,9 @@ function blocksToLines(title: string, blocks: Block[]): PdfLine[] {
         const mark = item.checked ? '[x]' : '[ ]';
         pushWrapped(`${mark} ${spansText(item.spans)}`, 10.5, 'F1', 12, 0, i === b.items.length - 1 ? 6 : 2);
       });
+    } else if (b.kind === 'recall') {
+      pushWrapped(`Q: ${spansText(b.question)}`, 10.5, 'F2', 0, 2, 2);
+      pushWrapped(`A: ${spansText(b.answer)}`, 10.5, 'F1', 12, 0, 6);
     }
   }
 

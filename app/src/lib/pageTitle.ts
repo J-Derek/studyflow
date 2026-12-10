@@ -4,7 +4,7 @@ import type { AppTab } from '../store/studyFlowStore';
 export const DEFAULT_TITLE = 'StudyFlow — Today, Timetable & GPA Simulator';
 
 const NAMES: Record<string, string> = {
-  assignments: 'Assignments',
+  assignments: 'Tasks',
   calendar: 'Timetable',
   timer: 'Focus timer',
   courses: 'Courses',

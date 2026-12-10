@@ -4,7 +4,15 @@ const escapeHtml = (s: string): string =>
   s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 const unescapeHtml = (s: string): string =>
-  s.replace(/&quot;/g, '"').replace(/&gt;/g, '>').replace(/&lt;/g, '<').replace(/&amp;/g, '&');
+  s
+    .replace(/&(?:nbsp|#160|#xa0);/gi, ' ')
+    .replace(/\u00A0/g, ' ')
+    .replace(/&(?:#39|apos);/gi, "'")
+    .replace(/&(?:bull|#8226);/gi, '\u2022')
+    .replace(/&quot;/g, '"')
+    .replace(/&gt;/g, '>')
+    .replace(/&lt;/g, '<')
+    .replace(/&amp;/g, '&');
 
 function spansToHtml(spans: Span[], preserveBreaks: boolean): string {
   return spans
@@ -31,6 +39,7 @@ export function markdownToHtml(src: string, opts: ParseOptions = {}): string {
     .map((b) => {
       if (b.kind === 'heading') return `<h${b.level}>${spansToHtml(b.spans, false)}</h${b.level}>`;
       if (b.kind === 'paragraph') return `<p>${spansToHtml(b.spans, preserveBreaks)}</p>`;
+      if (b.kind === 'recall') return `<p>&gt; ${spansToHtml(b.question, false)} :: ${spansToHtml(b.answer, false)}</p>`;
       if (b.kind === 'list') {
         const tag = b.ordered ? 'ol' : 'ul';
         return `<${tag}>${b.items.map((item) => `<li><p>${spansToHtml(item, false)}</p></li>`).join('')}</${tag}>`;

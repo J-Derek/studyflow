@@ -20,6 +20,7 @@ import { AssignmentModal } from '../components/AssignmentModal';
 import { FirstDeadlineCard } from '../components/FirstDeadlineCard';
 import { KindBadge } from '../components/KindBadge';
 import { BusyWeekNotice } from '../components/BusyWeekNotice';
+import { ExamCountdownStrip } from '../components/ExamCountdownStrip';
 import { WritingSpace } from '../components/WritingSpace';
 import { celebrate } from '../components/CelebrateBurst';
 import { safeHref } from '../utils/miniMarkdown';
@@ -140,6 +141,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
       )}
 
       <BusyWeekNotice assignments={assignments} />
+      <ExamCountdownStrip assignments={assignments} sessions={sessions} />
 
       {/* Zero State Activation Hero: Quick First Deadline Input */}
       {assignments.length === 0 && (
@@ -149,7 +151,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
       {/* One dominant thing first: what is due next. Everything else is quiet. */}
       {justSaved && (
         <p role="status" className="rounded-lg border border-emerald-200 dark:border-emerald-900/60 bg-emerald-50 dark:bg-emerald-950/30 px-4 py-2.5 text-sm text-emerald-900 dark:text-emerald-200">
-          Saved “{justSaved}”. Use <strong>Edit</strong> to change it, or <strong>Add assignment</strong> to add more.
+          Saved “{justSaved}”. Use <strong>Edit</strong> to change it, or <strong>Add task</strong> to add more.
         </p>
       )}
 
@@ -258,7 +260,8 @@ export const Dashboard: React.FC<DashboardProps> = ({
               <button
                 type="button"
                 onClick={openAdd}
-                aria-label="Add assignment"
+                aria-label="Add task"
+                title="Add task"
                 className="sm:hidden text-zinc-800 dark:text-zinc-100 min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-md hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer"
               >
                 <Plus className="h-4 w-4" aria-hidden="true" />
@@ -269,7 +272,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                 className="hidden sm:inline-flex text-xs font-medium text-zinc-800 dark:text-zinc-100 min-h-[44px] items-center gap-1 py-2 px-2 rounded-md hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer whitespace-nowrap"
               >
                 <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Add assignment</span>
+                <span>Add task</span>
               </button>
               <button
                 type="button"
@@ -289,14 +292,14 @@ export const Dashboard: React.FC<DashboardProps> = ({
                   <>
                     <EmptyIllustration kind="assignments" className="hidden md:block h-24 w-32 mb-2" />
                     <h3 className="text-xs font-medium text-zinc-900 dark:text-zinc-100">No deadlines scheduled yet</h3>
-                    <p className="text-xs text-zinc-600 dark:text-zinc-400 mt-0.5">Use the quick start card above or click “Add assignment” to begin.</p>
+                    <p className="text-xs text-zinc-600 dark:text-zinc-400 mt-0.5">Use the quick start card above or click “Add task” to begin.</p>
                   </>
                 ) : (
                   <>
                     <EmptyIllustration kind="done" className="hidden md:block h-28 w-36 mb-2" />
                     <h3 className="text-xs font-medium text-zinc-900 dark:text-zinc-100 inline-flex items-center gap-1.5">
                       <CheckCircle2 className="md:hidden h-4 w-4 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
-                      All assignments cleared
+                      All tasks cleared
                     </h3>
                     <p className="text-xs text-zinc-600 dark:text-zinc-400 mt-0.5">Nothing due soon.</p>
                   </>

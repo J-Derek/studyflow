@@ -1,5 +1,5 @@
 import React from 'react';
-import { Bold, CheckSquare, Heading2, Italic, List, ListOrdered } from 'lucide-react';
+import { Bold, CheckSquare, Heading2, HelpCircle, Italic, List, ListOrdered } from 'lucide-react';
 import type { FormatKind } from '../utils/markdownEdit';
 
 const TOOLS: { kind: FormatKind; label: string; Icon: typeof Bold }[] = [
@@ -8,7 +8,8 @@ const TOOLS: { kind: FormatKind; label: string; Icon: typeof Bold }[] = [
   { kind: 'italic', label: 'Italic', Icon: Italic },
   { kind: 'bullet', label: 'Bulleted list', Icon: List },
   { kind: 'numbered', label: 'Numbered list', Icon: ListOrdered },
-  { kind: 'checklist', label: 'Checklist', Icon: CheckSquare }
+  { kind: 'checklist', label: 'Checklist', Icon: CheckSquare },
+  { kind: 'recall', label: 'Recall Q&A', Icon: HelpCircle }
 ];
 
 /** The heading, bold, italic and list buttons used by the shared WYSIWYG WritingEditor. */

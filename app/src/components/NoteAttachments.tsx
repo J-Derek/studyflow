@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
-import { FileImage, FileSpreadsheet, FileText, Paperclip, Presentation, Trash2, type LucideIcon } from 'lucide-react';
+import { Columns2, FileImage, FileSpreadsheet, FileText, Paperclip, Presentation, Trash2, type LucideIcon } from 'lucide-react';
 import { auth } from '../lib/firebase';
 import { confirmAction } from '../lib/confirm';
 import { addFile, deleteFile, formatBytes, getFileBlob, listFiles, MAX_FILE_BYTES, type LocalFileMeta } from '../lib/localFiles';
+import { getCachedNoteFiles, setCachedCloudFiles, setCachedLocalFiles } from '../lib/filesCache';
 
 // Files are stored by the Worker (see docs/R2-UPLOADS.md). Only signed-in students can use them.
 const FILES_URL = (import.meta.env.VITE_FILES_API_URL as string | undefined) ?? '';
@@ -36,10 +37,15 @@ const kindOf = (type: string): { label: string; Icon: LucideIcon; tone: string }
   return { label: 'Text', Icon: FileText, tone: 'bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300' };
 };
 
+export interface SplitPdfTarget {
+  name: string;
+  blob: Blob;
+}
+
 /** Unified Files section: cloud R2 attachments when signed in, or device-only PDFs for guests (plus any legacy device PDFs). */
-export const NoteAttachments: React.FC<{ noteId: string }> = ({ noteId }) => {
-  const [files, setFiles] = useState<Attachment[]>([]);
-  const [localFiles, setLocalFiles] = useState<LocalFileMeta[]>([]);
+export const NoteAttachments: React.FC<{ noteId: string; onOpenBeside?: (pdf: SplitPdfTarget) => void }> = ({ noteId, onOpenBeside }) => {
+  const [files, setFiles] = useState<Attachment[]>(() => getCachedNoteFiles(noteId)?.cloud ?? []);
+  const [localFiles, setLocalFiles] = useState<LocalFileMeta[]>(() => getCachedNoteFiles(noteId)?.local ?? []);
   const [thumbs, setThumbs] = useState<Record<string, string>>({});
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -48,7 +54,9 @@ export const NoteAttachments: React.FC<{ noteId: string }> = ({ noteId }) => {
 
   const refreshLocal = useCallback(async () => {
     try {
-      setLocalFiles(await listFiles(noteId));
+      const next = await listFiles(noteId);
+      setLocalFiles(next);
+      setCachedLocalFiles(noteId, next);
     } catch {
       setLocalFiles([]);
     }
@@ -68,11 +76,19 @@ export const NoteAttachments: React.FC<{ noteId: string }> = ({ noteId }) => {
   );
 
   useEffect(() => {
+    const cached = getCachedNoteFiles(noteId);
+    if (cached) {
+      setFiles(cached.cloud);
+      setLocalFiles(cached.local);
+    }
     void refreshLocal();
     if (!signedIn) return;
     request(`/files?noteId=${encodeURIComponent(noteId)}`)
       .then((res) => res.json() as Promise<{ files: Attachment[] }>)
-      .then((data) => setFiles(data.files))
+      .then((data) => {
+        setFiles(data.files);
+        setCachedCloudFiles(noteId, data.files);
+      })
       .catch((err: Error) => setError(err.message));
   }, [noteId, signedIn, request, refreshLocal]);
 
@@ -109,7 +125,11 @@ export const NoteAttachments: React.FC<{ noteId: string }> = ({ noteId }) => {
           body: file
         });
         const added = (await res.json()) as Attachment;
-        setFiles((prev) => [...prev, added]);
+        setFiles((prev) => {
+          const next = [...prev, added];
+          setCachedCloudFiles(noteId, next);
+          return next;
+        });
       } else {
         await addFile(noteId, file);
         await refreshLocal();
@@ -193,9 +213,40 @@ export const NoteAttachments: React.FC<{ noteId: string }> = ({ noteId }) => {
   const remove = async (f: Attachment) => {
     try {
       await request(`/files/${f.id}`, { method: 'DELETE' });
-      setFiles((prev) => prev.filter((x) => x.id !== f.id));
+      setFiles((prev) => {
+        const next = prev.filter((x) => x.id !== f.id);
+        setCachedCloudFiles(noteId, next);
+        return next;
+      });
     } catch (err) {
       setError((err as Error).message);
+    }
+  };
+
+  const openCloudBeside = async (f: Attachment) => {
+    if (!onOpenBeside) return;
+    setError('');
+    try {
+      const raw = await fetchFile(f);
+      onOpenBeside({ name: f.name, blob: new Blob([raw], { type: 'application/pdf' }) });
+    } catch (err) {
+      setError((err as Error).message);
+    }
+  };
+
+  const openLocalBeside = async (meta: LocalFileMeta) => {
+    if (!onOpenBeside) return;
+    setError('');
+    try {
+      const blob = await getFileBlob(meta.id);
+      if (!blob) {
+        setError('That file is no longer on this device.');
+        await refreshLocal();
+        return;
+      }
+      onOpenBeside({ name: meta.name, blob });
+    } catch {
+      setError('Could not open that file.');
     }
   };
 
@@ -226,6 +277,16 @@ export const NoteAttachments: React.FC<{ noteId: string }> = ({ noteId }) => {
               >
                 Open
               </button>
+              {onOpenBeside && f.type.toLowerCase().includes('pdf') && (
+                <button
+                  type="button"
+                  onClick={() => void openCloudBeside(f)}
+                  className="hidden lg:inline-flex items-center gap-1 min-h-[44px] px-2 text-blue-700 dark:text-blue-300 underline cursor-pointer"
+                >
+                  <Columns2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Beside note</span>
+                </button>
+              )}
               <button type="button" onClick={() => void download(f)} className="min-h-[44px] px-2 text-blue-700 dark:text-blue-300 underline cursor-pointer">
                 Download
               </button>
@@ -240,6 +301,16 @@ export const NoteAttachments: React.FC<{ noteId: string }> = ({ noteId }) => {
                 <span className="block truncate font-medium">{f.name}</span>
                 <span className="block text-xs text-zinc-600 dark:text-zinc-400">{formatBytes(f.size)} · on this device</span>
               </button>
+              {onOpenBeside && (
+                <button
+                  type="button"
+                  onClick={() => void openLocalBeside(f)}
+                  className="hidden lg:inline-flex items-center gap-1 min-h-[44px] px-2.5 text-xs font-medium text-blue-700 dark:text-blue-300 hover:bg-blue-50 dark:hover:bg-blue-950/30 rounded-lg cursor-pointer"
+                >
+                  <Columns2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Beside note</span>
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => void removeLocal(f)}

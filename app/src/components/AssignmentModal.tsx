@@ -1,4 +1,5 @@
 import { useDialog } from '../lib/useDialog';
+import { SheetHandle } from './SheetHandle';
 import { CoursePicker } from './CoursePicker';
 import { KindPicker } from './KindPicker';
 import { kindOf } from '../utils/kinds';
@@ -141,11 +142,12 @@ export const AssignmentModal: React.FC<AssignmentModalProps> = ({ isOpen, onClos
         aria-labelledby="assignment-modal-title"
         className="bg-surface-light dark:bg-surface-dark rounded-xl w-full max-w-lg max-h-[calc(100dvh-2rem)] overflow-y-auto shadow-2xl border border-zinc-200 dark:border-zinc-800 transition-colors"
       >
+        <SheetHandle containerRef={dialogRef} onDismiss={onClose} />
         {/* Header */}
-        <div className="flex items-center justify-between px-5 py-3.5 border-b border-zinc-100 dark:border-zinc-800">
+        <div className="flex items-center justify-between px-5 pb-3.5 pt-1 border-b border-zinc-100 dark:border-zinc-800">
           <div>
             <h2 id="assignment-modal-title" className="font-semibold text-zinc-900 dark:text-zinc-100 text-sm">
-              {assignmentToEdit ? 'Edit assignment' : 'New assignment'}
+              {assignmentToEdit ? 'Edit task' : 'New task'}
             </h2>
             <p className="text-xs text-zinc-600 dark:text-zinc-400">Add the title, course and due date</p>
           </div>
@@ -163,7 +165,7 @@ export const AssignmentModal: React.FC<AssignmentModalProps> = ({ isOpen, onClos
         <form onSubmit={handleSubmit} noValidate className="p-5 space-y-3.5">
           <div>
             <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1">
-              Assignment title
+              Task title
             </label>
             <input
               type="text"
@@ -271,7 +273,7 @@ export const AssignmentModal: React.FC<AssignmentModalProps> = ({ isOpen, onClos
           {assignmentToEdit && (assignmentToEdit.subtasks?.length ?? 0) > 0 && (
             <div data-testid="checklist-progress" className="rounded-lg bg-zinc-50 dark:bg-zinc-800/60 px-3 py-2 text-xs text-zinc-700 dark:text-zinc-300">
               <p className="font-medium tabular-nums">Progress {progressInfo(assignmentToEdit).progress}%</p>
-              <p className="text-zinc-600 dark:text-zinc-400">{progressInfo(assignmentToEdit).note}. Tick items on the Assignments page to change it.</p>
+              <p className="text-zinc-600 dark:text-zinc-400">{progressInfo(assignmentToEdit).note}. Tick items on the Tasks page to change it.</p>
             </div>
           )}
 
@@ -298,7 +300,7 @@ export const AssignmentModal: React.FC<AssignmentModalProps> = ({ isOpen, onClos
                 ))}
               </div>
               <p className="mt-1.5 text-xs text-zinc-600 dark:text-zinc-400">
-                Tick its circle on the list when it is done. Add a checklist on the Assignments page and progress is worked out from the ticks.
+                Tick its circle on the list when it is done. Add a checklist on the Tasks page and progress is worked out from the ticks.
               </p>
             </div>
           )}
@@ -316,7 +318,7 @@ export const AssignmentModal: React.FC<AssignmentModalProps> = ({ isOpen, onClos
               type="submit"
               className="min-h-[44px] md:min-h-0 px-3.5 py-1.5 rounded-md text-xs font-medium text-white bg-blue-600 hover:bg-blue-700 transition shadow-2xs"
             >
-              {assignmentToEdit ? 'Save changes' : 'Add assignment'}
+              {assignmentToEdit ? 'Save changes' : 'Add task'}
             </button>
           </div>
         </form>

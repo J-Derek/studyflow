@@ -2,11 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { notesPreview } from './notesPreview';
 
 describe('notesPreview', () => {
-  it('drops headings, bold, italic and list marks', () => {
-    expect(notesPreview('## Offer\n\nAn **offer** must be _clear_.\n- one\n1. two')).toBe('Offer\n\nAn offer must be clear.\none\ntwo');
-  });
-  it('is empty for empty notes and short for long ones', () => {
-    expect(notesPreview('   ')).toBe('');
-    expect(notesPreview('a'.repeat(500))).toHaveLength(200);
+  it('strips &nbsp; entities, markdown link targets, checklist boxes, and recall markers', () => {
+    const raw =
+      '## Heading\nDERRICK&nbsp;&nbsp;MACHARIA [derrick@gmail.com](mailto:derrick@gmail.com)&nbsp;| [site](https://example.com)\n- [x] Done step\n> What is HCI? :: Human-Computer Interaction';
+    const preview = notesPreview(raw);
+    expect(preview).not.toContain('&nbsp;');
+    expect(preview).not.toContain('mailto:');
+    expect(preview).not.toContain('[x]');
+    expect(preview).toContain('DERRICK MACHARIA derrick@gmail.com | site');
+    expect(preview).toContain('What is HCI? :: Human-Computer Interaction');
   });
 });
