@@ -7,6 +7,7 @@ import { progressInfo } from '../utils/progress';
 import React, { useId, useState } from 'react';
 import { X, Calendar, Clock, BookOpen, AlertCircle } from 'lucide-react';
 import { useStudyFlowStore } from '../store/studyFlowStore';
+import { dayOfWeekOf } from '../utils/calendarMonth';
 import type { Priority, Assignment, AssignmentKind, Repeat } from '../types';
 
 /** The status a student picks for an unfinished item without a checklist. Done is the circle on the list (it celebrates). */
@@ -29,8 +30,14 @@ interface AssignmentModalProps {
   initialCourse?: string;
 }
 
+function addOneHour(hhmm: string): string {
+  const [h, m] = hhmm.split(':').map(Number);
+  const total = Math.min(23 * 60 + 59, (Number.isFinite(h) ? h : 9) * 60 + (Number.isFinite(m) ? m : 0) + 60);
+  return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
+}
+
 export const AssignmentModal: React.FC<AssignmentModalProps> = ({ isOpen, onClose, assignmentToEdit, initialDueDate, initialTitle, initialCourse }) => {
-  const { addAssignment, updateAssignment } = useStudyFlowStore();
+  const { addAssignment, updateAssignment, addSession } = useStudyFlowStore();
 
   const [title, setTitle] = useState('');
   const [course, setCourse] = useState('');
@@ -42,6 +49,7 @@ export const AssignmentModal: React.FC<AssignmentModalProps> = ({ isOpen, onClos
   const statusName = useId();
   const [kind, setKind] = useState<AssignmentKind>('assignment');
   const [repeat, setRepeat] = useState<Repeat | undefined>(undefined);
+  const [addToTimetable, setAddToTimetable] = useState(true);
 
   React.useEffect(() => {
     setTitleMissing(false);
@@ -106,6 +114,19 @@ export const AssignmentModal: React.FC<AssignmentModalProps> = ({ isOpen, onClos
         status: 'pending',
         progress: 0
       });
+      if (addToTimetable && (kind === 'exam' || kind === 'test')) {
+        const start = dueTime || '09:00';
+        addSession({
+          title: title.trim(),
+          course: course.trim() || 'General',
+          dayOfWeek: dayOfWeekOf(dueDate),
+          date: dueDate,
+          startTime: start,
+          endTime: addOneHour(start),
+          type: kind === 'exam' ? 'exam' : 'review',
+          mode: 'physical'
+        });
+      }
     }
 
     onClose();
@@ -232,6 +253,18 @@ export const AssignmentModal: React.FC<AssignmentModalProps> = ({ isOpen, onClos
           </div>
 
           <KindPicker value={kind} onChange={setKind} />
+
+          {!assignmentToEdit && (kind === 'exam' || kind === 'test') && (
+            <label className="flex items-center gap-2 min-h-[44px] md:min-h-0 text-xs text-zinc-700 dark:text-zinc-300 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={addToTimetable}
+                onChange={(e) => setAddToTimetable(e.target.checked)}
+                className="h-4 w-4 rounded border-zinc-300 dark:border-zinc-700 text-blue-600 cursor-pointer"
+              />
+              <span>Also add to Timetable</span>
+            </label>
+          )}
 
           <RepeatToggle value={repeat} onChange={setRepeat} />
 

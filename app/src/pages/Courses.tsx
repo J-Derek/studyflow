@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ArrowLeft, BookOpen, CalendarClock, ChevronDown, ChevronRight, Clock, GraduationCap, LayoutGrid, List, MoreHorizontal, NotebookPen, Paperclip, Plus, Share2, Trash2, type LucideIcon } from 'lucide-react';
+import { ArrowLeft, BookOpen, CalendarClock, ChevronDown, ChevronRight, Clock, GraduationCap, LayoutGrid, List, MoreHorizontal, NotebookPen, Paperclip, Pencil, Plus, Share2, Trash2, type LucideIcon } from 'lucide-react';
+import { navigate } from '../lib/route';
+import { courseFocusMinutes, formatFocusMinutes } from '../utils/focusCourses';
 import { useStudyFlowStore } from '../store/studyFlowStore';
 import { courseSummary, newCourseFromCode, unlistedCourses } from '../utils/courses';
 import { gradeLabel, targetLabel, type GradingScale } from '../utils/gradingScale';
@@ -112,8 +114,13 @@ const Section: React.FC<{
 /** The rare course actions sit behind one button (Delete today; grading is edited under Grades), so the page stays calm. */
 const CourseMenu: React.FC<{ course: CourseGrade; summary?: CourseSummary; onDeleted: () => void }> = ({ course, summary, onDeleted }) => {
   const deleteCourseGrade = useStudyFlowStore((s) => s.deleteCourseGrade);
+  const renameCourse = useStudyFlowStore((s) => s.renameCourse);
   const [open, setOpen] = useState(false);
   const [sharing, setSharing] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [code, setCode] = useState(course.courseCode);
+  const [name, setName] = useState(course.courseName);
+  const [credits, setCredits] = useState(String(course.credits));
   return (
     <div
       className="relative"
@@ -142,6 +149,19 @@ const CourseMenu: React.FC<{ course: CourseGrade; summary?: CourseSummary; onDel
             type="button"
             onClick={() => {
               setOpen(false);
+              setCode(course.courseCode);
+              setName(course.courseName);
+              setCredits(String(course.credits));
+              setEditing(true);
+            }}
+            className="w-full flex items-center gap-2 min-h-[44px] px-3 rounded-md text-sm text-zinc-800 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer"
+          >
+            <Pencil className="h-4 w-4" aria-hidden="true" /> Edit course
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setOpen(false);
               setSharing(true);
             }}
             className="w-full flex items-center gap-2 min-h-[44px] px-3 rounded-md text-sm text-zinc-800 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer"
@@ -164,6 +184,79 @@ const CourseMenu: React.FC<{ course: CourseGrade; summary?: CourseSummary; onDel
           </button>
         </div>
       )}
+      {editing &&
+        createPortal(
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs">
+            <form
+              role="dialog"
+              aria-modal="true"
+              aria-label={`Edit ${course.courseCode}`}
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!code.trim()) return;
+                renameCourse(course.id, {
+                  courseCode: code.trim().toUpperCase(),
+                  courseName: name.trim() || code.trim(),
+                  credits: Number(credits)
+                });
+                setEditing(false);
+              }}
+              className={`w-full max-w-md p-5 space-y-4 ${SURFACE} shadow-xl`}
+            >
+              <h2 className="text-lg font-semibold text-zinc-900 dark:text-zinc-100">Edit course</h2>
+              <p className="text-xs text-zinc-600 dark:text-zinc-400">
+                Renaming the code updates all linked deadlines, notes, and classes automatically.
+              </p>
+              <div className="space-y-3">
+                <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300">
+                  Course code
+                  <input
+                    type="text"
+                    required
+                    maxLength={LIMITS.courseCode}
+                    value={code}
+                    onChange={(e) => setCode(e.target.value)}
+                    className="mt-1 w-full min-h-[40px] rounded-lg border border-zinc-300 dark:border-zinc-700 bg-transparent px-3 text-sm text-zinc-900 dark:text-zinc-100"
+                  />
+                </label>
+                <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300">
+                  Course name
+                  <input
+                    type="text"
+                    maxLength={LIMITS.courseName}
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    className="mt-1 w-full min-h-[40px] rounded-lg border border-zinc-300 dark:border-zinc-700 bg-transparent px-3 text-sm text-zinc-900 dark:text-zinc-100"
+                  />
+                </label>
+                <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300">
+                  Credits
+                  <input
+                    type="number"
+                    min={0}
+                    max={30}
+                    step={0.5}
+                    value={credits}
+                    onChange={(e) => setCredits(e.target.value)}
+                    className="mt-1 w-full min-h-[40px] rounded-lg border border-zinc-300 dark:border-zinc-700 bg-transparent px-3 text-sm text-zinc-900 dark:text-zinc-100"
+                  />
+                </label>
+              </div>
+              <div className="flex justify-end gap-2">
+                <button type="button" onClick={() => setEditing(false)} className={SECONDARY_BUTTON}>
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="min-h-[44px] px-4 rounded-lg bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 text-sm font-medium cursor-pointer"
+                >
+                  Save
+                </button>
+              </div>
+            </form>
+          </div>,
+          document.body
+        )}
       {sharing && createPortal(<ShareCourseDialog course={course} onClose={() => setSharing(false)} />, document.body)}
     </div>
   );
@@ -196,7 +289,8 @@ const NoteFiles: React.FC<{ note: Note }> = ({ note }) => {
 /** One course on one screen: its standing at the top, then deadlines, notes, grades and classes, each with one action. Reading, writing, attaching and checking work all happen here. */
 const CourseDetail: React.FC<{ course: CourseGrade; onBack: () => void }> = ({ course, onBack }) => {
   const summary = useSummaries([course]).get(course.id)!;
-  const { notes, addNote, updateNote, deleteNote, addSession } = useStudyFlowStore();
+  const { notes, addNote, updateNote, deleteNote, addSession, requestOpen, setActiveTab } = useStudyFlowStore();
+  const focusMins = courseFocusMinutes(course.courseCode, course.courseName);
   const scale = useStudyFlowStore((s) => s.user.gradingScale) ?? 'us4';
   const [adding, setAdding] = useState(false);
   const [addingClass, setAddingClass] = useState(false);
@@ -241,10 +335,17 @@ const CourseDetail: React.FC<{ course: CourseGrade; onBack: () => void }> = ({ c
         >
           <ul className="divide-y divide-zinc-200/70 dark:divide-zinc-800/70">
             {summary.pending.map((a) => (
-              <li key={a.id} className="flex items-center gap-2 py-2.5 min-h-[44px] text-sm">
-                <span className="flex-1 min-w-0 text-zinc-900 dark:text-zinc-100 [overflow-wrap:anywhere]">{a.title}</span>
-                {kindOf(a) !== 'assignment' && <KindBadge kind={kindOf(a)} />}
-                <span className={`tabular-nums text-xs shrink-0 ${MUTED}`}>{getDaysRemaining(a.dueDate).label}</span>
+              <li key={a.id}>
+                <button
+                  type="button"
+                  onClick={() => navigate(`/assignments/${a.id}`)}
+                  className="w-full flex items-center gap-2 py-2.5 min-h-[44px] text-left text-sm hover:underline underline-offset-2 cursor-pointer"
+                >
+                  <span className="flex-1 min-w-0 text-zinc-900 dark:text-zinc-100 [overflow-wrap:anywhere]">{a.title}</span>
+                  {kindOf(a) !== 'assignment' && <KindBadge kind={kindOf(a)} />}
+                  <span className={`tabular-nums text-xs shrink-0 ${MUTED}`}>{getDaysRemaining(a.dueDate).label}</span>
+                  <ChevronRight className={`h-4 w-4 shrink-0 ${MUTED}`} aria-hidden="true" />
+                </button>
               </li>
             ))}
           </ul>
@@ -426,27 +527,51 @@ const CourseDetail: React.FC<{ course: CourseGrade; onBack: () => void }> = ({ c
             </button>
           </form>
         )}
-        <ul className="space-y-1">
+        <ul className="divide-y divide-zinc-200/70 dark:divide-zinc-800/70">
           {summary.classes.map((s) => {
             const href = s.mode === 'online' && s.location ? safeHref(s.location) : null;
             return (
-              <li key={s.id} className="flex flex-wrap items-center gap-x-2 min-h-[32px] text-sm text-zinc-800 dark:text-zinc-200">
-                <span className="tabular-nums">
-                  {DAY[s.dayOfWeek]}
-                  {s.date ? ` ${s.date}` : ''} {s.startTime} - {s.endTime}
-                </span>
-                {s.dayOfWeek === todayDay && (
-                  <span className="px-1.5 py-0.5 rounded text-xs font-medium bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300">Today</span>
-                )}
-                <span className={MUTED}>· {CLASS_TYPE_META[s.type]?.label ?? s.type}</span>
-                {s.mode === 'online' && <span className="px-1.5 py-0.5 rounded text-xs font-medium bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300">Online</span>}
-                {href ? (
-                  <a href={href} target="_blank" rel="noopener noreferrer" className="text-xs font-medium text-blue-600 dark:text-blue-400 underline underline-offset-2">
-                    Join
-                  </a>
-                ) : s.location ? (
-                  <span className={`text-xs ${MUTED}`}>· {s.location}</span>
-                ) : null}
+              <li key={s.id}>
+                <div
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => {
+                    requestOpen({ kind: 'class', id: s.id });
+                    setActiveTab('calendar');
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      requestOpen({ kind: 'class', id: s.id });
+                      setActiveTab('calendar');
+                    }
+                  }}
+                  className="w-full flex flex-wrap items-center gap-x-2 min-h-[44px] py-1.5 text-sm text-zinc-800 dark:text-zinc-200 hover:underline underline-offset-2 cursor-pointer"
+                >
+                  <span className="tabular-nums">
+                    {DAY[s.dayOfWeek]}
+                    {s.date ? ` ${s.date}` : ''} {s.startTime} - {s.endTime}
+                  </span>
+                  {s.dayOfWeek === todayDay && (
+                    <span className="px-1.5 py-0.5 rounded text-xs font-medium bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300">Today</span>
+                  )}
+                  <span className={MUTED}>· {CLASS_TYPE_META[s.type]?.label ?? s.type}</span>
+                  {s.mode === 'online' && <span className="px-1.5 py-0.5 rounded text-xs font-medium bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300">Online</span>}
+                  {href ? (
+                    <a
+                      href={href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={(e) => e.stopPropagation()}
+                      className="text-xs font-medium text-blue-600 dark:text-blue-400 underline underline-offset-2"
+                    >
+                      Join
+                    </a>
+                  ) : s.location ? (
+                    <span className={`text-xs ${MUTED}`}>· {s.location}</span>
+                  ) : null}
+                  <ChevronRight className={`ml-auto h-4 w-4 shrink-0 ${MUTED}`} aria-hidden="true" />
+                </div>
               </li>
             );
           })}
@@ -477,6 +602,7 @@ const CourseDetail: React.FC<{ course: CourseGrade; onBack: () => void }> = ({ c
           </h2>
           <p className={`text-sm tabular-nums ${MUTED}`}>
             {plural(course.credits, 'credit')} · target {targetLabel(scale, course.targetLetter)}
+            {focusMins > 0 && ` · Focused ${formatFocusMinutes(focusMins)}`}
           </p>
         </div>
         <div className="shrink-0 text-right">

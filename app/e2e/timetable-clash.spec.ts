@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { chooseNewCourse } from './coursePicker';
 
 type S = { userId: string | null; sessions: Array<{ dayOfWeek: number; title: string }>; addSession: (s: object) => void };
 const ready = async (page: Page) => {
@@ -17,7 +18,7 @@ test('two blocks at the same day and time show a warning, but can still be added
 
   await page.getByRole('button', { name: 'Add Block' }).first().click();
   await page.getByPlaceholder('e.g. Distributed Systems Lab').fill('Differential Calculus');
-  await page.getByPlaceholder('e.g. CS 101').fill('MAT344');
+  await chooseNewCourse(page, page.getByRole('dialog'), 'MAT344');
   await page.getByLabel('Day of the week').selectOption({ label: 'Wed' });
   await expect(page.getByRole('status')).toContainText('clashes with Distributed Systems (10:00-11:30)');
 
@@ -31,7 +32,7 @@ test('an end time that is not after the start time is refused', async ({ page })
   await ready(page);
   await page.getByRole('button', { name: 'Add Block' }).first().click();
   await page.getByPlaceholder('e.g. Distributed Systems Lab').fill('Backwards');
-  await page.getByPlaceholder('e.g. CS 101').fill('XYZ1');
+  await chooseNewCourse(page, page.getByRole('dialog'), 'XYZ1');
   await page.getByLabel('Start time').fill('12:00');
   await page.getByLabel('End time').fill('11:00');
   await expect(page.getByRole('alert')).toContainText('end time must be after');
@@ -44,7 +45,7 @@ test('a Sunday block is saved as day 0 and shows in the Sunday column', async ({
   await ready(page);
   await page.getByRole('button', { name: 'Add Block' }).first().click();
   await page.getByPlaceholder('e.g. Distributed Systems Lab').fill('Sunday revision');
-  await page.getByPlaceholder('e.g. CS 101').fill('REV1');
+  await chooseNewCourse(page, page.getByRole('dialog'), 'REV1');
   await page.getByLabel('Day of the week').selectOption({ label: 'Sun' });
   await page.locator('form').getByRole('button', { name: 'Add Block' }).click();
 

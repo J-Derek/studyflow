@@ -2,6 +2,15 @@
 
 Add an entry at every handoff. Record only what you verified.
 
+## 2026-12-10, Antigravity: Relational course links (`feat/relational-course-links`)
+- Branch `feat/relational-course-links` from `origin/main` `6374c6c` (after `#135` merged).
+- **Timetable CoursePicker (`Calendar.tsx`, `e2e/timetable-clash.spec.ts`):** Replaced the raw free-text course input in the Timetable modal with `<CoursePicker />` so Assignments, Notes, and Timetable all share the same course selector and inline `+ Add a course`.
+- **Clickable `CourseDetail` items (`Courses.tsx`):** Deadlines now open `/assignments/<id>` on click; Classes open their block in Timetable (`requestOpen` + `setActiveTab('calendar')`) while keeping `Join` links independently clickable.
+- **Safe Course Rename (`studyFlowStore.ts`, `Courses.tsx`, `studyFlowStore.rename.test.ts`):** Added `renameCourse` action that updates `courseCode`/`courseName`/`credits` and cascades the new code across matching assignments, sessions, and notes (plus Firestore sync); wired `Edit course` modal in `CourseMenu`.
+- **Exam/Test → Timetable (`AssignmentModal.tsx`):** Added `Also add to Timetable` (checked by default for new `exam`/`test` deadlines) to create the matching one-off `StudySession`.
+- **Focus Timer → Courses (`FocusTimer.tsx`, `Courses.tsx`, `focusCourses.ts`, `focusCourses.test.ts`):** Added optional `<CoursePicker />` on `FocusTimer` and tracked per-course focus minutes (`studyflow_focus_by_course`), shown in `CourseDetail` header.
+- **Checks:** `npx tsc -b` (0 errors), `npm test` (89 files / 588 tests passed), `npm run lint` (0 errors) in `app/`; full Playwright E2E runs in CI.
+
 ## 2026-12-10, Antigravity: 10/10 Notes UX, full-width layout, Select All, folded Grades, Physical/Online classes, and Shared fixes (`feat/ux-10x-notes-layout-classes`)
 - Branch `feat/ux-10x-notes-layout-classes` from `origin/main` `879b49c`.
 - **Full-width workspace & Full width toggle:** Removed `max-w-7xl mx-auto` cap in `App.tsx`, widened `Settings.tsx` (`max-w-5xl`), `AssignmentDetail.tsx` (`w-full`), `SharedCourseView.tsx` (`w-full`), `SharedNotePage.tsx` (`w-full`), and added a persisted `Full width` (`Maximize2`/`Minimize2`) toggle in `NoteDialog.tsx` (`max-w-5xl` <-> `max-w-none`).

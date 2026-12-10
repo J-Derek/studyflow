@@ -18,6 +18,7 @@ import { DaySheet } from '../components/DaySheet';
 import { AssignmentModal } from '../components/AssignmentModal';
 import { KindBadge } from '../components/KindBadge';
 import { SemesterPrompt } from '../components/SemesterPrompt';
+import { CoursePicker } from '../components/CoursePicker';
 import { SelectCheck, SelectionBar, SelectToggle } from '../components/BulkSelect';
 import { safeHref } from '../utils/miniMarkdown';
 import { useIsPhone } from '../lib/useIsPhone';
@@ -868,16 +869,14 @@ export const CalendarPage: React.FC = () => {
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1">
+                <label htmlFor="block-course" className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1">
                   Course (optional)
                 </label>
-                <input
-                  type="text"
-                  maxLength={LIMITS.blockCourse}
-                  list="course-suggestions"
-                  placeholder="e.g. CS 101"
+                <CoursePicker
+                  id="block-course"
                   value={course}
-                  onChange={(e) => setCourse(e.target.value)}
+                  onChange={setCourse}
+                  maxLength={LIMITS.blockCourse}
                   className="w-full px-3 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50/50 dark:bg-zinc-850 text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-500 text-xs tabular-nums focus:outline-none focus:ring-1 focus:ring-blue-500 transition-colors"
                 />
               </div>
