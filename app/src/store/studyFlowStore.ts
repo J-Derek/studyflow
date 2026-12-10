@@ -60,6 +60,10 @@ import { notifyPathChange } from '../lib/route';
 import { stopAllSharing, stopSharing } from '../services/sharedNotes';
 import { findCourseShare, stopSharingCourse } from '../services/sharedCourses';
 import { recentWrites } from '../services/mergeById';
+import { renameCourseResourceLinks } from '../utils/courseLinks';
+import { deleteFilesForNote } from '../lib/localFiles';
+import { dropCachedNoteFiles } from '../lib/filesCache';
+import { unlinkTaskNotes } from '../utils/taskNotes';
 
 export type NavigationTab = 'dashboard' | 'assignments' | 'calendar' | 'timer' | 'courses' | 'notes';
 
@@ -73,8 +77,8 @@ export type AppTab = NavigationTab | LegalTab | 'settings' | 'shared' | 'notfoun
 export function getTabFromPath(path: string): AppTab {
   const clean = path.replace(/\/$/, '').toLowerCase();
   if (clean === '' || clean === '/') return 'dashboard';
-  // An assignment's own page (/assignments/<id>) belongs to the Assignments tab.
-  if (clean === '/assignments' || /^\/assignments\/[^/]+$/.test(clean)) return 'assignments';
+  // A task's own page (/assignments/<id> or /tasks/<id>) belongs to the Tasks tab.
+  if (clean === '/assignments' || clean === '/tasks' || /^\/(?:assignments|tasks)\/[^/]+$/.test(clean)) return 'assignments';
   if (clean === '/calendar') return 'calendar';
   if (clean === '/timer') return 'timer';
   if (clean === '/settings') return 'settings';
@@ -193,7 +197,10 @@ interface StudyFlowState {
   /** Replaces a course's assessments (names, weights, scores), after tidying them. */
   setCourseAssessments: (courseId: string, assessments: Assessment[]) => void;
   addCourseGrade: (course: Omit<CourseGrade, 'id'>) => void;
-  renameCourse: (courseId: string, updates: { courseCode: string; courseName: string; credits?: number }) => void;
+  renameCourse: (
+    courseId: string,
+    updates: { courseCode: string; courseName: string; credits?: number; targetLetter?: string; color?: string }
+  ) => void;
   deleteCourseGrade: (courseId: string) => void;
 
   // Focus Timer
@@ -628,6 +635,9 @@ export const useStudyFlowStore = create<StudyFlowState>()(
         // Its writing goes with it (it used to be left behind in the cloud, in backups and on this device).
         const draft = get().drafts.find((d) => d.id === id);
         if (draft) removedDrafts.set(id, draft);
+        deleteFilesForNote(`asg_${id}`).catch(() => undefined);
+        dropCachedNoteFiles(`asg_${id}`);
+        unlinkTaskNotes(id);
         set((state) => ({
           assignments: state.assignments.filter((a) => a.id !== id),
           drafts: draft ? state.drafts.filter((d) => d.id !== id) : state.drafts
@@ -1022,7 +1032,17 @@ export const useStudyFlowStore = create<StudyFlowState>()(
           updates.credits !== undefined && Number.isFinite(updates.credits)
             ? Math.max(0, Math.min(30, updates.credits))
             : current.credits;
-        const nextCourse: CourseGrade = { ...current, courseCode: nextCode, courseName: nextName, credits: nextCredits };
+        const nextTarget = updates.targetLetter?.trim() ? updates.targetLetter.trim() : current.targetLetter;
+        const nextColor = updates.color?.trim() ? updates.color.trim() : current.color;
+        const nextCourse: CourseGrade = {
+          ...current,
+          courseCode: nextCode,
+          courseName: nextName,
+          credits: nextCredits,
+          targetLetter: nextTarget,
+          color: nextColor
+        };
+        if (current.courseCode !== nextCode) renameCourseResourceLinks(current.courseCode, nextCode);
 
         const changedAssignments: Assignment[] = [];
         const changedSessions: StudySession[] = [];

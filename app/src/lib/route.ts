@@ -37,9 +37,9 @@ export function navigate(path: string, opts: { replace?: boolean; state?: Record
   notifyPathChange();
 }
 
-/** "/assignments/abc" -> "abc"; anything else -> null. */
+/** "/assignments/abc" or "/tasks/abc" -> "abc"; anything else -> null. */
 export function assignmentIdFromPath(path: string): string | null {
-  const m = /^\/assignments\/([^/]+)\/?$/i.exec(path);
+  const m = /^\/(?:assignments|tasks)\/([^/]+)\/?$/i.exec(path);
   if (!m) return null;
   try {
     return decodeURIComponent(m[1]);

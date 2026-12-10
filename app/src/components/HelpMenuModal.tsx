@@ -2,6 +2,9 @@ import { useDialog } from '../lib/useDialog';
 import { LegalLinks } from './LegalFooter';
 import { confirmAction } from '../lib/confirm';
 import { deleteAllFiles } from '../lib/localFiles';
+import { clearAllFilesCache } from '../lib/filesCache';
+import { clearAllResourceLinks } from '../utils/courseLinks';
+import { clearAllTaskNotes } from '../utils/taskNotes';
 import React, { useState } from 'react';
 import { 
   X, 
@@ -123,6 +126,9 @@ export const HelpMenuModal: React.FC<HelpMenuModalProps> = ({ isOpen, onClose })
       if (uid) await loadArchivedFromCloud(uid).catch((err) => console.warn('Could not load past semesters before clearing:', err));
       clearAllData();
       void deleteAllFiles();
+      clearAllFilesCache();
+      clearAllResourceLinks();
+      clearAllTaskNotes();
       setIsSandboxSuccess('All data deleted.');
       setTimeout(() => setIsSandboxSuccess(null), 3000);
     }

@@ -4,7 +4,7 @@ import { useStudyFlowStore, type NavigationTab } from '../store/studyFlowStore';
 
 const LINKS: { tab: NavigationTab; label: string }[] = [
   { tab: 'dashboard', label: 'Today' },
-  { tab: 'assignments', label: 'Assignments' },
+  { tab: 'assignments', label: 'Tasks' },
   { tab: 'calendar', label: 'Timetable' },
   { tab: 'timer', label: 'Focus timer' },
   { tab: 'courses', label: 'Courses' },

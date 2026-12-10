@@ -12,7 +12,7 @@ export const STRINGS = {
   'lang.swahili': { en: 'Kiswahili', sw: 'Kiswahili' },
 
   'nav.today': { en: 'Today', sw: 'Leo' },
-  'nav.assignments': { en: 'Assignments', sw: 'Kazi' },
+  'nav.assignments': { en: 'Tasks', sw: 'Kazi' },
   'nav.timetable': { en: 'Timetable', sw: 'Ratiba' },
   'nav.timer': { en: 'Focus Timer', sw: 'Kipima muda' },
   'nav.timerShort': { en: 'Timer', sw: 'Muda' },

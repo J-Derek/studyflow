@@ -78,6 +78,12 @@ Add an entry at every handoff. Record only what you verified.
 - Checks: local `npx tsc -b`, `npm test` (`83` files / `573` tests), `npm run lint` (`0` errors) passed; full CI suite (including `Account isolation`, `Firestore rules`, `Safari smoke`, `Vercel`) passed on `02a0744`. Re-running CI on this `origin/main` merge commit.
 - Next: Claude reviews & merges PR #125 when CI is green; Derek tests soft Enter on Android phone; Antigravity starts PR 2 from the new `main`.
 
+## 2026-12-10, Antigravity + Claude: Tasks study hub (PR #137)
+- Antigravity built: files and multiple notes per task, exam countdown strip, course/note links with YouTube (nocookie), PDF preview sheet, split study view, sheet handle, menu clipping fix, paste cleanup, /tasks alias, course edit (target, colour). Quota stopped it at step 5/6.
+- Claude: fixed 3 tests/code (examCountdown createdAt, courseLinks storage stub, &bull; decode), added a device-only hint for links, committed, pushed, opened #137.
+- Checks: tsc 0, vitest 594/594, lint 0. e2e and phone not verified. No rules change.
+- Known: links device-only and cleared on sign-out; R2 files orphaned on task/note delete.
+
 ## 2026-12-09, Claude (Claude Desktop): mandatory memory-maintenance rules
 - Branch `docs/agents-memory-rules` from `main` 0c146b2. `AGENTS.md`: added Before you start, While you work, Before you stop, Accuracy rules and Handoff summary; clarified push and merge authority (agents push task branches and open PRs; only the agent Derek names merges, today Claude; Antigravity does not merge). `TASKS.md`: next-action heading renamed NEXT STEPS.
 - Checks: docs only; no code changed, no tests run.

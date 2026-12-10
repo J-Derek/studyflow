@@ -87,8 +87,8 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
 
   // Build command items
   const navigationItems: CommandItem[] = [
-    { id: 'nav-dash', label: 'Go to Today', category: 'Navigation', icon: LayoutDashboard, action: () => { setActiveTab('dashboard'); onClose(); } },
-    { id: 'nav-asg', label: 'Go to Assignments', category: 'Navigation', icon: CheckSquare, action: () => { setActiveTab('assignments'); onClose(); } },
+    { id: 'nav-dash', label: 'Go to Today', category: 'Navigation', icon: LayoutDashboard, text: 'Go to Today', action: () => { setActiveTab('dashboard'); onClose(); } },
+    { id: 'nav-asg', label: 'Go to Tasks', category: 'Navigation', icon: CheckSquare, text: 'Go to Tasks Assignments', action: () => { setActiveTab('assignments'); onClose(); } },
     { id: 'nav-cal', label: 'Go to Timetable', category: 'Navigation', icon: Calendar, action: () => { setActiveTab('calendar'); onClose(); } },
     { id: 'nav-timer', label: 'Go to Focus timer', category: 'Navigation', icon: Timer, action: () => { setActiveTab('timer'); onClose(); } },
     { id: 'nav-courses', label: 'Go to Courses', category: 'Navigation', icon: Award, action: () => { setActiveTab('courses'); onClose(); } },
@@ -96,7 +96,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   ];
 
   const actionItems: CommandItem[] = [
-    { id: 'act-new', label: 'Add an assignment', category: 'Actions', icon: Plus, action: () => { onClose(); onOpenAddModal(); } },
+    { id: 'act-new', label: 'Add a task', category: 'Actions', icon: Plus, text: 'Add a task assignment deadline', action: () => { onClose(); onOpenAddModal(); } },
     { id: 'act-focus', label: 'Start a focus session', category: 'Actions', icon: Sparkles, action: () => { setActiveTab('timer'); setTimerMode('focus'); startTimer(); onClose(); } },
     ...THEME_CHOICES.map(({ mode, name }): CommandItem => ({
       id: `act-theme-${mode}`,
@@ -141,7 +141,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   const assignmentItems: CommandItem[] = (isOpen ? assignments : []).map((a) => ({
     id: `asg-${a.id}`,
     label: `${a.title} (${a.course.split('—')[0].trim()})`,
-    category: 'Assignments',
+    category: 'Tasks',
     icon: CheckSquare,
     badge: a.priority.toUpperCase(),
     action: () => {

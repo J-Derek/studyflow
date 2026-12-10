@@ -17,7 +17,11 @@ export const GpaStrip: React.FC = () => {
   const { value: termGpa, totalCredits, hasData: hasGpa, withheld, unit, standing, standingNote } = overallResult(grades, scale);
   const ownCourses = grades.filter((c) => !c.sample);
   const gradedCourses = ownCourses.filter((c) => c.credits > 0 && Number.isFinite(c.credits) && calculateCoursePercentage(c).gradedWeight > 0).length;
-  const unaddedCount = unlistedCourses(grades, [...assignments.map((a) => a.course), ...sessions.map((s) => s.course), ...notes.map((n) => n.course)]).length;
+  const unaddedCount = unlistedCourses(grades, [
+    ...assignments.filter((a) => !a.sample).map((a) => a.course),
+    ...sessions.filter((s) => !s.sample).map((s) => s.course),
+    ...notes.map((n) => n.course)
+  ]).length;
   const totalKnownCourses = ownCourses.length + unaddedCount;
   const coverageNote =
     hasGpa && totalKnownCourses > gradedCourses

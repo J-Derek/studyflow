@@ -3,7 +3,7 @@
  * apply it to a plain textarea (and so it can be tested without a browser). Only the small Markdown subset the reader understands
  * (utils/miniMarkdown) is produced.
  */
-export type FormatKind = 'bold' | 'italic' | 'heading' | 'bullet' | 'numbered' | 'checklist';
+export type FormatKind = 'bold' | 'italic' | 'heading' | 'bullet' | 'numbered' | 'checklist' | 'recall';
 
 export interface EditResult {
   text: string;
@@ -86,6 +86,10 @@ export function applyFormat(text: string, start: number, end: number, kind: Form
   } else if (kind === 'bullet') {
     const all = lines.every((l) => /^\s*[-*]\s/.test(l) && !/^\s*[-*]\s+\[[ xX]\]/.test(l));
     changed = lines.map((l) => (all ? l.replace(/^(\s*)[-*]\s/, '$1') : `- ${l.replace(/^\s*(?:[-*]\s+\[[ xX]\]\s*|[-*]\s+|\d+[.)]\s+)/, '')}`));
+  } else if (kind === 'recall') {
+    const recallRe = /^(?:>|\?:)\s+/;
+    const all = lines.every((l) => recallRe.test(l));
+    changed = lines.map((l) => (all ? l.replace(recallRe, '') : `> ${l.trim() || 'Question'} :: Answer`));
   } else {
     const all = lines.every((l) => /^\s*\d+[.)]\s/.test(l));
     changed = lines.map((l, i) => (all ? l.replace(/^(\s*)\d+[.)]\s/, '$1') : `${i + 1}. ${l.replace(/^\s*(?:[-*]\s+\[[ xX]\]\s*|[-*]\s+|\d+[.)]\s+)/, '')}`));
