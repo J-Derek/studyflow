@@ -94,7 +94,7 @@ test('Notes has a grid/list switch saved on the device, with no horizontal overf
   await expect(page.getByRole('group', { name: 'Notes view' })).toHaveCount(0);
 });
 
-test('a course page opens its notes as a page with Start reading (pinned first), and with no notes offers to write one', async ({ page }) => {
+test('a course page opens its notes from the Notes section, and with no notes offers New note', async ({ page }) => {
   await ready(page, '/courses');
   await page.evaluate(() => {
     const s = (window as unknown as W).__store.getState();
@@ -104,7 +104,7 @@ test('a course page opens its notes as a page with Start reading (pinned first),
     s.addNote({ title: 'Osmosis', body: 'Water moves', course: 'BIO 110', pinned: false });
   });
   await page.locator('[data-course="BIO 110"]').click();
-  await page.getByRole('button', { name: 'Start reading' }).click();
+  await page.getByRole('button', { name: 'Mitosis' }).click();
   const reader = page.getByRole('dialog', { name: 'Mitosis' });
   await expect(reader).toContainText('Prophase first');
   await reader.getByRole('button', { name: 'Back', exact: true }).click();
@@ -113,6 +113,6 @@ test('a course page opens its notes as a page with Start reading (pinned first),
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'All courses' }).click();
   await page.locator('[data-course="HIS 120"]').click();
-  await page.getByRole('button', { name: 'Write the first note' }).click();
+  await page.getByRole('button', { name: 'New note for this course' }).click();
   await expect(page.getByRole('dialog').getByLabel('Course (optional)').locator('option:checked')).toHaveText(/^HIS 120/);
 });

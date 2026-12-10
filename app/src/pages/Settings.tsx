@@ -35,7 +35,7 @@ export const SettingsPage: React.FC<{ onOpenBackup?: () => void }> = ({ onOpenBa
   const backwards = !!start && !!endDraft && endDraft < start;
 
   return (
-    <div className="max-w-3xl w-full space-y-5 pb-16 md:pb-0">
+    <div className="max-w-5xl w-full space-y-5 pb-16 md:pb-0">
       <h1 className="text-xl font-semibold text-zinc-900 dark:text-zinc-100">Settings</h1>
 
       <section aria-labelledby="settings-appearance" className={section}>

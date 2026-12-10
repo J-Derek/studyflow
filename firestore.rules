@@ -226,10 +226,12 @@ service cloud.firestore {
     function isValidSession(data) {
       return data.keys().hasAll(['id', 'title', 'course', 'dayOfWeek', 'startTime', 'endTime', 'type', 'updatedAt']) &&
              data.keys().hasOnly([
-               'id', 'title', 'course', 'dayOfWeek', 'startTime', 'endTime', 'type', 'date', 'color', 'updatedAt', 'sample', 'archivedPeriod', 'archived'
+               'id', 'title', 'course', 'dayOfWeek', 'startTime', 'endTime', 'type', 'date', 'mode', 'location', 'color', 'updatedAt', 'sample', 'archivedPeriod', 'archived'
              ]) &&
              // A one-off block (exam or review) has the date it happens on; without one the block repeats weekly.
              (!('date' in data) || validDate(data.date)) &&
+             (!('mode' in data) || data.mode in ['physical', 'online']) &&
+             optionalString(data, 'location', 0, 300) &&
              optionalString(data, 'archivedPeriod', 1, 60) &&
              data.archived is bool &&
              validString(data.id, 1, 100) &&

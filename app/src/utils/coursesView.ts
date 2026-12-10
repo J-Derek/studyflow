@@ -70,7 +70,7 @@ export function courseSectionPlan(input: CourseSectionInput): {
       deadlines: input.pendingCount > 0,
       notes: input.notesCount > 0,
       files: input.filesVisible,
-      grades: input.hasGrades
+      grades: false
     }
   };
 }

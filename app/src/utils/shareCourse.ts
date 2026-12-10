@@ -21,7 +21,7 @@ export interface SharedCourseData {
   sharedBy?: string;
   notes?: { title: string; body: string }[];
   deadlines?: { title: string; dueDate: string; kind: string; done: boolean }[];
-  classes?: { day: number; date?: string; start: string; end: string; type: string }[];
+  classes?: { day: number; date?: string; start: string; end: string; type: string; mode?: 'physical' | 'online'; location?: string }[];
   grades?: { target: string; assessments: { name: string; weight: number; score?: number }[] };
 }
 
@@ -56,7 +56,15 @@ export function courseSnapshot(
   if (chosen.includes('classes'))
     out.classes = mine(items.sessions)
       .slice(0, MAX_CLASSES)
-      .map((s) => ({ day: s.dayOfWeek, ...(s.date ? { date: s.date } : {}), start: s.startTime, end: s.endTime, type: s.type }));
+      .map((s) => ({
+        day: s.dayOfWeek,
+        ...(s.date ? { date: s.date } : {}),
+        start: s.startTime,
+        end: s.endTime,
+        type: s.type,
+        ...(s.mode ? { mode: s.mode } : {}),
+        ...(s.location?.trim() ? { location: cleanSharedText(s.location, 300).trim() } : {})
+      }));
   if (chosen.includes('grades'))
     out.grades = {
       target: course.targetLetter,

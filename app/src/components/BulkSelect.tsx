@@ -34,51 +34,59 @@ export const SelectCheck: React.FC<{ label: string; checked: boolean; onChange: 
   </label>
 );
 
-/** Shown only while selecting: Select all, Cancel, and "Delete N" once something is ticked. It sits in the page, so it never covers a card. */
-export const SelectionBar: React.FC<{ count: number; total: number; onSelectAll: () => void; onCancel: () => void; onDelete: () => void; onMarkDone?: () => void }> = ({
+/** Shown only while selecting: master Select all / Clear all toggle, Cancel, and "Delete N" once something is ticked. */
+export const SelectionBar: React.FC<{ count: number; total: number; onSelectAll: () => void; onClearAll?: () => void; onCancel: () => void; onDelete: () => void; onMarkDone?: () => void }> = ({
   count,
   total,
   onSelectAll,
+  onClearAll,
   onCancel,
   onDelete,
   onMarkDone
-}) => (
-  <div
-    role="toolbar"
-    aria-label="Selection"
-    className="flex flex-wrap items-center gap-2 rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-surface-light dark:bg-surface-dark px-3 py-2 shadow-2xs"
-  >
-    <span role="status" className="text-sm text-zinc-700 dark:text-zinc-300 tabular-nums mr-auto">
-      {count} selected
-    </span>
-    <button
-      type="button"
-      onClick={onSelectAll}
-      disabled={count === total}
-      className="min-h-[44px] px-3 rounded-lg text-sm font-medium text-zinc-800 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+}) => {
+  const allSelected = total > 0 && count === total;
+  const toggleAll = () => {
+    if (allSelected && onClearAll) onClearAll();
+    else onSelectAll();
+  };
+  return (
+    <div
+      role="toolbar"
+      aria-label="Selection"
+      className="flex flex-wrap items-center gap-2 rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-surface-light dark:bg-surface-dark px-3 py-2 shadow-2xs"
     >
-      Select all
-    </button>
-    <button
-      type="button"
-      onClick={onCancel}
-      className="min-h-[44px] px-3 rounded-lg border border-zinc-200 dark:border-zinc-700 text-sm font-medium text-zinc-800 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer"
-    >
-      Cancel
-    </button>
-    {count >= 1 && onMarkDone && (
+      <span role="status" className="text-sm text-zinc-700 dark:text-zinc-300 tabular-nums mr-auto">
+        {count} of {total} selected
+      </span>
       <button
         type="button"
-        onClick={onMarkDone}
-        className="min-h-[44px] px-4 rounded-lg border border-zinc-300 dark:border-zinc-600 text-sm font-medium text-zinc-800 dark:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer"
+        onClick={toggleAll}
+        disabled={total === 0 || (allSelected && !onClearAll)}
+        className="min-h-[44px] px-3 rounded-lg text-sm font-medium text-zinc-800 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
       >
-        Mark done
+        {allSelected && onClearAll ? 'Clear all' : 'Select all'}
       </button>
-    )}
-    {count >= 1 && (
-      <button type="button" onClick={onDelete} className={`min-h-[44px] px-4 rounded-lg ${DANGER_SOLID} text-sm font-medium cursor-pointer`}>
-        Delete {count}
+      <button
+        type="button"
+        onClick={onCancel}
+        className="min-h-[44px] px-3 rounded-lg border border-zinc-200 dark:border-zinc-700 text-sm font-medium text-zinc-800 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer"
+      >
+        Cancel
       </button>
-    )}
-  </div>
-);
+      {count >= 1 && onMarkDone && (
+        <button
+          type="button"
+          onClick={onMarkDone}
+          className="min-h-[44px] px-4 rounded-lg border border-zinc-300 dark:border-zinc-600 text-sm font-medium text-zinc-800 dark:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer"
+        >
+          Mark done
+        </button>
+      )}
+      {count >= 1 && (
+        <button type="button" onClick={onDelete} className={`min-h-[44px] px-4 rounded-lg ${DANGER_SOLID} text-sm font-medium cursor-pointer`}>
+          Delete {count}
+        </button>
+      )}
+    </div>
+  );
+};

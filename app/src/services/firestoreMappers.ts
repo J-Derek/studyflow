@@ -151,6 +151,8 @@ export function sessionToDoc(s: StudySession): Doc {
     type: s.type
   };
   if (s.date && DATE_RE.test(s.date)) out.date = s.date;
+  if (s.mode === 'physical' || s.mode === 'online') out.mode = s.mode;
+  if (s.location && s.location.trim()) out.location = s.location.trim().slice(0, 300);
   if (s.color) out.color = s.color;
   if (s.sample) out.sample = true;
   Object.assign(out, archivedField(s.archivedPeriod));
@@ -169,6 +171,8 @@ export function docToSession(id: string, data: Doc): StudySession {
     endTime: typeof data.endTime === 'string' ? data.endTime : '10:00',
     type: types.find((t) => t === data.type) ?? 'study',
     date: typeof data.date === 'string' && DATE_RE.test(data.date) ? data.date : undefined,
+    mode: data.mode === 'online' || data.mode === 'physical' ? data.mode : undefined,
+    location: typeof data.location === 'string' && data.location.trim() ? data.location.trim().slice(0, 300) : undefined,
     color: typeof data.color === 'string' ? data.color : undefined,
     sample: data.sample === true ? true : undefined,
     ...archivedField(data.archivedPeriod)

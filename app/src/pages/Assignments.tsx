@@ -215,6 +215,7 @@ export const AssignmentsPage: React.FC = () => {
           count={chosen.length}
           total={filteredAssignments.length}
           onSelectAll={() => setSelected(new Set(filteredAssignments.map((a) => a.id)))}
+          onClearAll={() => setSelected(new Set())}
           onCancel={() => setSelected(null)}
           onDelete={deleteChosen}
           onMarkDone={markChosenDone}

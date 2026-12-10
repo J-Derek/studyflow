@@ -309,6 +309,7 @@ export const NotesPage: React.FC = () => {
           count={chosen.length}
           total={visible.length}
           onSelectAll={() => setSelected(new Set(visible.map((n) => n.id)))}
+          onClearAll={() => setSelected(new Set())}
           onCancel={() => setSelected(null)}
           onDelete={deleteChosen}
         />

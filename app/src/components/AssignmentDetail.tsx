@@ -1,6 +1,8 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { confirmAction } from '../lib/confirm';
-import { ArrowLeft, CheckCircle2, Circle, Edit3, Maximize2, X } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, ChevronRight, Circle, Edit3, Maximize2, Pencil, X } from 'lucide-react';
+import { readTimeMinutes } from '../utils/wordCount';
+import { MiniMarkdown } from './MiniMarkdown';
 import { useStudyFlowStore } from '../store/studyFlowStore';
 import type { Assignment } from '../types';
 import { getDaysRemaining } from '../utils/formatters';
@@ -100,7 +102,7 @@ export const AssignmentDetail: React.FC<{ id: string }> = ({ id }) => {
   };
 
   return (
-    <div className="space-y-6 animate-fade-in pb-16 max-w-4xl">
+    <div className="space-y-6 animate-fade-in pb-16 w-full">
       <BackLink />
 
       <header className="space-y-2">
@@ -216,7 +218,7 @@ export const AssignmentDetail: React.FC<{ id: string }> = ({ id }) => {
   );
 };
 
-/** The assignment's notes, on the page: the same text as the full-screen view, with the same formatting buttons and export. */
+/** The assignment's notes, on the page: folded/clamped when long so you aren't hit with 4,000 words unless you open/edit them. */
 const NotesEditor: React.FC<{ assignment: Assignment; registerFlush: (f: () => void) => void; onFullScreen: () => void; fullScreenButton: React.RefObject<HTMLButtonElement | null> }> = ({
   assignment,
   registerFlush,
@@ -226,6 +228,48 @@ const NotesEditor: React.FC<{ assignment: Assignment; registerFlush: (f: () => v
   const { text, change, flush, status, wordCount } = useDraftText(assignment.id);
   const boxId = useId();
   useEffect(() => registerFlush(flush), [flush, registerFlush]);
+  const [editingInline, setEditingInline] = useState(() => text.trim().length < 600);
+  const [folded, setFolded] = useState(false);
+  const readMins = readTimeMinutes(text);
+
+  if (!editingInline && text.trim().length > 0) {
+    return (
+      <section aria-labelledby={`${boxId}-h`} className="rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-surface-light dark:bg-surface-dark p-4 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <button
+            type="button"
+            aria-expanded={!folded}
+            onClick={() => setFolded((f) => !f)}
+            className="inline-flex items-center gap-2 min-h-[44px] text-left cursor-pointer"
+          >
+            <ChevronRight className={`h-4 w-4 shrink-0 text-zinc-500 motion-safe:transition-transform ${!folded ? 'rotate-90' : ''}`} aria-hidden="true" />
+            <h2 id={`${boxId}-h`} className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+              Notes
+            </h2>
+            <span data-testid="notes-status" className="text-xs text-zinc-600 dark:text-zinc-400 tabular-nums">
+              {status === 'saving' ? 'Saving…' : 'Saved'} · {wordCount} {wordCount === 1 ? 'word' : 'words'} · {readMins} min read
+            </span>
+          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button type="button" onClick={() => setEditingInline(true)} className={button}>
+              <Pencil className="h-4 w-4" aria-hidden="true" />
+              Edit notes
+            </button>
+            <button type="button" ref={fullScreenButton} onClick={onFullScreen} className={button}>
+              <Maximize2 className="h-4 w-4" aria-hidden="true" />
+              Full screen
+            </button>
+          </div>
+        </div>
+        {!folded && (
+          <div className="relative max-h-36 overflow-hidden">
+            <MiniMarkdown text={text} />
+            <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-surface-light dark:from-surface-dark to-transparent" />
+          </div>
+        )}
+      </section>
+    );
+  }
 
   return (
     <section aria-labelledby={`${boxId}-h`} className="space-y-2">
@@ -233,14 +277,29 @@ const NotesEditor: React.FC<{ assignment: Assignment; registerFlush: (f: () => v
         <h2 id={`${boxId}-h`} className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
           Notes
         </h2>
-        <p aria-live="polite" data-testid="notes-status" className="text-xs text-zinc-600 dark:text-zinc-400 tabular-nums">
-          {status === 'saving' ? 'Saving…' : 'Saved'} · {wordCount} {wordCount === 1 ? 'word' : 'words'}
-        </p>
+        <div className="flex items-center gap-3">
+          <p aria-live="polite" data-testid="notes-status" className="text-xs text-zinc-600 dark:text-zinc-400 tabular-nums">
+            {status === 'saving' ? 'Saving…' : 'Saved'} · {wordCount} {wordCount === 1 ? 'word' : 'words'}
+          </p>
+          {text.trim().length > 0 && (
+            <button
+              type="button"
+              onClick={() => {
+                flush();
+                setEditingInline(false);
+              }}
+              className="text-xs font-medium text-zinc-700 dark:text-zinc-300 underline-offset-2 hover:underline cursor-pointer"
+            >
+              Collapse
+            </button>
+          )}
+        </div>
       </div>
       <WritingEditor
         id={boxId}
         label="Notes"
         hideLabel
+        scrollBody
         text={text}
         onChange={change}
         maxLength={MAX_DRAFT_BODY}

@@ -6,6 +6,8 @@ import { courseSummary, newCourseFromCode, unlistedCourses } from '../utils/cour
 import { gradeLabel, targetLabel, type GradingScale } from '../utils/gradingScale';
 import { getDaysRemaining, plural } from '../utils/formatters';
 import { kindOf, CLASS_TYPE_META } from '../utils/kinds';
+import { LIMITS } from '../utils/limits';
+import { safeHref } from '../utils/miniMarkdown';
 import { readCoursesView, saveCoursesView, courseSectionPlan, type CoursesView, type CourseSectionKey } from '../utils/coursesView';
 import { useIsPhone } from '../lib/useIsPhone';
 import { KindBadge } from '../components/KindBadge';
@@ -73,12 +75,13 @@ const Section: React.FC<{
   title: string;
   icon: LucideIcon;
   count?: number;
+  summaryText?: string | null;
   action?: React.ReactNode;
   empty: string | false;
   defaultOpen?: boolean;
   forceOpen?: boolean;
   children?: React.ReactNode;
-}> = ({ title, icon: Icon, count, action, empty, defaultOpen = true, forceOpen, children }) => {
+}> = ({ title, icon: Icon, count, summaryText, action, empty, defaultOpen = true, forceOpen, children }) => {
   const [open, setOpen] = useState(defaultOpen);
   useEffect(() => {
     if (forceOpen) setOpen(true);
@@ -95,7 +98,8 @@ const Section: React.FC<{
           <Icon className={`h-4 w-4 shrink-0 ${MUTED}`} aria-hidden="true" />
           <span className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">{title}</span>
           {count !== undefined && count > 0 && <span className={`text-sm font-normal tabular-nums ${MUTED}`}>{count}</span>}
-          {!open && empty && <span className={`font-normal text-xs truncate ${MUTED}`}>· {empty}</span>}
+          {!open && summaryText && <span className={`font-normal text-xs truncate ${MUTED}`}>· {summaryText}</span>}
+          {!open && !summaryText && empty && <span className={`font-normal text-xs truncate ${MUTED}`}>· {empty}</span>}
           <ChevronRight className={`ml-auto h-4 w-4 shrink-0 ${MUTED} motion-safe:transition-transform ${open ? 'rotate-90' : ''}`} aria-hidden="true" />
         </button>
         {action && <div className="shrink-0">{action}</div>}
@@ -200,12 +204,10 @@ const CourseDetail: React.FC<{ course: CourseGrade; onBack: () => void }> = ({ c
   const [classStart, setClassStart] = useState('09:00');
   const [classEnd, setClassEnd] = useState('11:00');
   const [classType, setClassType] = useState<'lecture' | 'lab' | 'study'>('lecture');
+  const [classMode, setClassMode] = useState<'physical' | 'online'>('physical');
+  const [classLocation, setClassLocation] = useState('');
   // null: closed. { id: null }: new note for this course. { id }: that note; read: opened straight in the reader.
   const [noteOpen, setNoteOpen] = useState<{ id: string | null; read?: boolean } | null>(null);
-  // Start reading opens the pinned note first, then the one edited last.
-  const firstNote = [...summary.notes].sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.editedAt.localeCompare(a.editedAt))[0];
-  const PRIMARY =
-    'inline-flex items-center justify-center gap-2 min-h-[44px] px-4 rounded-lg bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 text-sm font-medium cursor-pointer hover:bg-zinc-800 dark:hover:bg-white/90 motion-safe:transition-transform motion-safe:active:scale-95';
   const openNote = noteOpen?.id ? notes.find((n) => n.id === noteOpen.id) ?? null : null;
   const noteDialogOpen = noteOpen !== null && (noteOpen.id === null || openNote !== null);
   const standing = standingOf(summary.gradePct, scale);
@@ -291,7 +293,14 @@ const CourseDetail: React.FC<{ course: CourseGrade; onBack: () => void }> = ({ c
       </Section>
     ) : null,
     grades: (
-      <Section key="grades" title="Grades" icon={GraduationCap} defaultOpen={plan.open.grades} empty={false}>
+      <Section
+        key="grades"
+        title="Grades"
+        icon={GraduationCap}
+        summaryText={standing ?? 'No scores yet'}
+        defaultOpen={plan.open.grades}
+        empty={false}
+      >
         <CourseGrades course={course} />
       </Section>
     ),
@@ -325,8 +334,11 @@ const CourseDetail: React.FC<{ course: CourseGrade; onBack: () => void }> = ({ c
                 dayOfWeek: classDay,
                 startTime: classStart,
                 endTime: classEnd,
-                type: classType
+                type: classType,
+                mode: classMode,
+                ...(classLocation.trim() ? { location: classLocation.trim() } : {})
               });
+              setClassLocation('');
               setAddingClass(false);
             }}
             className="mb-3 flex flex-wrap items-end gap-2 rounded-lg border border-zinc-200/80 dark:border-zinc-800/80 p-3"
@@ -377,6 +389,35 @@ const CourseDetail: React.FC<{ course: CourseGrade; onBack: () => void }> = ({ c
                 <option value="study">Study</option>
               </select>
             </label>
+            <div className="text-xs text-zinc-600 dark:text-zinc-400">
+              <span className="block mb-1">Format</span>
+              <div role="group" aria-label="Class format" className="inline-flex rounded-md border border-zinc-300 dark:border-zinc-700 p-0.5">
+                {(['physical', 'online'] as const).map((m) => (
+                  <button
+                    key={m}
+                    type="button"
+                    aria-pressed={classMode === m}
+                    onClick={() => setClassMode(m)}
+                    className={`min-h-[34px] px-2.5 rounded text-xs font-medium capitalize cursor-pointer ${
+                      classMode === m ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900' : 'text-zinc-700 dark:text-zinc-300'
+                    }`}
+                  >
+                    {m}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <label className="flex-1 min-w-[10rem] text-xs text-zinc-600 dark:text-zinc-400">
+              {classMode === 'online' ? 'Meeting link (optional)' : 'Room / venue (optional)'}
+              <input
+                type="text"
+                maxLength={LIMITS.blockLocation}
+                value={classLocation}
+                onChange={(e) => setClassLocation(e.target.value)}
+                placeholder={classMode === 'online' ? 'https://meet.google.com/...' : 'e.g. LT 2'}
+                className="mt-1 block w-full min-h-[40px] rounded-md border border-zinc-300 dark:border-zinc-700 bg-transparent px-2 text-sm text-zinc-900 dark:text-zinc-100"
+              />
+            </label>
             <button
               type="submit"
               className="min-h-[40px] px-3 rounded-lg bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 text-sm font-medium cursor-pointer"
@@ -386,18 +427,29 @@ const CourseDetail: React.FC<{ course: CourseGrade; onBack: () => void }> = ({ c
           </form>
         )}
         <ul className="space-y-1">
-          {summary.classes.map((s) => (
-            <li key={s.id} className="flex flex-wrap items-center gap-x-2 min-h-[32px] text-sm text-zinc-800 dark:text-zinc-200">
-              <span className="tabular-nums">
-                {DAY[s.dayOfWeek]}
-                {s.date ? ` ${s.date}` : ''} {s.startTime} - {s.endTime}
-              </span>
-              {s.dayOfWeek === todayDay && (
-                <span className="px-1.5 py-0.5 rounded text-xs font-medium bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300">Today</span>
-              )}
-              <span className={MUTED}>· {CLASS_TYPE_META[s.type]?.label ?? s.type}</span>
-            </li>
-          ))}
+          {summary.classes.map((s) => {
+            const href = s.mode === 'online' && s.location ? safeHref(s.location) : null;
+            return (
+              <li key={s.id} className="flex flex-wrap items-center gap-x-2 min-h-[32px] text-sm text-zinc-800 dark:text-zinc-200">
+                <span className="tabular-nums">
+                  {DAY[s.dayOfWeek]}
+                  {s.date ? ` ${s.date}` : ''} {s.startTime} - {s.endTime}
+                </span>
+                {s.dayOfWeek === todayDay && (
+                  <span className="px-1.5 py-0.5 rounded text-xs font-medium bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300">Today</span>
+                )}
+                <span className={MUTED}>· {CLASS_TYPE_META[s.type]?.label ?? s.type}</span>
+                {s.mode === 'online' && <span className="px-1.5 py-0.5 rounded text-xs font-medium bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300">Online</span>}
+                {href ? (
+                  <a href={href} target="_blank" rel="noopener noreferrer" className="text-xs font-medium text-blue-600 dark:text-blue-400 underline underline-offset-2">
+                    Join
+                  </a>
+                ) : s.location ? (
+                  <span className={`text-xs ${MUTED}`}>· {s.location}</span>
+                ) : null}
+              </li>
+            );
+          })}
         </ul>
       </Section>
     )
@@ -431,18 +483,6 @@ const CourseDetail: React.FC<{ course: CourseGrade; onBack: () => void }> = ({ c
           <span className="block text-2xl font-semibold tabular-nums text-zinc-900 dark:text-zinc-50">{standing ?? '—'}</span>
           <span className={`block text-xs ${MUTED}`}>{standing ? 'so far' : 'No grades yet'}</span>
         </div>
-      </div>
-
-      <div className="flex flex-wrap gap-2">
-        {firstNote ? (
-          <button type="button" onClick={() => setNoteOpen({ id: firstNote.id, read: true })} className={PRIMARY}>
-            <BookOpen className="h-4 w-4" aria-hidden="true" /> Start reading
-          </button>
-        ) : (
-          <button type="button" onClick={() => setNoteOpen({ id: null })} className={PRIMARY}>
-            <NotebookPen className="h-4 w-4" aria-hidden="true" /> Write the first note
-          </button>
-        )}
       </div>
 
       {plan.order.map((k) => sections[k])}
@@ -576,6 +616,7 @@ export const CoursesPage: React.FC = () => {
           count={chosen.length}
           total={grades.length}
           onSelectAll={() => setSelected(new Set(grades.map((c) => c.id)))}
+          onClearAll={() => setSelected(new Set())}
           onCancel={() => setSelected(null)}
           onDelete={deleteChosen}
         />

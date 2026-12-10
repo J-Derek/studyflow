@@ -2,6 +2,19 @@
 
 Add an entry at every handoff. Record only what you verified.
 
+## 2026-12-10, Antigravity: 10/10 Notes UX, full-width layout, Select All, folded Grades, Physical/Online classes, and Shared fixes (`feat/ux-10x-notes-layout-classes`)
+- Branch `feat/ux-10x-notes-layout-classes` from `origin/main` `879b49c`.
+- **Full-width workspace & Full width toggle:** Removed `max-w-7xl mx-auto` cap in `App.tsx`, widened `Settings.tsx` (`max-w-5xl`), `AssignmentDetail.tsx` (`w-full`), `SharedCourseView.tsx` (`w-full`), `SharedNotePage.tsx` (`w-full`), and added a persisted `Full width` (`Maximize2`/`Minimize2`) toggle in `NoteDialog.tsx` (`max-w-5xl` <-> `max-w-none`).
+- **10/10 NoteDialog + Sticky Formatting:** Sticky formatting toolbar (`stickyToolbar` in `WritingEditor.tsx`), compact inline Course pill + top-level foldable `Files` drawer (`NoteAttachments`) in Edit mode, header `Pin` toggle, live word count in sticky bar, and `popstate` hardware Back support.
+- **Long Assignment notes UX:** `AssignmentDetail.tsx` now shows existing notes in a foldable 5-line clamped preview card (`Edit notes`, `Full screen`, `N words · M min read`) and bounds inline editing (`scrollBody`: `max-h-[55vh] overflow-y-auto`).
+- **Select All / Deselect All:** Upgraded `SelectionBar` (`BulkSelect.tsx`) with an interactive master checkbox + `Select all` / `Clear all` toggle across Assignments, Notes, Courses, and newly added Timetable bulk selection (`Calendar.tsx`).
+- **Courses:** `coursesView.ts` starts `Grades` folded by default (`grades: false`) with current standing shown in the folded header; removed redundant `Write the first note` / `Start reading` block above `Notes`.
+- **Physical vs Online classes (`firestore.rules` updated):** Added optional `mode?: 'physical' | 'online'` and `location?: string` (`LIMITS.blockLocation = 300`) to `StudySession`, `firestoreMappers.ts`, `backupValidator.ts`, `shareCourse.ts`, `studyFlowStore.ts`, `Calendar.tsx`, `Courses.tsx`, `Dashboard.tsx`, `SharedCourseView.tsx`, and `firestore.rules` (`isValidSession`).
+- **Shared views:** Added `← Back to StudyFlow` top navigation in `SharedNotePage.tsx`, fixed raw decimal score display (`formatPercent`) in `SharedCourseView.tsx`, and folded empty shared sections.
+- **Checks:** `npx tsc -b` (0 errors), `npm test` (87 files / 586 tests passed), `npm run lint` (0 errors); updated `coursesView.test.ts`, `firestoreMappers.test.ts`, and affected E2E specs (`courses-notes.spec.ts`, `courses.spec.ts`, `grades-cloud-clamp.spec.ts`, `grading-edit.spec.ts`, `marks-input.spec.ts`, `quick-fixes.spec.ts`, `what-if-honest.spec.ts`).
+- **E2E follow-up (`875fad6`):** Fixed `Pin to top` aria-label collision in `NoteDialog.tsx`, kept `< 600` char assignment notes open inline in `AssignmentDetail.tsx` (clamping `>= 600` chars), removed duplicate checkbox from `SelectionBar` in `BulkSelect.tsx`, and unfolded `Grades` in `courses.spec.ts`.
+- **Next:** Derek already deployed `firestore.rules`; merge PR #135 once CI is green.
+
 ## 2026-12-09, Antigravity: UX, folding, GPA coverage, and real PDF export (`fix/ux-polish-exports-folding`)
 - Branch `fix/ux-polish-exports-folding` from `origin/main` `c839690` (merged `origin/main` `3e233cc` after `#132` merged).
 - Added zero-dependency multi-page PDF 1.4 generator `app/src/lib/exportPdf.ts` (+ `exportPdf.test.ts`) and wired `ExportButtons.tsx` PDF action to download a real `.pdf` document (while keeping `#print-root` intact for browser print).

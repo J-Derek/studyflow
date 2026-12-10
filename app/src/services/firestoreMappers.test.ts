@@ -94,6 +94,15 @@ describe('sessionToDoc', () => {
     expect(docToSession('s', { ...sessionToDoc(exam), date: 'next week' }).date).toBeUndefined();
     expect(docToSession('s', { ...sessionToDoc(exam), date: 20261118 }).date).toBeUndefined();
   });
+  it('keeps online mode and meeting location round-trip', () => {
+    const online = { id: 's2', title: 'Lecture', course: 'CS 101', dayOfWeek: 2, startTime: '10:00', endTime: '11:00', type: 'lecture' as const, mode: 'online' as const, location: 'https://meet.google.com/abc' };
+    const doc = sessionToDoc(online);
+    expect(doc.mode).toBe('online');
+    expect(doc.location).toBe('https://meet.google.com/abc');
+    const back = docToSession('s2', doc);
+    expect(back.mode).toBe('online');
+    expect(back.location).toBe('https://meet.google.com/abc');
+  });
 });
 
 import { docToGrade, gradeToDoc } from './firestoreMappers';

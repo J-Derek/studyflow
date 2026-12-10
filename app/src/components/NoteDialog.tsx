@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { CoursePicker } from './CoursePicker';
-import { ArrowLeft, ArrowUp, Pencil, Pin, PinOff, Trash2 } from 'lucide-react';
+import { ArrowLeft, ArrowUp, Maximize2, Minimize2, Paperclip, Pencil, Pin, PinOff, Trash2 } from 'lucide-react';
 import type { Note } from '../types';
 import { useDialog } from '../lib/useDialog';
 import { extractHeadings, NOTE_FORMAT, toggleChecklistItem } from '../utils/miniMarkdown';
@@ -49,10 +49,34 @@ const isBlank = (d: Draft) => d.title.trim() === '' && d.body.trim() === '';
  * A note as its own full-screen page: read it, edit it in place, keep its files. Edits save by themselves (a second after you
  * stop typing, and when you leave). The actions bar stays at the top while you scroll. A new note opens straight in the editor.
  */
+const WIDE_KEY = 'studyflow_note_wide';
+
+function readWide(): boolean {
+  try {
+    return typeof localStorage !== 'undefined' && localStorage.getItem(WIDE_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
 export const NoteDialog: React.FC<NoteDialogProps> = ({ note, defaultCourse, onSave, onDelete, onTogglePin, onShare, onClose }) => {
   const [mode, setMode] = useState<'view' | 'edit'>(note ? 'view' : 'edit');
   const [draft, setDraft] = useState<Draft>(() => ({ title: note?.title ?? '', body: note?.body ?? '', course: note?.course ?? defaultCourse ?? '', pinned: note?.pinned ?? false }));
   const [saving, setSaving] = useState(false);
+  const [wide, setWide] = useState<boolean>(readWide);
+  const [filesOpen, setFilesOpen] = useState(false);
+  const [savedId, setSavedId] = useState<string | null>(note?.id ?? null);
+  const toggleWide = () => {
+    setWide((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem(WIDE_KEY, next ? '1' : '0');
+      } catch {
+        /* ignore storage blocks */
+      }
+      return next;
+    });
+  };
   const latest = useRef(draft);
   const idRef = useRef<string | null>(note?.id ?? null);
   const savedRef = useRef(JSON.stringify(draft));
@@ -69,6 +93,7 @@ export const NoteDialog: React.FC<NoteDialogProps> = ({ note, defaultCourse, onS
     const snapshot = JSON.stringify(next);
     if (snapshot === savedRef.current || (idRef.current === null && isBlank(next))) return setSaving(false);
     idRef.current = onSaveRef.current(next, idRef.current);
+    setSavedId(idRef.current);
     savedRef.current = snapshot;
     setSaving(false);
   };
@@ -107,6 +132,14 @@ export const NoteDialog: React.FC<NoteDialogProps> = ({ note, defaultCourse, onS
     if (note && mode === 'edit') return setMode('view');
     onClose();
   };
+  const requestCloseRef = useRef(requestClose);
+  requestCloseRef.current = requestClose;
+  useEffect(() => {
+    window.history.pushState({ noteDialog: true }, '');
+    const onPop = () => requestCloseRef.current();
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
   const dialogRef = useDialog(true, requestClose);
   const [showTop, setShowTop] = useState(false);
   const scrollBehavior = (): ScrollBehavior =>
@@ -115,6 +148,20 @@ export const NoteDialog: React.FC<NoteDialogProps> = ({ note, defaultCourse, onS
   const viewWords = wordCountOf(draft.body);
   const readMins = readTimeMinutes(draft.body);
   const headings = mode === 'view' && draft.body ? extractHeadings(draft.body, NOTE_FORMAT) : [];
+
+  const wideButton = (
+    <button
+      type="button"
+      onClick={toggleWide}
+      aria-pressed={wide}
+      aria-label={wide ? 'Standard width' : 'Full width'}
+      title={wide ? 'Standard width' : 'Full width'}
+      className={`hidden md:inline-flex ${barButton} border border-zinc-300 dark:border-zinc-600`}
+    >
+      {wide ? <Minimize2 className="h-4 w-4" aria-hidden="true" /> : <Maximize2 className="h-4 w-4" aria-hidden="true" />}
+      <span className="hidden lg:inline">{wide ? 'Standard' : 'Full width'}</span>
+    </button>
+  );
 
   const actions =
     mode === 'view' && note ? (
@@ -127,6 +174,7 @@ export const NoteDialog: React.FC<NoteDialogProps> = ({ note, defaultCourse, onS
           {note.pinned ? <PinOff className="h-4 w-4" aria-hidden="true" /> : <Pin className="h-4 w-4" aria-hidden="true" />}
           <span>{note.pinned ? 'Unpin' : 'Pin to top'}</span>
         </button>
+        {wideButton}
         <ExportButtons
           variant="menu"
           title={note.title || 'Note'}
@@ -142,14 +190,28 @@ export const NoteDialog: React.FC<NoteDialogProps> = ({ note, defaultCourse, onS
       </>
     ) : (
       <>
-        <span role="status" className="text-xs text-zinc-600 dark:text-zinc-400" data-testid="note-status">
+        <span role="status" className="text-xs text-zinc-600 dark:text-zinc-400 tabular-nums" data-testid="note-status">
           {saving ? 'Saving…' : 'Saved'}
+          {viewWords > 0 ? ` · ${viewWords} ${viewWords === 1 ? 'word' : 'words'}` : ''}
         </span>
+        <button
+          type="button"
+          onClick={() => edit({ pinned: !draft.pinned })}
+          aria-pressed={draft.pinned}
+          aria-label={draft.pinned ? 'Unpin' : 'Pin to top'}
+          title={draft.pinned ? 'Unpin' : 'Pin to top'}
+          className={`${barButton} border ${draft.pinned ? 'border-blue-500 text-blue-600 dark:text-blue-400' : 'border-zinc-300 dark:border-zinc-600'}`}
+        >
+          {draft.pinned ? <PinOff className="h-4 w-4" aria-hidden="true" /> : <Pin className="h-4 w-4" aria-hidden="true" />}
+        </button>
+        {wideButton}
         <button type="button" onClick={requestClose} className="min-h-[44px] px-4 rounded-lg bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 text-sm font-medium cursor-pointer">
           Done
         </button>
       </>
     );
+
+  const containerWidth = wide ? 'max-w-none' : 'max-w-5xl';
 
   const node = (
     <div
@@ -161,8 +223,8 @@ export const NoteDialog: React.FC<NoteDialogProps> = ({ note, defaultCourse, onS
       onScroll={(e) => setShowTop(e.currentTarget.scrollTop > 320)}
       className="fixed inset-0 z-50 overflow-y-auto bg-surface-light dark:bg-surface-dark"
     >
-        <header className="sticky top-0 z-10 bg-surface-light/95 dark:bg-surface-dark/95 backdrop-blur-xs border-b border-zinc-200 dark:border-zinc-800">
-          <div className="mx-auto max-w-3xl flex flex-wrap items-center justify-between gap-1 px-2 sm:px-4 py-1">
+        <header className="sticky top-0 z-20 bg-surface-light/95 dark:bg-surface-dark/95 backdrop-blur-xs border-b border-zinc-200 dark:border-zinc-800">
+          <div className={`mx-auto ${containerWidth} flex flex-wrap items-center justify-between gap-1 px-2 sm:px-6 py-1`}>
             <button type="button" onClick={requestClose} className={`${barButton} -ml-1`}>
               <ArrowLeft className="h-4 w-4" aria-hidden="true" />
               <span>Back</span>
@@ -171,7 +233,7 @@ export const NoteDialog: React.FC<NoteDialogProps> = ({ note, defaultCourse, onS
           </div>
         </header>
 
-        <div className="mx-auto w-full max-w-3xl space-y-4 p-4 sm:p-6 md:p-8">
+        <div className={`mx-auto w-full ${containerWidth} space-y-4 p-4 sm:p-6 md:px-8`}>
           <h2 id="note-dialog-title" className={mode === 'edit' ? 'sr-only' : 'text-2xl sm:text-3xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-50 break-words'}>
             {mode === 'edit' ? (note ? 'Edit note' : 'New note') : note?.title}
           </h2>
@@ -239,25 +301,45 @@ export const NoteDialog: React.FC<NoteDialogProps> = ({ note, defaultCourse, onS
                 />
               </div>
 
-              <div className="grid grid-cols-[1fr_auto] items-end gap-3">
-                <div className="space-y-1 min-w-0">
-                  <label htmlFor="note-course" className="block text-xs font-medium text-zinc-600 dark:text-zinc-400">
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="min-w-[12rem] flex-1 max-w-xs">
+                  <label htmlFor="note-course" className="sr-only">
                     Course (optional)
                   </label>
-                  <CoursePicker id="note-course" value={draft.course} onChange={(course) => edit({ course })} maxLength={COURSE_MAX} className={field} />
+                  <CoursePicker
+                    id="note-course"
+                    value={draft.course}
+                    onChange={(course) => edit({ course })}
+                    maxLength={COURSE_MAX}
+                    className={`${field} !min-h-[40px] !py-1.5 text-xs`}
+                  />
                 </div>
 
-                <label className="inline-flex items-center gap-2 min-h-[44px] px-3 rounded-lg border border-zinc-200 dark:border-zinc-700 text-sm text-zinc-800 dark:text-zinc-200 cursor-pointer shrink-0">
-                  <input type="checkbox" checked={draft.pinned} onChange={(e) => edit({ pinned: e.target.checked })} className="h-4 w-4" />
-                  <span>Pin</span>
-                </label>
+                {savedId && (
+                  <button
+                    type="button"
+                    aria-expanded={filesOpen}
+                    onClick={() => setFilesOpen((o) => !o)}
+                    className="inline-flex items-center gap-1.5 min-h-[40px] px-3 rounded-lg border border-zinc-200 dark:border-zinc-700 text-xs font-medium text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer"
+                  >
+                    <Paperclip className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>{filesOpen ? 'Hide files' : 'Files'}</span>
+                  </button>
+                )}
               </div>
+
+              {savedId && filesOpen && (
+                <div className="rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 p-3">
+                  <NoteAttachments noteId={savedId} />
+                </div>
+              )}
 
               <WritingEditor
                 id="note-body"
                 label="Note"
                 hideLabel
                 hideExport
+                stickyToolbar
                 autoFocus={mode === 'edit' && !!note}
                 text={draft.body}
                 onChange={(next) => edit({ body: next.slice(0, NOTE_BODY_MAX) })}

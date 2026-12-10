@@ -196,7 +196,7 @@ export function App() {
 
         {/* Page Content Viewport with Accessible Suspense Fallback. A page that crashes shows a calm screen here and
             the menus around it keep working; going to another page tries again (the key). */}
-        <main id="main" tabIndex={-1} className="flex-1 max-w-7xl w-full mx-auto p-4 md:p-8 focus:outline-none">
+        <main id="main" tabIndex={-1} className="flex-1 w-full px-4 sm:px-6 lg:px-8 py-4 md:py-6 focus:outline-none">
           <ErrorBoundary key={activeTab} scope="page">
           <Suspense
             fallback={

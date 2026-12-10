@@ -18,6 +18,8 @@ import { DaySheet } from '../components/DaySheet';
 import { AssignmentModal } from '../components/AssignmentModal';
 import { KindBadge } from '../components/KindBadge';
 import { SemesterPrompt } from '../components/SemesterPrompt';
+import { SelectCheck, SelectionBar, SelectToggle } from '../components/BulkSelect';
+import { safeHref } from '../utils/miniMarkdown';
 import { useIsPhone } from '../lib/useIsPhone';
 import { addDays, classesOn, dayOfWeekOf, deadlinesByDate, findBusyWeek, inTerm, meetsOn, monthLabel, monthSummary, selectPendingDeadlines, type Term } from '../utils/calendarMonth';
 import { kindOf } from '../utils/kinds';
@@ -96,6 +98,9 @@ export const CalendarPage: React.FC = () => {
   const [startTime, setStartTime] = useState('10:00');
   const [endTime, setEndTime] = useState('11:30');
   const [sessionType, setSessionType] = useState<StudySession['type']>('lecture');
+  const [sessionMode, setSessionMode] = useState<'physical' | 'online'>('physical');
+  const [sessionLocation, setSessionLocation] = useState('');
+  const [selected, setSelected] = useState<Set<string> | null>(null);
   // The date of a one-off block (exam or review), "YYYY-MM-DD".
   const [date, setDate] = useState('');
   const [dateMissing, setDateMissing] = useState(false);
@@ -168,6 +173,8 @@ export const CalendarPage: React.FC = () => {
     setStartTime('10:00');
     setEndTime('11:30');
     setSessionType('lecture');
+    setSessionMode('physical');
+    setSessionLocation('');
     if (day !== undefined) setDayOfWeek(day);
     setDate(onDate ?? (day !== undefined ? dateInShownWeek(day) : todayISO));
     setTitleMissing(false);
@@ -185,6 +192,8 @@ export const CalendarPage: React.FC = () => {
     setStartTime(session.startTime);
     setEndTime(session.endTime);
     setSessionType(session.type);
+    setSessionMode(session.mode ?? 'physical');
+    setSessionLocation(session.location ?? '');
     setTitleMissing(false);
     setDateMissing(false);
     setModalOpen(true);
@@ -214,7 +223,16 @@ export const CalendarPage: React.FC = () => {
 
     // A one-off block keeps its date (and that date's weekday); a weekly one has none, so an exam changed to a lecture loses it.
     const when = oneOff ? { dayOfWeek: dayOfWeekOf(date), date } : { dayOfWeek, date: undefined };
-    const data = { title: title.trim(), course: course.trim() || 'General', ...when, startTime, endTime, type: sessionType };
+    const data = {
+      title: title.trim(),
+      course: course.trim() || 'General',
+      ...when,
+      startTime,
+      endTime,
+      type: sessionType,
+      mode: sessionMode,
+      ...(sessionLocation.trim() ? { location: sessionLocation.trim() } : { location: undefined })
+    };
     if (editingId) updateSession(editingId, data);
     else addSession(data);
     closeModal();
@@ -242,10 +260,13 @@ export const CalendarPage: React.FC = () => {
     const { items, due } = dayItems(date);
     return (
 <ul className="mt-2 space-y-1.5">
-            {items.map((session) => (
-              <li key={session.id} data-class-type={session.type}>
+            {items.map((session) => {
+              const href = session.mode === 'online' && session.location ? safeHref(session.location) : null;
+              return (
+              <li key={session.id} data-class-type={session.type} className="relative rounded-md">
                 <button
                   type="button"
+                  inert={!!selected}
                   onClick={() => openEdit(session)}
                   className={`w-full min-h-[44px] flex flex-wrap items-center gap-x-2 gap-y-0.5 rounded-md border border-l-4 bg-zinc-50/70 dark:bg-zinc-850/60 px-2.5 py-1.5 text-left text-xs cursor-pointer hover:bg-zinc-100 dark:hover:bg-zinc-800/60 border-zinc-200/80 dark:border-zinc-800/80 ${CLASS_TYPE_META[session.type]?.edge ?? 'border-l-zinc-400'}`}
                 >
@@ -256,9 +277,39 @@ export const CalendarPage: React.FC = () => {
                   </span>
                   {clashing.has(session.id) && <span className="shrink-0 font-medium text-amber-800 dark:text-amber-300">Clashes with another block</span>}
                   <span className="shrink-0 text-zinc-600 dark:text-zinc-400">{CLASS_TYPE_META[session.type]?.label ?? session.type}</span>
+                  {session.mode === 'online' && <span className="shrink-0 px-1.5 py-0.5 rounded text-[11px] font-medium bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300">Online</span>}
+                  {href ? (
+                    <a
+                      href={href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={(e) => e.stopPropagation()}
+                      className="shrink-0 font-medium text-blue-600 dark:text-blue-400 underline underline-offset-2"
+                    >
+                      Join
+                    </a>
+                  ) : session.location ? (
+                    <span className="shrink-0 text-zinc-600 dark:text-zinc-400">· {session.location}</span>
+                  ) : null}
                 </button>
+                {selected && (
+                  <SelectCheck
+                    corner="right"
+                    label={`Select ${session.title}`}
+                    checked={selected.has(session.id)}
+                    onChange={() =>
+                      setSelected((prev) => {
+                        const next = new Set(prev);
+                        if (next.has(session.id)) next.delete(session.id);
+                        else next.add(session.id);
+                        return next;
+                      })
+                    }
+                  />
+                )}
               </li>
-            ))}
+              );
+            })}
             {due.map((a) => (
               <li key={a.id}>
                 <button
@@ -297,6 +348,10 @@ export const CalendarPage: React.FC = () => {
           <p className="hidden md:block text-xs text-zinc-600 dark:text-zinc-400 font-sans">Your weekly classes and study blocks.</p>
         </div>
         <div className="flex items-center gap-2 flex-wrap sm:justify-end">
+          {sessions.length > 0 && !selected && view !== 'month' && (
+            <SelectToggle onClick={() => setSelected(new Set())} />
+          )}
+
           <details open={exportOpen} onToggle={(e) => setExportOpen(e.currentTarget.open)} data-testid="export-menu" className="relative">
             <summary
               title="Download your timetable as an .ics file for Apple, Google or Outlook Calendar"
@@ -416,6 +471,27 @@ export const CalendarPage: React.FC = () => {
           </button>
         </div>
       </div>
+
+      {selected && (
+        <SelectionBar
+          count={selected.size}
+          total={sessions.length}
+          onSelectAll={() => setSelected(new Set(sessions.map((s) => s.id)))}
+          onClearAll={() => setSelected(new Set())}
+          onCancel={() => setSelected(null)}
+          onDelete={async () => {
+            const ids = [...selected];
+            const ok = await confirmAction({
+              title: `Delete ${ids.length} ${ids.length === 1 ? 'block' : 'blocks'}?`,
+              body: 'Selected timetable blocks will be removed.',
+              confirmLabel: `Delete ${ids.length}`
+            });
+            if (!ok) return;
+            ids.forEach((id) => deleteSession(id));
+            setSelected(null);
+          }}
+        />
+      )}
 
       {view !== 'agenda' && setupCards}
 
@@ -596,6 +672,7 @@ export const CalendarPage: React.FC = () => {
                         >
                           <button
                             type="button"
+                            inert={!!selected}
                             onClick={() => openEdit(session)}
                             title="Tap to edit"
                             className="block w-full min-h-[44px] text-left p-2 pr-8 rounded-md hover:bg-zinc-100 dark:hover:bg-zinc-800/60 cursor-pointer"
@@ -604,16 +681,37 @@ export const CalendarPage: React.FC = () => {
                               <span className="sr-only">Edit </span>
                               {session.course.split('—')[0].trim()}
                               <span className="font-normal"> · {CLASS_TYPE_META[session.type]?.label ?? session.type}</span>
+                              {session.mode === 'online' && <span className="ml-1 px-1 py-0.5 rounded text-[10px] font-medium bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300">Online</span>}
                             </span>
                             <span className="font-medium text-zinc-900 dark:text-zinc-100 text-xs leading-snug line-clamp-2">{session.title}</span>
                             <span className="mt-1 flex items-center gap-1 text-xs tabular-nums text-zinc-600 dark:text-zinc-400">
                               <Clock className="h-2.5 w-2.5" aria-hidden="true" />
                               {session.startTime} - {session.endTime}
                             </span>
+                            {session.location && (
+                              <span className="mt-0.5 block truncate text-[11px] text-zinc-600 dark:text-zinc-400">
+                                {session.mode === 'online' ? 'Online link' : session.location}
+                              </span>
+                            )}
                             {clashing.has(session.id) && (
                               <span className="mt-1 block text-xs font-medium text-amber-800 dark:text-amber-300">Clashes with another block</span>
                             )}
                           </button>
+                          {selected && (
+                            <SelectCheck
+                              corner="right"
+                              label={`Select ${session.title}`}
+                              checked={selected.has(session.id)}
+                              onChange={() =>
+                                setSelected((prev) => {
+                                  const next = new Set(prev);
+                                  if (next.has(session.id)) next.delete(session.id);
+                                  else next.add(session.id);
+                                  return next;
+                                })
+                              }
+                            />
+                          )}
                           <button
                             type="button"
                             onClick={async () => {
@@ -782,6 +880,41 @@ export const CalendarPage: React.FC = () => {
                   onChange={(e) => setCourse(e.target.value)}
                   className="w-full px-3 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50/50 dark:bg-zinc-850 text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-500 text-xs tabular-nums focus:outline-none focus:ring-1 focus:ring-blue-500 transition-colors"
                 />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-[auto_1fr] gap-3 items-end">
+                <div>
+                  <span className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1">Format</span>
+                  <div role="group" aria-label="Class format" className="inline-flex rounded-lg border border-zinc-200 dark:border-zinc-700 p-0.5">
+                    {(['physical', 'online'] as const).map((m) => (
+                      <button
+                        key={m}
+                        type="button"
+                        aria-pressed={sessionMode === m}
+                        onClick={() => setSessionMode(m)}
+                        className={`min-h-[36px] px-3 rounded-md text-xs font-medium capitalize cursor-pointer ${
+                          sessionMode === m ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900' : 'text-zinc-700 dark:text-zinc-300'
+                        }`}
+                      >
+                        {m}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div>
+                  <label htmlFor="block-location" className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1">
+                    {sessionMode === 'online' ? 'Meeting link or platform (optional)' : 'Room or venue (optional)'}
+                  </label>
+                  <input
+                    id="block-location"
+                    type="text"
+                    maxLength={LIMITS.blockLocation}
+                    placeholder={sessionMode === 'online' ? 'https://meet.google.com/...' : 'e.g. LT 2 or Science Lab B'}
+                    value={sessionLocation}
+                    onChange={(e) => setSessionLocation(e.target.value)}
+                    className="w-full px-3 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50/50 dark:bg-zinc-850 text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-500 text-xs focus:outline-none focus:ring-1 focus:ring-blue-500 transition-colors"
+                  />
+                </div>
               </div>
 
               <div className="grid grid-cols-2 gap-3">

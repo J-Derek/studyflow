@@ -40,6 +40,10 @@ interface WritingEditorProps {
   hidePreview?: boolean;
   /** Hide Word/PDF buttons from the edit toolbar when they live in View mode. */
   hideExport?: boolean;
+  /** Pin the formatting toolbar while scrolling long notes. */
+  stickyToolbar?: boolean;
+  /** Cap inline editor height and scroll inside so long notes don't blow up surrounding pages. */
+  scrollBody?: boolean;
   className?: string;
 }
 
@@ -64,6 +68,8 @@ export const WritingEditor: React.FC<WritingEditorProps> = ({
   toolbarExtra,
   fill,
   hideExport = false,
+  stickyToolbar = false,
+  scrollBody = false,
   className
 }) => {
   const [, setTick] = useState(0);
@@ -140,7 +146,15 @@ export const WritingEditor: React.FC<WritingEditorProps> = ({
 
   return (
     <div className={className ?? 'flex flex-col'}>
-      <div role="toolbar" aria-label="Formatting" className="flex flex-wrap items-center gap-1 pb-1.5">
+      <div
+        role="toolbar"
+        aria-label="Formatting"
+        className={`flex flex-wrap items-center gap-1 pb-1.5 ${
+          stickyToolbar
+            ? 'sticky top-[53px] z-10 bg-surface-light/95 dark:bg-surface-dark/95 backdrop-blur-xs pt-1.5 -mx-1 px-1 border-b border-zinc-200/80 dark:border-zinc-800/80'
+            : ''
+        }`}
+      >
         <FormatButtons onFormat={applyFormat} active={active} />
         <span className="flex-1" />
         {!hideExport && <ExportButtons title={exportTitle} text={text} format={format} onBeforeExport={onBeforeExport} />}
@@ -153,7 +167,7 @@ export const WritingEditor: React.FC<WritingEditorProps> = ({
         </label>
         <div
           className={`sf-wysiwyg relative ${
-            fill ? 'flex-1 min-h-[240px] overflow-y-auto' : 'min-h-[320px]'
+            fill ? 'flex-1 min-h-[240px] overflow-y-auto' : scrollBody ? 'min-h-[240px] max-h-[55vh] overflow-y-auto' : 'min-h-[320px]'
           } w-full rounded-lg border border-zinc-200 dark:border-zinc-700 bg-surface-light dark:bg-zinc-900 focus-within:ring-2 focus-within:ring-blue-500`}
         >
           {isEmpty && (
