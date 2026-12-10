@@ -237,7 +237,7 @@ export const FocusTimerPage: React.FC = () => {
   const soundscapesList = (soundTarget === 'focus' ? focusChoices : breakChoices).map((id) => ({ id, ...sounds[id] }));
 
   return (
-    <div className="space-y-6 animate-fade-in pb-16 max-w-2xl mx-auto">
+    <div className="space-y-3 sm:space-y-5 animate-fade-in pb-16 max-w-2xl mx-auto">
       {/* Header */}
       <div className="text-center space-y-1">
         <h1 className="sr-only md:not-sr-only text-3xl md:text-4xl font-semibold text-zinc-900 dark:text-zinc-50 tracking-tight">

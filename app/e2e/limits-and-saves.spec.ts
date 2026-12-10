@@ -54,7 +54,8 @@ test.describe('limits on what can be typed', () => {
     await open(page, '/calendar');
     await page.getByRole('button', { name: 'Add Block' }).first().click();
     await expect(page.getByPlaceholder('e.g. Distributed Systems Lab')).toHaveAttribute('maxlength', '200');
-    await expect(page.getByPlaceholder('e.g. CS 101')).toHaveAttribute('maxlength', '200');
+    await page.getByRole('dialog').getByLabel('Course (optional)').selectOption({ label: '+ Add a course…' });
+    await expect(page.getByRole('dialog').getByLabel('New course')).toHaveAttribute('maxlength', '200');
   });
 
   test('the add-course form is limited', async ({ page }) => {
