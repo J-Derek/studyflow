@@ -5,6 +5,8 @@ Rules for agents are in `AGENTS.md`. Older docs `CONTEXT.md` and `decisions.md` 
 ## Product
 Calm, phone-first study planner for Kenyan university students. Owner: Derek. Features: assignments with checklists and repeat-weekly; timetable (Agenda, Week, Month; phone week is a list of days); notes (full-screen, autosave, file attachments, share by link); courses (hub page, grouped work, share a whole course); grades and GPA what-if; focus timer with soundscapes; command palette search; Swahili/English toggle; Settings page with five looks; guest and Google sign-in; backup export/import; legal pages and age gate; account deletion.
 
+Study hub (PR #137): tasks carry files and several notes; exam countdown on Today; links and YouTube videos per course or note (device-only); PDF preview; desktop split study view.
+
 ## Stack
 - React 19, Vite, TypeScript, Tailwind 3.4 (colours are CSS-variable RGB channels; looks via `data-theme`), Zustand 5, lucide-react. Own router in `app/src/lib/route.ts`.
 - Firebase: Auth (Google + anonymous) and Firestore, project `studyflow-app-8f038`. Rules in `firestore.rules`. App Check (reCAPTCHA Enterprise) wired in `app/src/lib/firebase.ts`, Enforce off.

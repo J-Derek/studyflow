@@ -175,6 +175,7 @@ export const ResourceLinks: React.FC<ResourceLinksProps> = ({ scope, onWatchBesi
               />
             </div>
           </div>
+          <p className="text-xs text-zinc-500 dark:text-zinc-400">Links are saved on this device only and are cleared when you sign out.</p>
           {error && (
             <p role="alert" className="text-xs text-rose-700 dark:text-rose-300">
               {error}

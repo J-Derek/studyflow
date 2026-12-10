@@ -2,11 +2,12 @@
 
 Update this at every handoff (see `AGENTS.md`). Last updated: 2026-12-10 by Antigravity, `feat/relational-course-links`. Nothing here is verified beyond what each line says.
 
-## HANDOFF FOR ANTIGRAVITY (2026-12-10, Claude, weekly tokens at limit)
-Branch `feat/tasks-unified-study-hub`, NOTHING committed or pushed yet (39 edited + 13 new files in app/, your last run stopped at step 5/6 on quota).
-Done by Claude (local, uncommitted): (a) `examCountdown.test.ts` added required `createdAt`; (b) `courseLinks.test.ts` now stubs localStorage (the code was fine, the test had no storage); (c) `wysiwygMarkdown.ts` also decodes `&bull;`/`&#8226;` to a bullet (pasted CV text). Verified: tsc 0 errors, vitest 594/594 pass, lint 0 errors. NOT verified: e2e, phone, rules.
-Known limitation found by Claude (not fixed, pre-existing pattern): deleting an assignment (and a note) only clears device-local files and the cache; files already uploaded to R2 stay in the cloud and keep counting toward the user's quota. Needs a Worker delete-by-noteId call; separate PR.
-NEXT STEPS (in order): 1) re-run tsc/test/lint to confirm; 2) review your own diff once; 3) `git add app/ TASKS.md CHANGELOG_AI.md` only (never .docx, scripts/, promo-video/, notes files) and commit; 4) add a CHANGELOG_AI.md entry; 5) push and open ONE PR, listing every item it contains and that it is untested on phone; 6) do NOT merge, send Derek the PR link for Claude to review. If CI fails in many unrelated places, split the PR rather than patching blindly.
+## HANDOFF FOR ANTIGRAVITY (2026-12-10, Claude)
+PR #137 (`feat/tasks-unified-study-hub`) is OPEN with your study-hub work plus Claude's fixes. Do NOT open a new PR and do NOT merge.
+Local checks passed: tsc 0, vitest 594/594, lint 0 errors. e2e (CI) and phone: not verified.
+If CI fails: fix the failing specs on this same branch (fix the page if the page is wrong), push, tell Derek.
+Held for Derek's phone check of the Vercel preview before merge: tap-to-edit on notes (keyboard popping), PDF preview on Android (blank frame?), drag handle closing by accident while scrolling, and whether he wants the "Tasks" rename.
+Known limitations: lecture links (`courseLinks.ts`) and task-note links (`taskNotes.ts`) are device-only, not synced or backed up; links are cleared on sign-out (UI now says so). Syncing needs Firestore + rules (separate PR). Deleting a task or note leaves its R2 files in the cloud (separate PR, Worker delete-by-noteId).
 
 ## NEXT STEPS (for the next agent)
 Merge `feat/relational-course-links` once CI is green, then Derek tests on phone & desktop and decides when to start Kai (AI) v2.
