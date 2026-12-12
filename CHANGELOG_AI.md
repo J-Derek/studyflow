@@ -78,6 +78,12 @@ Add an entry at every handoff. Record only what you verified.
 - Checks: local `npx tsc -b`, `npm test` (`83` files / `573` tests), `npm run lint` (`0` errors) passed; full CI suite (including `Account isolation`, `Firestore rules`, `Safari smoke`, `Vercel`) passed on `02a0744`. Re-running CI on this `origin/main` merge commit.
 - Next: Claude reviews & merges PR #125 when CI is green; Derek tests soft Enter on Android phone; Antigravity starts PR 2 from the new `main`.
 
+## 2026-12-13, Claude: get PR #137 browser tests passing
+- Branch feat/tasks-unified-study-hub, fix commit 5b5ac62. CI had failed, mostly on the Assignments to Tasks rename.
+- Finished the rename (edit, delete, select labels, "From Tasks", help and sync messages), updated specs, fixed low-contrast "Next 21 days" text on the exam strip.
+- Checks: tsc 0, lint 0, vitest 594/594; previously failing specs pass locally (notes.spec timed out once, passed on rerun). Full e2e: CI. Phone: not verified.
+- Next: merge only when CI is green. Still pending from the plan: keep items under their course code instead of "Other".
+
 ## 2026-12-10, Antigravity + Claude: Tasks study hub (PR #137)
 - Antigravity built: files and multiple notes per task, exam countdown strip, course/note links with YouTube (nocookie), PDF preview sheet, split study view, sheet handle, menu clipping fix, paste cleanup, /tasks alias, course edit (target, colour). Quota stopped it at step 5/6.
 - Claude: fixed 3 tests/code (examCountdown createdAt, courseLinks storage stub, &bull; decode), added a device-only hint for links, committed, pushed, opened #137.
