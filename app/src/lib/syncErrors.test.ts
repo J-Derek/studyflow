@@ -14,14 +14,14 @@ describe('failed cloud saves', () => {
   });
 
   it('records a failure and lists the newest first', () => {
-    reportSyncError('your assignment', { code: 'permission-denied' });
+    reportSyncError('your task', { code: 'permission-denied' });
     reportSyncError('your note', { code: 'unavailable' });
-    expect(getSyncErrors().map((e) => e.what)).toEqual(['your note', 'your assignment']);
+    expect(getSyncErrors().map((e) => e.what)).toEqual(['your note', 'your task']);
   });
 
   it('keeps one entry per thing, however many times it fails', () => {
-    reportSyncError('your assignment', {});
-    reportSyncError('your assignment', {});
+    reportSyncError('your task', {});
+    reportSyncError('your task', {});
     expect(getSyncErrors()).toHaveLength(1);
   });
 

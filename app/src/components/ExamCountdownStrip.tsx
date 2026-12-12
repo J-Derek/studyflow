@@ -28,7 +28,7 @@ export const ExamCountdownStrip: React.FC<ExamCountdownStripProps> = ({ assignme
           <CalendarClock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           <span>Upcoming exams ({exams.length})</span>
         </div>
-        <span className="text-xs text-amber-800/80 dark:text-amber-300/80">Next 21 days</span>
+        <span className="text-xs text-amber-900 dark:text-amber-200">Next 21 days</span>
       </div>
 
       <ul className="divide-y divide-amber-200/60 dark:divide-amber-900/50">

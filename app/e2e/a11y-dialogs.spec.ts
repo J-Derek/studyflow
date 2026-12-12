@@ -22,7 +22,7 @@ const openers: Array<[string, (p: Page) => Promise<void>]> = [
     await signIn.first().click();
   }],
   ['profile', async (p) => { await p.getByRole('button', { name: /edit profile/i }).first().click(); }],
-  ['add assignment', async (p) => { await p.getByRole('button', { name: 'Add assignment' }).first().click(); }],
+  ['add assignment', async (p) => { await p.getByRole('button', { name: 'Add task' }).first().click(); }],
   ['command palette', async (p) => { await p.keyboard.press('Control+k'); }]
 ];
 

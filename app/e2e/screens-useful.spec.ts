@@ -33,14 +33,14 @@ test('empty Courses hides the GPA boxes until a course exists', async ({ page })
 test('one name for the assignments page on the bottom bar and the page', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 740 });
   await ready(page, '/');
-  const link = page.getByRole('navigation', { name: 'Mobile Navigation' }).getByRole('link', { name: /Assignments/ });
+  const link = page.getByRole('navigation', { name: 'Mobile Navigation' }).getByRole('link', { name: /Tasks/ });
   await expect(link).toBeVisible();
   const box = (await link.boundingBox())!;
   expect(box.x).toBeGreaterThanOrEqual(0);
   expect(box.x + box.width).toBeLessThanOrEqual(375);
   expect(await link.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
   await link.click();
-  await expect(page.getByRole('heading', { name: 'Assignments', level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Tasks', level: 1 })).toBeVisible();
 });
 
 test('one theme switcher: guests reach it through one Settings button, and Settings holds the only picker', async ({ page }) => {

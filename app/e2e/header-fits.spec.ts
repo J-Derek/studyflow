@@ -25,7 +25,7 @@ for (const width of [320, 360, 375, 390, 414, 600, 768, 1024, 1280]) {
         expect(box.x + box.width, `${label} ends inside the screen`).toBeLessThanOrEqual(width + 0.5);
       }
       // the Add button is always reachable
-      await expect(page.getByRole('button', { name: 'Add assignment' }).first()).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Add task' }).first()).toBeVisible();
       // and nothing in the bar is wider than the bar
       expect(await page.locator('header').evaluate((h) => h.scrollWidth <= h.clientWidth + 1)).toBe(true);
       await context.close();
@@ -52,7 +52,7 @@ test('on a 360px phone, every main page header title reads in full for a guest',
   const page = await context.newPage();
   for (const [path, expected] of [
     ['/', 'Today'],
-    ['/assignments', 'Assignments'],
+    ['/assignments', 'Tasks'],
     ['/calendar', 'Timetable'],
     ['/timer', 'Focus timer'],
     ['/courses', 'Courses'],

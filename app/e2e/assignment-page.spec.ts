@@ -45,7 +45,7 @@ test('a card opens the assignment as its own page; Back returns to the list; a r
   await expect(page.getByRole('heading', { level: 1, name: 'Contract law essay' })).toBeVisible();
 
   // the page's own back link, and the keyboard on a card
-  await page.getByRole('button', { name: 'All assignments' }).click();
+  await page.getByRole('button', { name: 'All tasks' }).click();
   await expect(page).toHaveURL(/\/assignments$/);
   await card(page, 'Contract law essay').focus();
   await page.keyboard.press('Enter');
@@ -64,8 +64,8 @@ test('a card opens the assignment as its own page; Back returns to the list; a r
 
   // an address for an assignment that is not there says so, with the way back
   await ready(page, '/assignments/not-a-real-id');
-  await expect(page.getByText("This assignment isn't here")).toBeVisible();
-  await page.getByRole('button', { name: 'All assignments' }).click();
+  await expect(page.getByText("This task isn't here")).toBeVisible();
+  await page.getByRole('button', { name: 'All tasks' }).click();
   await expect(page).toHaveURL(/\/assignments$/);
 });
 
@@ -90,7 +90,7 @@ test('an old short note is moved into the notes once, and the card offers one ki
   await expect.poll(stored).toEqual({ notes: '', draft: 'Bring the bundle\n\nOpening speech' });
 
   // opening it again does not add the old note a second time
-  await page.getByRole('button', { name: 'All assignments' }).click();
+  await page.getByRole('button', { name: 'All tasks' }).click();
   await card(page, 'Moot court').getByText('LAW 101').click();
   await expect(notesBox(page)).toContainText('Bring the bundle');
   await expect(notesBox(page)).toContainText('Opening speech');
@@ -103,11 +103,11 @@ test('an old short note is moved into the notes once, and the card offers one ki
   await expect.poll(stored).toEqual({ notes: '', draft: 'Bring the bundle\n\nOpening speech' });
 
   // the card previews the notes, and search finds them
-  await page.getByRole('button', { name: 'All assignments' }).click();
+  await page.getByRole('button', { name: 'All tasks' }).click();
   await expect(card(page, 'Moot court')).toContainText('Bring the bundle');
-  await page.getByLabel('Search assignments').fill('opening speech');
+  await page.getByLabel('Search tasks').fill('opening speech');
   await expect(card(page, 'Moot court')).toBeVisible();
-  await page.getByLabel('Search assignments').fill('nothing like this');
+  await page.getByLabel('Search tasks').fill('nothing like this');
   await expect(card(page, 'Moot court')).toHaveCount(0);
 });
 
@@ -146,7 +146,7 @@ test('a broken address says the assignment is not there instead of an error page
     window.history.pushState({}, '', '/assignments/%E0%A4%A');
     window.dispatchEvent(new PopStateEvent('popstate'));
   });
-  await expect(page.getByText("This assignment isn't here")).toBeVisible();
+  await expect(page.getByText("This task isn't here")).toBeVisible();
   await expect(page.getByText(/something went wrong/i)).toHaveCount(0);
   expect(errors).toEqual([]);
 });
@@ -161,7 +161,7 @@ test('a cold reload of an assignment address shows the assignment, never the not
     const w = window as unknown as { __sawMissing: boolean };
     w.__sawMissing = false;
     new MutationObserver(() => {
-      if (document.body?.innerText.includes("This assignment isn't here")) w.__sawMissing = true;
+      if (document.body?.innerText.includes("This task isn't here")) w.__sawMissing = true;
     }).observe(document, { subtree: true, childList: true, characterData: true });
   });
   await page.reload();

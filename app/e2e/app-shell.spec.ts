@@ -72,7 +72,7 @@ test('a page that crashes shows a calm screen, the menus still work, and the dat
   await expect(screen).toContainText('has not been deleted');
 
   // the menu around the broken page still works, and going to another page tries again
-  await expect(page.getByRole('button', { name: 'Add assignment' }).first()).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Add task' }).first()).toBeVisible();
   await page.getByRole('link', { name: /^Today/ }).first().click();
   await expect(page.getByTestId('error-screen')).toHaveCount(0);
   await expect(page.locator('main')).toContainText(/Today|assignment/i);

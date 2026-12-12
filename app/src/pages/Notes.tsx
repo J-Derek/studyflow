@@ -379,9 +379,9 @@ export const NotesPage: React.FC = () => {
         <section aria-labelledby="from-assignments-heading" className="space-y-3">
           <div className="space-y-0.5">
             <h2 id="from-assignments-heading" className="text-base font-semibold text-zinc-900 dark:text-zinc-100">
-              From Assignments
+              From Tasks
             </h2>
-            <p className="text-sm text-zinc-600 dark:text-zinc-400">What you wrote in the writing space for an assignment. It opens where you wrote it.</p>
+            <p className="text-sm text-zinc-600 dark:text-zinc-400">What you wrote in the writing space for a task. It opens where you wrote it.</p>
           </div>
           <ul className={view === 'list' ? 'space-y-2' : 'grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3'}>
             {writings.map(({ assignment, draft }) => (
@@ -401,7 +401,7 @@ export const NotesPage: React.FC = () => {
                     <span>{formatDate(draft.editedAt)}</span>
                   </span>
                   <span className="mt-1.5 font-display text-lg font-semibold text-zinc-900 dark:text-zinc-50 [overflow-wrap:anywhere] line-clamp-2">
-                    From Assignments: {assignment.title}
+                    From Tasks: {assignment.title}
                   </span>
                   <Preview text={plainText(draft.body)} />
                 </button>

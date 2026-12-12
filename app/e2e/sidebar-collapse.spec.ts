@@ -14,9 +14,9 @@ test('the sidebar collapses to an icon rail, keeps working, and remembers the ch
   await expect.poll(async () => (await aside.boundingBox())!.width).toBeLessThan(80);
 
   // navigation still works by its accessible names
-  await page.getByRole('link', { name: 'Assignments' }).click();
+  await page.getByRole('link', { name: 'Tasks' }).click();
   await expect(page).toHaveURL(/\/assignments$/);
-  await expect(page.getByRole('heading', { name: 'Assignments', level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Tasks', level: 1 })).toBeVisible();
 
   // the choice survives a reload
   await page.reload();

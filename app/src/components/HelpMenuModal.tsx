@@ -45,7 +45,7 @@ export const HelpMenuModal: React.FC<HelpMenuModalProps> = ({ isOpen, onClose })
       icon: CheckSquare,
       color: 'text-blue-500',
       bgColor: 'bg-blue-500/10',
-      description: 'Add an assignment with a due date. Break it into subtasks if it is big, and progress is worked out from what you tick off.',
+      description: 'Add a task with a due date. Break it into subtasks if it is big, and progress is worked out from what you tick off.',
       bulletPoints: [
         'Subtasks that update progress',
         'Days left on every deadline (Due tomorrow, Due in 3d)',
@@ -120,7 +120,7 @@ export const HelpMenuModal: React.FC<HelpMenuModalProps> = ({ isOpen, onClose })
   };
 
   const handleClearAll = async () => {
-    if (await confirmAction({ title: 'Delete all your data?', body: 'All your assignments, timetable, courses and notes are deleted. This cannot be undone. Make a backup first if you might want them back.', confirmLabel: 'Delete everything' })) {
+    if (await confirmAction({ title: 'Delete all your data?', body: 'All your tasks, timetable, courses and notes are deleted. This cannot be undone. Make a backup first if you might want them back.', confirmLabel: 'Delete everything' })) {
       // Past semesters are loaded on demand, so fetch them first or they would be left behind in the account.
       const uid = useStudyFlowStore.getState().userId;
       if (uid) await loadArchivedFromCloud(uid).catch((err) => console.warn('Could not load past semesters before clearing:', err));
@@ -353,7 +353,7 @@ export const HelpMenuModal: React.FC<HelpMenuModalProps> = ({ isOpen, onClose })
                   <li>PDFs you add to a note stay on this device only. They are never uploaded, do not appear on your other devices, and are removed when you sign out or delete all your data.</li>
                   <li>Only your own account can read or write your records. Other students cannot see them.</li>
                   <li>There are no ads and no analytics. The site is hosted on Vercel, which keeps ordinary server logs.</li>
-                  <li>Backup exports everything to a file you keep. “Delete all my data” removes your assignments, timetable blocks, grades, notes and PDFs from this device and from the cloud. Signed-in students can also delete the whole account (Your account, then Delete my account), which removes the profile and the sign-in account too.</li>
+                  <li>Backup exports everything to a file you keep. “Delete all my data” removes your tasks, timetable blocks, grades, notes and PDFs from this device and from the cloud. Signed-in students can also delete the whole account (Your account, then Delete my account), which removes the profile and the sign-in account too.</li>
                   <li>The full rules are on these pages. They are drafts that a lawyer has not checked yet.</li>
                 </ul>
                 <LegalLinks onNavigate={onClose} className="-mx-2 pt-1" />

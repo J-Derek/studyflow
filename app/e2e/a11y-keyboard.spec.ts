@@ -50,14 +50,14 @@ test('skip link is the first stop and moves focus to the main content', async ({
 
 test('every main action works with the keyboard alone (add assignment, tick, delete subtask flow)', async ({ page }) => {
   await start(page, '/');
-  await page.getByRole('button', { name: 'Add assignment' }).first().focus();
+  await page.getByRole('button', { name: 'Add task' }).first().focus();
   await page.keyboard.press('Enter');
   const dialog = page.getByRole('dialog');
   await expect(dialog).toBeVisible();
   await dialog.getByRole('textbox').first().fill('Keyboard only essay');
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Add assignment' }).first()).toBeFocused(); // focus returned to the opener
+  await expect(page.getByRole('button', { name: 'Add task' }).first()).toBeFocused(); // focus returned to the opener
 });
 
 test('timer announces state changes to screen readers without announcing every second', async ({ page }) => {

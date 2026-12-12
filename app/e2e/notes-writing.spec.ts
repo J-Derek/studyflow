@@ -25,7 +25,7 @@ test('writing for an assignment shows in Notes, is searchable, and opens the wri
   });
 
   // there are no notes, but the assignment writing is listed, with where it comes from
-  const card = page.getByRole('button', { name: /From Assignments: Contract law essay/ });
+  const card = page.getByRole('button', { name: /From Tasks: Contract law essay/ });
   await expect(card).toBeVisible();
   await expect(card).toContainText('An offer must be clear.');
   await expect(page.getByText('Nothing written yet')).toHaveCount(0);
@@ -49,5 +49,5 @@ test('writing for an assignment shows in Notes, is searchable, and opens the wri
   await area.fill('Acceptance must mirror the offer.');
   await space.getByRole('button', { name: 'Close writing space' }).click();
   await expect(space).toHaveCount(0);
-  await expect(page.getByRole('button', { name: /From Assignments: Contract law essay/ })).toContainText('Acceptance must mirror the offer.');
+  await expect(page.getByRole('button', { name: /From Tasks: Contract law essay/ })).toContainText('Acceptance must mirror the offer.');
 });

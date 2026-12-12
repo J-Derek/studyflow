@@ -479,8 +479,8 @@ export const AssignmentsPage: React.FC = () => {
                       <button
                         onClick={() => handleEdit(asg)}
                         className="min-h-[44px] min-w-[44px] -my-3 inline-flex items-center justify-center rounded text-zinc-600 dark:text-zinc-400 hover:text-zinc-800 dark:hover:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition"
-                        title="Edit Assignment"
-                        aria-label={`Edit assignment "${asg.title}"`}
+                        title="Edit task"
+                        aria-label={`Edit task "${asg.title}"`}
                       >
                         <Edit3 className="h-3.5 w-3.5" />
                       </button>
@@ -490,8 +490,8 @@ export const AssignmentsPage: React.FC = () => {
                           setJustDeleted([asg]);
                         }}
                         className={`min-h-[44px] min-w-[44px] -my-3 inline-flex items-center justify-center rounded text-zinc-600 dark:text-zinc-400 ${DANGER_ICON} transition`}
-                        title="Delete Assignment"
-                        aria-label={`Delete assignment "${asg.title}"`}
+                        title="Delete task"
+                        aria-label={`Delete task "${asg.title}"`}
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
@@ -616,7 +616,7 @@ export const AssignmentsPage: React.FC = () => {
                   </div>
                 )}
               </LongPressRow>
-              {selected && <SelectCheck label={`Select assignment ${asg.title}`} checked={selected.has(asg.id)} onChange={() => toggleSelected(asg.id)} corner="left" />}
+              {selected && <SelectCheck label={`Select task ${asg.title}`} checked={selected.has(asg.id)} onChange={() => toggleSelected(asg.id)} corner="left" />}
               </div>
               </React.Fragment>
             );

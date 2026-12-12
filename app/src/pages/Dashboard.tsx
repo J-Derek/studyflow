@@ -353,7 +353,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                       <button
                         type="button"
                         onClick={() => setEditing(asg)}
-                        aria-label={`Edit assignment "${asg.title}"`}
+                        aria-label={`Edit task "${asg.title}"`}
                         title="Edit"
                         className="min-h-[44px] min-w-[44px] -my-2 flex items-center justify-center rounded-md text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer"
                       >

@@ -29,7 +29,7 @@ test.describe('limits on what can be typed', () => {
   test("the assignment dialog limits title, course and the due date (notes are on the assignment's page)", async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await open(page, '/assignments');
-    await page.getByRole('button', { name: 'Add assignment' }).first().click();
+    await page.getByRole('button', { name: 'Add task' }).first().click();
     const dialog = page.getByRole('dialog');
     await expect(dialog.getByPlaceholder('e.g. Problem Set 2')).toHaveAttribute('maxlength', '250');
     await dialog.getByLabel('Course (optional)').selectOption({ label: '+ Add a course…' });
@@ -138,7 +138,7 @@ test.describe('a save the cloud refuses is no longer silent', () => {
 
     const toast = page.getByTestId('sync-error-toast');
     await expect(toast).toBeVisible({ timeout: 15_000 });
-    await expect(toast).toContainText('Couldn’t save your assignment to your account');
+    await expect(toast).toContainText('Couldn’t save your task to your account');
     await expect(toast).toContainText('still on this device');
     await expect(badge).toHaveAttribute('data-state', 'error');
     await expect(badge).toContainText('Not saved');

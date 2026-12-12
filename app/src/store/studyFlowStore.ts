@@ -240,9 +240,9 @@ interface StudyFlowState {
 
 // Friendly names for the things that can fail to save, used in the "couldn't save" message.
 const SYNC_WHAT: Record<string, string> = {
-  syncAssignmentToFirestore: 'your assignment',
-  updateAssignmentFieldsInFirestore: 'your change to an assignment',
-  deleteAssignmentFromFirestore: 'an assignment you deleted',
+  syncAssignmentToFirestore: 'your task',
+  updateAssignmentFieldsInFirestore: 'your change to a task',
+  deleteAssignmentFromFirestore: 'a task you deleted',
   syncSessionToFirestore: 'your class',
   deleteSessionFromFirestore: 'a class you deleted',
   syncGradeToFirestore: 'your course',
