@@ -35,6 +35,18 @@ export async function buildDocx(title: string, body: string, format: ParseOption
     ...blocks.flatMap((b: Block) => {
       if (b.kind === 'heading') return [new d.Paragraph({ heading: LEVEL[b.level - 1], children: runs(b.spans) })];
       if (b.kind === 'paragraph') return [new d.Paragraph({ children: runs(b.spans) })];
+      if (b.kind === 'recall') {
+        return [
+          new d.Paragraph({
+            children: [
+              new d.TextRun({ text: 'Q: ', bold: true }),
+              ...runs(b.question, { bold: true }),
+              new d.TextRun({ text: 'A: ', bold: true, break: 1 }),
+              ...runs(b.answer)
+            ]
+          })
+        ];
+      }
       if (b.kind === 'checklist') {
         return b.items.map(
           (item) => new d.Paragraph({ children: [new d.TextRun({ text: item.checked ? '☑ ' : '☐ ' }), ...runs(item.spans)] })

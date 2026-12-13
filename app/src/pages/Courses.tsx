@@ -1,11 +1,11 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ArrowLeft, BookOpen, CalendarClock, ChevronDown, ChevronRight, Clock, GraduationCap, LayoutGrid, List, MoreHorizontal, NotebookPen, Paperclip, Pencil, Plus, Share2, Trash2, type LucideIcon } from 'lucide-react';
+import { ArrowLeft, BookOpen, CalendarClock, ChevronDown, ChevronRight, Clock, GraduationCap, LayoutGrid, Link2, List, MoreHorizontal, NotebookPen, Paperclip, Pencil, Plus, Share2, Trash2, X, type LucideIcon } from 'lucide-react';
 import { navigate } from '../lib/route';
 import { courseFocusMinutes, formatFocusMinutes } from '../utils/focusCourses';
 import { useStudyFlowStore } from '../store/studyFlowStore';
-import { courseSummary, newCourseFromCode, unlistedCourses } from '../utils/courses';
-import { gradeLabel, targetLabel, type GradingScale } from '../utils/gradingScale';
+import { courseKey, courseSummary, newCourseFromCode, unlistedCourses } from '../utils/courses';
+import { exactTarget, gradeLabel, targetLabel, targetOptions, type GradingScale } from '../utils/gradingScale';
 import { getDaysRemaining, plural } from '../utils/formatters';
 import { kindOf, CLASS_TYPE_META } from '../utils/kinds';
 import { LIMITS } from '../utils/limits';
@@ -19,7 +19,11 @@ import { AssignmentModal } from '../components/AssignmentModal';
 import { NoteAttachments } from '../components/NoteAttachments';
 import { ShareCourseDialog } from '../components/ShareCourseDialog';
 import { deleteFilesForNote } from '../lib/localFiles';
-import type { CourseGrade, Note } from '../types';
+import { currentFilesOwnerKey, dropCachedNoteFiles, useFilesSummary } from '../lib/filesCache';
+import { ResourceLinks } from '../components/ResourceLinks';
+import { useResourceLinks } from '../utils/courseLinks';
+import { ExamCountdownStrip } from '../components/ExamCountdownStrip';
+import type { CourseGrade, Note, StudySession } from '../types';
 import type { CourseSummary } from '../utils/courses';
 import { AddCourseDialog, CourseGrades, GpaStrip } from './Grades';
 import { SelectCheck, SelectionBar, SelectToggle } from '../components/BulkSelect';
@@ -43,6 +47,29 @@ function deleteCourseBody(summary?: CourseSummary): string {
 
 // Files are kept by the files Worker; without it (or before it is set up) there is nothing to show.
 const FILES_ON = !!(import.meta.env.VITE_FILES_API_URL as string | undefined);
+const COURSE_COLORS = ['#4F46E5', '#2563EB', '#0891B2', '#059669', '#D97706', '#DC2626', '#7C3AED', '#DB2777'];
+const DISMISSED_UNLISTED_PREFIX = 'studyflow_dismissed_unlisted_v1:';
+
+function readDismissedUnlisted(): Set<string> {
+  try {
+    const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(DISMISSED_UNLISTED_PREFIX + currentFilesOwnerKey()) : null;
+    if (!raw) return new Set();
+    const arr = JSON.parse(raw) as unknown;
+    return Array.isArray(arr) ? new Set(arr.map((x) => String(x))) : new Set();
+  } catch {
+    return new Set();
+  }
+}
+
+function saveDismissedUnlisted(codes: Iterable<string>) {
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(DISMISSED_UNLISTED_PREFIX + currentFilesOwnerKey(), JSON.stringify([...codes]));
+    }
+  } catch {
+    /* ignore */
+  }
+}
 const DAY = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const SURFACE = 'rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-surface-light dark:bg-surface-dark';
 const MUTED = 'text-zinc-600 dark:text-zinc-400';
@@ -111,16 +138,156 @@ const Section: React.FC<{
   );
 };
 
-/** The rare course actions sit behind one button (Delete today; grading is edited under Grades), so the page stays calm. */
-const CourseMenu: React.FC<{ course: CourseGrade; summary?: CourseSummary; onDeleted: () => void }> = ({ course, summary, onDeleted }) => {
-  const deleteCourseGrade = useStudyFlowStore((s) => s.deleteCourseGrade);
+const EditCourseDialog: React.FC<{ course: CourseGrade; onClose: () => void }> = ({ course, onClose }) => {
   const renameCourse = useStudyFlowStore((s) => s.renameCourse);
-  const [open, setOpen] = useState(false);
-  const [sharing, setSharing] = useState(false);
-  const [editing, setEditing] = useState(false);
+  const scale = useStudyFlowStore((s) => s.user.gradingScale) ?? 'us4';
+  const targets = targetOptions(scale);
+  const isPreset = targets.some((o) => o.value === course.targetLetter);
   const [code, setCode] = useState(course.courseCode);
   const [name, setName] = useState(course.courseName);
   const [credits, setCredits] = useState(String(course.credits));
+  const [target, setTarget] = useState(isPreset ? course.targetLetter : 'exact');
+  const [exactPct, setExactPct] = useState(isPreset ? '' : course.targetLetter.replace(/%$/, ''));
+  const [color, setColor] = useState(course.color || '#4F46E5');
+
+  return createPortal(
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs">
+      <form
+        role="dialog"
+        aria-modal="true"
+        aria-label={`Edit ${course.courseCode}`}
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (!code.trim()) return;
+          const exactVal = target === 'exact' ? exactTarget(exactPct) : null;
+          if (target === 'exact' && !exactVal) return;
+          renameCourse(course.id, {
+            courseCode: code.trim().toUpperCase(),
+            courseName: name.trim() || code.trim(),
+            credits: Number(credits),
+            targetLetter: target === 'exact' ? exactVal! : target,
+            color
+          });
+          onClose();
+        }}
+        className={`w-full max-w-md p-5 space-y-4 ${SURFACE} shadow-xl max-h-[90dvh] overflow-y-auto`}
+      >
+        <h2 className="text-lg font-semibold text-zinc-900 dark:text-zinc-100">Edit course</h2>
+        <p className="text-xs text-zinc-600 dark:text-zinc-400">
+          Renaming the code updates all linked tasks, notes, links and classes automatically.
+        </p>
+        <div className="space-y-3">
+          <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300">
+            Course code
+            <input
+              type="text"
+              required
+              maxLength={LIMITS.courseCode}
+              value={code}
+              onChange={(e) => setCode(e.target.value)}
+              className="mt-1 w-full min-h-[44px] rounded-lg border border-zinc-300 dark:border-zinc-700 bg-transparent px-3 text-sm text-zinc-900 dark:text-zinc-100"
+            />
+          </label>
+          <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300">
+            Course name
+            <input
+              type="text"
+              maxLength={LIMITS.courseName}
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              className="mt-1 w-full min-h-[44px] rounded-lg border border-zinc-300 dark:border-zinc-700 bg-transparent px-3 text-sm text-zinc-900 dark:text-zinc-100"
+            />
+          </label>
+          <div className="grid grid-cols-2 gap-3">
+            <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300">
+              Credits
+              <input
+                type="number"
+                min={0}
+                max={30}
+                step={0.5}
+                value={credits}
+                onChange={(e) => setCredits(e.target.value)}
+                className="mt-1 w-full min-h-[44px] rounded-lg border border-zinc-300 dark:border-zinc-700 bg-transparent px-3 text-sm text-zinc-900 dark:text-zinc-100"
+              />
+            </label>
+            <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300">
+              Target grade
+              <select
+                value={target}
+                onChange={(e) => setTarget(e.target.value)}
+                className="mt-1 w-full min-h-[44px] rounded-lg border border-zinc-300 dark:border-zinc-700 bg-surface-light dark:bg-zinc-900 px-2.5 text-sm text-zinc-900 dark:text-zinc-100"
+              >
+                {targets.map((o) => (
+                  <option key={o.value} value={o.value}>
+                    {o.label}
+                  </option>
+                ))}
+                <option value="exact">Exact %</option>
+              </select>
+            </label>
+          </div>
+          {target === 'exact' && (
+            <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300">
+              Exact target (%)
+              <input
+                type="number"
+                min={1}
+                max={100}
+                value={exactPct}
+                onChange={(e) => setExactPct(e.target.value)}
+                placeholder="e.g. 75"
+                required
+                className="mt-1 w-full min-h-[44px] rounded-lg border border-zinc-300 dark:border-zinc-700 bg-transparent px-3 text-sm text-zinc-900 dark:text-zinc-100"
+              />
+            </label>
+          )}
+          <div>
+            <span className="block text-xs font-medium text-zinc-700 dark:text-zinc-300 mb-1.5">Color</span>
+            <div className="flex flex-wrap gap-2">
+              {COURSE_COLORS.map((swatch) => (
+                <button
+                  key={swatch}
+                  type="button"
+                  aria-label={`Color ${swatch}`}
+                  aria-pressed={color.toLowerCase() === swatch.toLowerCase()}
+                  onClick={() => setColor(swatch)}
+                  className={`h-8 w-8 rounded-full border-2 cursor-pointer transition-transform ${
+                    color.toLowerCase() === swatch.toLowerCase() ? 'border-zinc-900 dark:border-white scale-110' : 'border-transparent'
+                  }`}
+                  style={{ backgroundColor: swatch }}
+                />
+              ))}
+            </div>
+          </div>
+        </div>
+        <div className="flex justify-end gap-2">
+          <button type="button" onClick={onClose} className={SECONDARY_BUTTON}>
+            Cancel
+          </button>
+          <button
+            type="submit"
+            className="min-h-[44px] px-4 rounded-lg bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 text-sm font-medium cursor-pointer"
+          >
+            Save
+          </button>
+        </div>
+      </form>
+    </div>,
+    document.body
+  );
+};
+
+/** The rare course actions sit behind one button (Delete today; grading is edited under Grades), so the page stays calm. */
+const CourseMenu: React.FC<{ course: CourseGrade; summary?: CourseSummary; onEdit: () => void; onDeleted: () => void }> = ({
+  course,
+  summary,
+  onEdit,
+  onDeleted
+}) => {
+  const deleteCourseGrade = useStudyFlowStore((s) => s.deleteCourseGrade);
+  const [open, setOpen] = useState(false);
+  const [sharing, setSharing] = useState(false);
   return (
     <div
       className="relative"
@@ -149,10 +316,7 @@ const CourseMenu: React.FC<{ course: CourseGrade; summary?: CourseSummary; onDel
             type="button"
             onClick={() => {
               setOpen(false);
-              setCode(course.courseCode);
-              setName(course.courseName);
-              setCredits(String(course.credits));
-              setEditing(true);
+              onEdit();
             }}
             className="w-full flex items-center gap-2 min-h-[44px] px-3 rounded-md text-sm text-zinc-800 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer"
           >
@@ -172,8 +336,10 @@ const CourseMenu: React.FC<{ course: CourseGrade; summary?: CourseSummary; onDel
             type="button"
             aria-label={`Delete course ${course.courseCode}`}
             onClick={async () => {
-              setOpen(false); // closed whatever the answer, so the next tap on the options button always opens it
+              setOpen(false);
               if (await confirmAction({ title: `Delete ${course.courseCode}?`, body: deleteCourseBody(summary), confirmLabel: 'Delete course' })) {
+                deleteFilesForNote(`course_${course.id}`).catch(() => undefined);
+                dropCachedNoteFiles(`course_${course.id}`);
                 deleteCourseGrade(course.id);
                 onDeleted();
               }
@@ -184,87 +350,15 @@ const CourseMenu: React.FC<{ course: CourseGrade; summary?: CourseSummary; onDel
           </button>
         </div>
       )}
-      {editing &&
-        createPortal(
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs">
-            <form
-              role="dialog"
-              aria-modal="true"
-              aria-label={`Edit ${course.courseCode}`}
-              onSubmit={(e) => {
-                e.preventDefault();
-                if (!code.trim()) return;
-                renameCourse(course.id, {
-                  courseCode: code.trim().toUpperCase(),
-                  courseName: name.trim() || code.trim(),
-                  credits: Number(credits)
-                });
-                setEditing(false);
-              }}
-              className={`w-full max-w-md p-5 space-y-4 ${SURFACE} shadow-xl`}
-            >
-              <h2 className="text-lg font-semibold text-zinc-900 dark:text-zinc-100">Edit course</h2>
-              <p className="text-xs text-zinc-600 dark:text-zinc-400">
-                Renaming the code updates all linked deadlines, notes, and classes automatically.
-              </p>
-              <div className="space-y-3">
-                <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300">
-                  Course code
-                  <input
-                    type="text"
-                    required
-                    maxLength={LIMITS.courseCode}
-                    value={code}
-                    onChange={(e) => setCode(e.target.value)}
-                    className="mt-1 w-full min-h-[40px] rounded-lg border border-zinc-300 dark:border-zinc-700 bg-transparent px-3 text-sm text-zinc-900 dark:text-zinc-100"
-                  />
-                </label>
-                <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300">
-                  Course name
-                  <input
-                    type="text"
-                    maxLength={LIMITS.courseName}
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    className="mt-1 w-full min-h-[40px] rounded-lg border border-zinc-300 dark:border-zinc-700 bg-transparent px-3 text-sm text-zinc-900 dark:text-zinc-100"
-                  />
-                </label>
-                <label className="block text-xs font-medium text-zinc-700 dark:text-zinc-300">
-                  Credits
-                  <input
-                    type="number"
-                    min={0}
-                    max={30}
-                    step={0.5}
-                    value={credits}
-                    onChange={(e) => setCredits(e.target.value)}
-                    className="mt-1 w-full min-h-[40px] rounded-lg border border-zinc-300 dark:border-zinc-700 bg-transparent px-3 text-sm text-zinc-900 dark:text-zinc-100"
-                  />
-                </label>
-              </div>
-              <div className="flex justify-end gap-2">
-                <button type="button" onClick={() => setEditing(false)} className={SECONDARY_BUTTON}>
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="min-h-[44px] px-4 rounded-lg bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 text-sm font-medium cursor-pointer"
-                >
-                  Save
-                </button>
-              </div>
-            </form>
-          </div>,
-          document.body
-        )}
       {sharing && createPortal(<ShareCourseDialog course={course} onClose={() => setSharing(false)} />, document.body)}
     </div>
   );
 };
 
-/** One note's files, shown when asked for (each list is one request to the files Worker). */
+/** One note's files, with an instant 0ms cached file count badge even while folded. */
 const NoteFiles: React.FC<{ note: Note }> = ({ note }) => {
   const [open, setOpen] = useState(false);
+  const badge = useFilesSummary([note.id]);
   return (
     <li>
       <button
@@ -275,6 +369,11 @@ const NoteFiles: React.FC<{ note: Note }> = ({ note }) => {
       >
         <Paperclip className={`h-4 w-4 shrink-0 ${MUTED}`} aria-hidden="true" />
         <span className="flex-1 min-w-0">{note.title}</span>
+        {badge.label && (
+          <span className="shrink-0 px-1.5 py-0.5 rounded text-xs bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300">
+            {badge.label}
+          </span>
+        )}
         <ChevronDown className={`h-4 w-4 shrink-0 ${MUTED} motion-safe:transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
       </button>
       {open && (
@@ -289,18 +388,19 @@ const NoteFiles: React.FC<{ note: Note }> = ({ note }) => {
 /** One course on one screen: its standing at the top, then deadlines, notes, grades and classes, each with one action. Reading, writing, attaching and checking work all happen here. */
 const CourseDetail: React.FC<{ course: CourseGrade; onBack: () => void }> = ({ course, onBack }) => {
   const summary = useSummaries([course]).get(course.id)!;
-  const { notes, addNote, updateNote, deleteNote, addSession, requestOpen, setActiveTab } = useStudyFlowStore();
+  const { notes, addNote, updateNote, deleteNote, addSession, updateSession, deleteSession, requestOpen, setActiveTab } = useStudyFlowStore();
   const focusMins = courseFocusMinutes(course.courseCode, course.courseName);
   const scale = useStudyFlowStore((s) => s.user.gradingScale) ?? 'us4';
   const [adding, setAdding] = useState(false);
+  const [editingCourse, setEditingCourse] = useState(false);
   const [addingClass, setAddingClass] = useState(false);
+  const [editingClassId, setEditingClassId] = useState<string | null>(null);
   const [classDay, setClassDay] = useState(1);
   const [classStart, setClassStart] = useState('09:00');
   const [classEnd, setClassEnd] = useState('11:00');
   const [classType, setClassType] = useState<'lecture' | 'lab' | 'study'>('lecture');
   const [classMode, setClassMode] = useState<'physical' | 'online'>('physical');
   const [classLocation, setClassLocation] = useState('');
-  // null: closed. { id: null }: new note for this course. { id }: that note; read: opened straight in the reader.
   const [noteOpen, setNoteOpen] = useState<{ id: string | null; read?: boolean } | null>(null);
   const openNote = noteOpen?.id ? notes.find((n) => n.id === noteOpen.id) ?? null : null;
   const noteDialogOpen = noteOpen !== null && (noteOpen.id === null || openNote !== null);
@@ -308,15 +408,33 @@ const CourseDetail: React.FC<{ course: CourseGrade; onBack: () => void }> = ({ c
   const todayDay = new Date().getDay();
   const hasClassesToday = summary.classes.some((s) => s.dayOfWeek === todayDay);
   const hasGrades = course.assessments.length > 0;
-  const filesVisible = FILES_ON && summary.notes.length > 0;
+
+  const courseFileId = `course_${course.id}`;
+  const allFileIds = useMemo(() => [courseFileId, ...summary.notes.map((n) => n.id)], [courseFileId, summary.notes]);
+  const courseFilesSummary = useFilesSummary(allFileIds);
+  const courseLinks = useResourceLinks({ courseCode: course.courseCode });
+  const filesVisible = true;
   const plan = courseSectionPlan({
     hasClassesToday,
     pendingCount: summary.pending.length,
     notesCount: summary.notes.length,
     filesVisible,
+    filesHasItems: courseFilesSummary.total > 0 || (FILES_ON && summary.notes.length > 0),
+    linksCount: courseLinks.length,
     hasGrades,
     classesCount: summary.classes.length
   });
+
+  const startEditClass = (s: StudySession) => {
+    setEditingClassId(s.id);
+    setClassDay(s.dayOfWeek);
+    setClassStart(s.startTime);
+    setClassEnd(s.endTime);
+    setClassType(s.type === 'lab' || s.type === 'study' ? s.type : 'lecture');
+    setClassMode(s.mode === 'online' ? 'online' : 'physical');
+    setClassLocation(s.location ?? '');
+    setAddingClass(true);
+  };
 
   const sections: Record<CourseSectionKey, React.ReactNode> = {
     deadlines: (
@@ -384,15 +502,41 @@ const CourseDetail: React.FC<{ course: CourseGrade; onBack: () => void }> = ({ c
         </ul>
       </Section>
     ),
-    files: filesVisible ? (
-      <Section key="files" title="Files" icon={Paperclip} empty={false}>
-        <ul className="divide-y divide-zinc-200/70 dark:divide-zinc-800/70">
-          {summary.notes.map((n) => (
-            <NoteFiles key={n.id} note={n} />
-          ))}
-        </ul>
+    files: (
+      <Section
+        key="files"
+        title="Files"
+        icon={Paperclip}
+        count={courseFilesSummary.total > 0 ? courseFilesSummary.total : undefined}
+        summaryText={courseFilesSummary.label || 'PDFs, slides & docs'}
+        defaultOpen={plan.open.files}
+        empty={false}
+      >
+        <div className="space-y-3">
+          <NoteAttachments noteId={courseFileId} />
+          {summary.notes.length > 0 && (
+            <ul className="divide-y divide-zinc-200/70 dark:divide-zinc-800/70 border-t border-zinc-200/70 dark:border-zinc-800/70 pt-2">
+              {summary.notes.map((n) => (
+                <NoteFiles key={n.id} note={n} />
+              ))}
+            </ul>
+          )}
+        </div>
       </Section>
-    ) : null,
+    ),
+    links: (
+      <Section
+        key="links"
+        title="Links & videos"
+        icon={Link2}
+        count={courseLinks.length > 0 ? courseLinks.length : undefined}
+        summaryText={courseLinks.length > 0 ? `${courseLinks.length} saved` : 'YouTube lectures & links'}
+        defaultOpen={plan.open.links}
+        empty={false}
+      >
+        <ResourceLinks scope={{ courseCode: course.courseCode }} />
+      </Section>
+    ),
     grades: (
       <Section
         key="grades"
@@ -417,7 +561,11 @@ const CourseDetail: React.FC<{ course: CourseGrade; onBack: () => void }> = ({ c
         action={
           <button
             type="button"
-            onClick={() => setAddingClass((v) => !v)}
+            onClick={() => {
+              setEditingClassId(null);
+              setClassLocation('');
+              setAddingClass((v) => !v);
+            }}
             aria-label="Add class time for this course"
             className={SECONDARY_BUTTON}
           >
@@ -429,16 +577,28 @@ const CourseDetail: React.FC<{ course: CourseGrade; onBack: () => void }> = ({ c
           <form
             onSubmit={(e) => {
               e.preventDefault();
-              addSession({
-                title: course.courseName ? `${course.courseCode} — ${course.courseName}` : course.courseCode,
-                course: course.courseCode,
-                dayOfWeek: classDay,
-                startTime: classStart,
-                endTime: classEnd,
-                type: classType,
-                mode: classMode,
-                ...(classLocation.trim() ? { location: classLocation.trim() } : {})
-              });
+              if (editingClassId) {
+                updateSession(editingClassId, {
+                  dayOfWeek: classDay,
+                  startTime: classStart,
+                  endTime: classEnd,
+                  type: classType,
+                  mode: classMode,
+                  location: classLocation.trim()
+                });
+              } else {
+                addSession({
+                  title: course.courseName ? `${course.courseCode} — ${course.courseName}` : course.courseCode,
+                  course: course.courseCode,
+                  dayOfWeek: classDay,
+                  startTime: classStart,
+                  endTime: classEnd,
+                  type: classType,
+                  mode: classMode,
+                  ...(classLocation.trim() ? { location: classLocation.trim() } : {})
+                });
+              }
+              setEditingClassId(null);
               setClassLocation('');
               setAddingClass(false);
             }}
@@ -523,15 +683,28 @@ const CourseDetail: React.FC<{ course: CourseGrade; onBack: () => void }> = ({ c
               type="submit"
               className="min-h-[40px] px-3 rounded-lg bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 text-sm font-medium cursor-pointer"
             >
-              Save
+              {editingClassId ? 'Update' : 'Save'}
             </button>
+            {editingClassId && (
+              <button
+                type="button"
+                onClick={() => {
+                  setEditingClassId(null);
+                  setClassLocation('');
+                  setAddingClass(false);
+                }}
+                className={SECONDARY_BUTTON}
+              >
+                Cancel
+              </button>
+            )}
           </form>
         )}
         <ul className="divide-y divide-zinc-200/70 dark:divide-zinc-800/70">
           {summary.classes.map((s) => {
             const href = s.mode === 'online' && s.location ? safeHref(s.location) : null;
             return (
-              <li key={s.id}>
+              <li key={s.id} className="flex items-center gap-1">
                 <div
                   role="button"
                   tabIndex={0}
@@ -546,7 +719,7 @@ const CourseDetail: React.FC<{ course: CourseGrade; onBack: () => void }> = ({ c
                       setActiveTab('calendar');
                     }
                   }}
-                  className="w-full flex flex-wrap items-center gap-x-2 min-h-[44px] py-1.5 text-sm text-zinc-800 dark:text-zinc-200 hover:underline underline-offset-2 cursor-pointer"
+                  className="flex-1 min-w-0 flex flex-wrap items-center gap-x-2 min-h-[44px] py-1.5 text-sm text-zinc-800 dark:text-zinc-200 hover:underline underline-offset-2 cursor-pointer"
                 >
                   <span className="tabular-nums">
                     {DAY[s.dayOfWeek]}
@@ -570,8 +743,35 @@ const CourseDetail: React.FC<{ course: CourseGrade; onBack: () => void }> = ({ c
                   ) : s.location ? (
                     <span className={`text-xs ${MUTED}`}>· {s.location}</span>
                   ) : null}
-                  <ChevronRight className={`ml-auto h-4 w-4 shrink-0 ${MUTED}`} aria-hidden="true" />
                 </div>
+                <button
+                  type="button"
+                  onClick={() => startEditClass(s)}
+                  aria-label={`Edit class ${DAY[s.dayOfWeek]} ${s.startTime}`}
+                  title={`Edit class ${DAY[s.dayOfWeek]} ${s.startTime}`}
+                  className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer"
+                >
+                  <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    if (
+                      await confirmAction({
+                        title: `Remove ${DAY[s.dayOfWeek]} ${s.startTime} class?`,
+                        body: 'It is removed from your timetable.',
+                        confirmLabel: 'Remove class'
+                      })
+                    ) {
+                      deleteSession(s.id);
+                    }
+                  }}
+                  aria-label={`Remove class ${DAY[s.dayOfWeek]} ${s.startTime}`}
+                  title={`Remove class ${DAY[s.dayOfWeek]} ${s.startTime}`}
+                  className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/30 cursor-pointer"
+                >
+                  <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
               </li>
             );
           })}
@@ -589,8 +789,16 @@ const CourseDetail: React.FC<{ course: CourseGrade; onBack: () => void }> = ({ c
         >
           <ArrowLeft className="h-4 w-4" aria-hidden="true" /> All courses
         </button>
-        <CourseMenu course={course} summary={summary} onDeleted={onBack} />
+        <div className="flex items-center gap-1">
+          <button type="button" onClick={() => setEditingCourse(true)} className={SECONDARY_BUTTON}>
+            <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Edit</span>
+          </button>
+          <CourseMenu course={course} summary={summary} onEdit={() => setEditingCourse(true)} onDeleted={onBack} />
+        </div>
       </div>
+
+      {editingCourse && <EditCourseDialog course={course} onClose={() => setEditingCourse(false)} />}
 
       <div className={`${SURFACE} p-4 flex items-start justify-between gap-4`}>
         <div className="min-w-0 space-y-1">
@@ -678,9 +886,16 @@ export const CoursesPage: React.FC = () => {
     requestOpen(null);
   }, [pendingOpen, requestOpen]);
 
+  const [dismissedUnlisted, setDismissedUnlisted] = useState<Set<string>>(readDismissedUnlisted);
+
   const unlisted = useMemo(
-    () => unlistedCourses(grades, [...assignments.map((a) => a.course), ...sessions.map((s) => s.course), ...notes.map((n) => n.course)]),
-    [grades, assignments, sessions, notes]
+    () =>
+      unlistedCourses(grades, [
+        ...assignments.filter((a) => !a.sample).map((a) => a.course),
+        ...sessions.filter((s) => !s.sample).map((s) => s.course),
+        ...notes.map((n) => n.course)
+      ]).filter((code) => !dismissedUnlisted.has(courseKey(code))),
+    [grades, assignments, sessions, notes, dismissedUnlisted]
   );
 
   const chosen = selected ? grades.filter((c) => selected.has(c.id)) : [];
@@ -748,19 +963,36 @@ export const CoursesPage: React.FC = () => {
         />
       )}
 
+      <ExamCountdownStrip assignments={assignments} sessions={sessions} />
+
       {unlisted.length > 0 && (
         <div data-testid="unlisted-courses" className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-sm text-zinc-700 dark:text-zinc-300">
           <p className="min-w-0 [overflow-wrap:anywhere]">Not courses yet: {unlisted.join(', ')}</p>
-          <button
-            type="button"
-            onClick={() => {
-              // Each one becomes a course named by its code, with the same starting set-up as Add course (rename it later in the course list).
-              for (const code of unlisted) addCourseGrade(newCourseFromCode(code));
-            }}
-            className={SECONDARY_BUTTON}
-          >
-            Add these courses
-          </button>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => {
+                for (const code of unlisted) addCourseGrade(newCourseFromCode(code));
+              }}
+              className={SECONDARY_BUTTON}
+            >
+              Add these courses
+            </button>
+            <button
+              type="button"
+              aria-label="Dismiss unlisted courses"
+              title="Dismiss unlisted courses"
+              onClick={() => {
+                const next = new Set(dismissedUnlisted);
+                unlisted.forEach((code) => next.add(courseKey(code)));
+                saveDismissedUnlisted(next);
+                setDismissedUnlisted(next);
+              }}
+              className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] rounded-lg text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer"
+            >
+              <X className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </div>
         </div>
       )}
 

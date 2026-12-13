@@ -87,8 +87,8 @@ test('assignments: delete 2 of 3 at once, Cancel keeps them, and a second tab an
 
   await page.getByRole('button', { name: 'Select', exact: true }).click();
   await expect(page.getByRole('button', { name: /^Delete \d/ })).toHaveCount(0); // nothing ticked yet
-  await page.getByRole('checkbox', { name: 'Select assignment Bulk one' }).check();
-  await page.getByRole('checkbox', { name: 'Select assignment Bulk two' }).check();
+  await page.getByRole('checkbox', { name: 'Select task Bulk one' }).check();
+  await page.getByRole('checkbox', { name: 'Select task Bulk two' }).check();
   expect(page.url()).toMatch(/\/assignments$/); // ticking never opened a card
 
   // Cancel in the dialog deletes nothing
@@ -97,9 +97,9 @@ test('assignments: delete 2 of 3 at once, Cancel keeps them, and a second tab an
   expect(await titles(page, 'assignments')).toEqual(['Bulk one', 'Bulk two', 'Keep this']);
 
   await page.getByRole('button', { name: 'Delete 2' }).click();
-  await expect(page.getByTestId('confirm-dialog')).toContainText('Delete 2 assignments?');
-  await page.getByTestId('confirm-dialog').getByRole('button', { name: 'Delete 2 assignments' }).click();
-  await expect(page.getByRole('status')).toContainText('Deleted 2 assignments');
+  await expect(page.getByTestId('confirm-dialog')).toContainText('Delete 2 tasks?');
+  await page.getByTestId('confirm-dialog').getByRole('button', { name: 'Delete 2 tasks' }).click();
+  await expect(page.getByRole('status')).toContainText('Deleted 2 tasks');
   await expect(page.getByRole('toolbar', { name: 'Selection' })).toHaveCount(0);
   expect(await titles(page, 'assignments')).toEqual(['Keep this']);
 
@@ -144,12 +144,12 @@ test('assignments: mark 2 of 3 done at once, with no question, and one Undo puts
       Object.fromEntries((window as unknown as { __store: { getState: () => { assignments: { title: string; status: string }[] } } }).__store.getState().assignments.map((a) => [a.title, a.status]))
     );
   await page.getByRole('button', { name: 'Select', exact: true }).click();
-  await page.getByRole('checkbox', { name: 'Select assignment Essay' }).check();
-  await page.getByRole('checkbox', { name: 'Select assignment Lab report' }).check();
+  await page.getByRole('checkbox', { name: 'Select task Essay' }).check();
+  await page.getByRole('checkbox', { name: 'Select task Lab report' }).check();
   await page.getByRole('toolbar', { name: 'Selection' }).getByRole('button', { name: 'Mark done' }).click();
   await expect(page.getByTestId('confirm-dialog')).toHaveCount(0);
   expect(await statuses()).toEqual({ 'Still to do': 'pending', Essay: 'completed', 'Lab report': 'completed' });
-  await expect(page.getByRole('status').filter({ hasText: 'Marked 2 assignments done' })).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: 'Marked 2 tasks done' })).toBeVisible();
   await page.getByRole('button', { name: 'Undo' }).click();
   expect(await statuses()).toEqual({ 'Still to do': 'pending', Essay: 'pending', 'Lab report': 'pending' });
 });

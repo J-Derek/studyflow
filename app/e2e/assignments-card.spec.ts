@@ -15,7 +15,7 @@ const seed = (page: Page, items: object[]) =>
     for (const a of list) s.addAssignment({ course: 'TEST 101', dueDate: '2030-01-15', priority: 'medium', status: 'pending', progress: 0, ...(a as object) });
   }, items);
 const card = (page: Page, title: string) => page.getByRole('group', { name: `Open details for "${title}"` });
-const editDialog = (page: Page) => page.getByRole('dialog').filter({ has: page.getByRole('heading', { name: 'Edit Assignment' }) });
+const editDialog = (page: Page) => page.getByRole('dialog').filter({ has: page.getByRole('heading', { name: 'Edit task' }) });
 
 test('clicking a card, or pressing Enter or Space on it, opens its page; its own buttons still do their own job', async ({ page }) => {
   await ready(page);
@@ -29,7 +29,7 @@ test('clicking a card, or pressing Enter or Space on it, opens its page; its own
   await expect(detail).toBeVisible();
   await expect(page).toHaveURL(/\/assignments\/[^/]+$/);
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  await page.getByRole('button', { name: 'All assignments' }).click();
+  await page.getByRole('button', { name: 'All tasks' }).click();
 
   // the keyboard: the card takes focus, and Enter or Space opens it
   for (const key of ['Enter', ' ']) {
@@ -45,14 +45,14 @@ test('clicking a card, or pressing Enter or Space on it, opens its page; its own
   await page.getByRole('checkbox', { name: 'Draw graphs' }).check();
   await expect(detail).toHaveCount(0);
   // the pencil still opens the edit dialog in place
-  await page.getByRole('button', { name: 'Edit assignment "Lab report"' }).click();
+  await page.getByRole('button', { name: 'Edit task "Lab report"' }).click();
   await expect(editDialog(page)).toBeVisible();
   await expect(editDialog(page).getByPlaceholder('e.g. Problem Set 2')).toHaveValue('Lab report');
   await page.keyboard.press('Escape');
   await expect(editDialog(page)).toHaveCount(0);
   await expect(detail).toHaveCount(0);
   // Delete deletes, and offers Undo, without opening anything
-  await page.getByRole('button', { name: 'Delete assignment "Lab report"' }).click();
+  await page.getByRole('button', { name: 'Delete task "Lab report"' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Deleted' })).toBeVisible();
   await expect(detail).toHaveCount(0);
 });

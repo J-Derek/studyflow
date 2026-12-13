@@ -130,13 +130,13 @@ test('Assignments counts read "1 of 1 assignment"', async ({ page }) => {
   await page.goto('/assignments');
   await ready(page);
   await page.evaluate(([a]) => (window as unknown as W).__store.getState().addAssignment(a as object), [asg('Solo')]);
-  await expect(page.getByText('1 of 1 assignment', { exact: true })).toBeVisible();
+  await expect(page.getByText('1 of 1 task', { exact: true })).toBeVisible();
 });
 
 test('each page sets its own browser title, and an assignment page uses the assignment title', async ({ page }) => {
   await page.goto('/assignments');
   await ready(page);
-  await expect(page).toHaveTitle('Assignments · StudyFlow');
+  await expect(page).toHaveTitle('Tasks · StudyFlow');
   await page.goto('/timer');
   await expect(page).toHaveTitle('Focus timer · StudyFlow');
   await page.goto('/courses');
@@ -174,7 +174,7 @@ test('on a phone the modal Close buttons and modal buttons are at least 44px', a
     expect(b!.width, `${what} width`).toBeGreaterThanOrEqual(43.5);
   };
   await page.evaluate(([a]) => (window as unknown as W).__store.getState().addAssignment(a as object), [asg('Edit me')]);
-  await page.getByRole('button', { name: /Edit assignment "Edit me"/ }).click();
+  await page.getByRole('button', { name: /Edit task "Edit me"/ }).click();
   const dlg = page.getByRole('dialog');
   await big(dlg.getByRole('button', { name: 'Close' }), 'assignment modal Close');
   await big(dlg.getByRole('button', { name: 'Cancel' }), 'assignment modal Cancel');

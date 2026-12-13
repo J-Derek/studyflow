@@ -63,6 +63,27 @@ function BlockView({
   if (block.kind === 'paragraph') {
     return <p className="text-sm leading-relaxed text-zinc-700 dark:text-zinc-300 whitespace-pre-line [overflow-wrap:anywhere]"><Spans spans={block.spans} /></p>;
   }
+  if (block.kind === 'recall') {
+    return (
+      <details
+        data-testid="recall-toggle"
+        className="group rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/80 dark:bg-zinc-900/50 px-3.5 py-1.5"
+      >
+        <summary className="min-h-[44px] flex items-center justify-between gap-2 text-sm font-medium text-zinc-900 dark:text-zinc-100 cursor-pointer">
+          <span className="min-w-0 [overflow-wrap:anywhere]">
+            <span className="text-xs font-semibold uppercase tracking-wide text-blue-700 dark:text-blue-300 mr-2">Q</span>
+            <Spans spans={block.question} />
+          </span>
+          <span className="shrink-0 text-xs text-zinc-500 dark:text-zinc-400 group-open:hidden">Reveal</span>
+          <span className="shrink-0 text-xs text-zinc-500 dark:text-zinc-400 hidden group-open:inline">Hide</span>
+        </summary>
+        <div className="pt-1 pb-2.5 border-t border-zinc-200/70 dark:border-zinc-800/70 text-sm leading-relaxed text-zinc-700 dark:text-zinc-300 [overflow-wrap:anywhere]">
+          <span className="text-xs font-semibold uppercase tracking-wide text-emerald-700 dark:text-emerald-300 mr-2">A</span>
+          <Spans spans={block.answer} />
+        </div>
+      </details>
+    );
+  }
   if (block.kind === 'checklist') {
     return (
       <ul className="space-y-1 text-sm leading-relaxed text-zinc-700 dark:text-zinc-300">

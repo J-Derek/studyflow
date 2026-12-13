@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { deleteFilesForNote } from '../lib/localFiles';
-import { CheckSquare, FileText, LayoutGrid, Link2, List, Pin, PinOff, Plus, Search, Trash2 } from 'lucide-react';
+import { dropCachedNoteFiles, useFilesSummary } from '../lib/filesCache';
+import { CheckSquare, FileText, LayoutGrid, Link2, List, Paperclip, Pin, PinOff, Plus, Search, Trash2 } from 'lucide-react';
 import { EmptyIllustration } from '../components/EmptyIllustration';
 import { ActionMenu } from '../components/ActionMenu';
 import { useLongPress } from '../lib/useLongPress';
@@ -24,7 +25,11 @@ const formatDate = (iso: string) => {
 };
 
 /** A deleted note's PDFs (kept on this device only) go once Undo is no longer offered. */
-const dropFiles = (gone: Note[]) => gone.forEach((n) => deleteFilesForNote(n.id).catch(() => undefined));
+const dropFiles = (gone: Note[]) =>
+  gone.forEach((n) => {
+    deleteFilesForNote(n.id).catch(() => undefined);
+    dropCachedNoteFiles(n.id);
+  });
 
 /** Opens a note (or a new one, with null) as its own page. The list is remembered so Back returns to it. */
 const openPage = (id: string | null) => navigate(notePath(id), { state: { fromNotesList: true } });
@@ -59,6 +64,7 @@ interface NoteCardProps {
 
 const NoteCard: React.FC<NoteCardProps> = ({ note: n, view, selected, onOpen, onTogglePin, onShare, onSelect, onToggleSelected, onDelete }) => {
   const { handlers, consumeLongPress } = useLongPress(onSelect, !selected);
+  const files = useFilesSummary([n.id]);
 
   return (
     <li className="relative">
@@ -77,6 +83,12 @@ const NoteCard: React.FC<NoteCardProps> = ({ note: n, view, selected, onOpen, on
         <span className="flex w-full flex-wrap items-center gap-2 text-xs text-zinc-600 dark:text-zinc-400">
           {n.course && <span className="px-1.5 py-0.5 rounded bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300">{n.course}</span>}
           <span>{formatDate(n.editedAt)}</span>
+          {files.label && (
+            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300">
+              <Paperclip className="h-3 w-3" aria-hidden="true" />
+              {files.label}
+            </span>
+          )}
         </span>
         <span className={`mt-1.5 font-display text-lg font-semibold text-zinc-900 dark:text-zinc-50 [overflow-wrap:anywhere] ${view === 'list' ? 'line-clamp-1' : 'line-clamp-2'}`}>{n.title}</span>
         {n.body && view === 'grid' && <Preview text={plainText(n.body, NOTE_FORMAT)} />}
@@ -367,9 +379,9 @@ export const NotesPage: React.FC = () => {
         <section aria-labelledby="from-assignments-heading" className="space-y-3">
           <div className="space-y-0.5">
             <h2 id="from-assignments-heading" className="text-base font-semibold text-zinc-900 dark:text-zinc-100">
-              From Assignments
+              From Tasks
             </h2>
-            <p className="text-sm text-zinc-600 dark:text-zinc-400">What you wrote in the writing space for an assignment. It opens where you wrote it.</p>
+            <p className="text-sm text-zinc-600 dark:text-zinc-400">What you wrote in the writing space for a task. It opens where you wrote it.</p>
           </div>
           <ul className={view === 'list' ? 'space-y-2' : 'grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3'}>
             {writings.map(({ assignment, draft }) => (
@@ -389,7 +401,7 @@ export const NotesPage: React.FC = () => {
                     <span>{formatDate(draft.editedAt)}</span>
                   </span>
                   <span className="mt-1.5 font-display text-lg font-semibold text-zinc-900 dark:text-zinc-50 [overflow-wrap:anywhere] line-clamp-2">
-                    From Assignments: {assignment.title}
+                    From Tasks: {assignment.title}
                   </span>
                   <Preview text={plainText(draft.body)} />
                 </button>

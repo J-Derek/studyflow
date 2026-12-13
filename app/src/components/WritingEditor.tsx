@@ -129,6 +129,11 @@ export const WritingEditor: React.FC<WritingEditorProps> = ({
     else if (kind === 'bullet') chain.toggleBulletList().run();
     else if (kind === 'numbered') chain.toggleOrderedList().run();
     else if (kind === 'checklist') chain.toggleTaskList().run();
+    else if (kind === 'recall') {
+      const sel = editor.state.doc.textBetween(editor.state.selection.from, editor.state.selection.to, ' ').trim();
+      const snippet = sel ? `> ${sel} :: Answer` : '> Question :: Answer';
+      chain.insertContent(`<p>${snippet.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</p>`).run();
+    }
   };
 
   const active: Partial<Record<FormatKind, boolean>> = editor

@@ -36,7 +36,7 @@ export const Header: React.FC<HeaderProps> = ({
       case 'dashboard':
         return 'Today';
       case 'assignments':
-        return 'Assignments';
+        return 'Tasks';
       case 'calendar':
         return 'Timetable';
       case 'timer':
@@ -142,7 +142,8 @@ export const Header: React.FC<HeaderProps> = ({
               <button
                 type="button"
                 onClick={onOpenAddModal}
-                aria-label="Add assignment"
+                aria-label="Add task"
+                title="Add task"
                 className="flex sm:hidden items-center justify-center min-h-[44px] min-w-[44px] rounded-lg bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 hover:bg-zinc-800 dark:hover:bg-white/90 shadow-2xs transition-transform active:scale-95 cursor-pointer"
               >
                 <Plus className="h-4 w-4" aria-hidden="true" />
@@ -150,11 +151,11 @@ export const Header: React.FC<HeaderProps> = ({
               <button
                 type="button"
                 onClick={onOpenAddModal}
-                aria-label="Add assignment"
+                aria-label="Add task"
                 className="hidden sm:flex items-center gap-1.5 px-3.5 min-h-[44px] rounded-lg bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 hover:bg-zinc-800 dark:hover:bg-white/90 text-xs font-medium shadow-2xs transition-transform active:scale-95 cursor-pointer"
               >
                 <Plus className="h-4 w-4" aria-hidden="true" />
-                <span>Add assignment</span>
+                <span>Add task</span>
               </button>
             </>
           )}

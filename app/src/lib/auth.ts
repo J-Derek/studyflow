@@ -20,6 +20,9 @@ import { useStudyFlowStore } from '../store/studyFlowStore';
 import { googleProfileOf } from '../utils/placeholderProfile';
 import { cleanUpStoredProfile, initFirestoreSync, mergeGuestDataIntoAccount, unsubscribeAllFirestoreSync } from '../services/firestoreSync';
 import { deleteAllFiles } from './localFiles';
+import { clearAllFilesCache } from './filesCache';
+import { clearAllResourceLinks } from '../utils/courseLinks';
+import { clearAllTaskNotes } from '../utils/taskNotes';
 import { postAuthNotice } from './authNotice';
 import { confirmAction } from './confirm';
 import { clearSyncErrors } from './syncErrors';
@@ -67,6 +70,9 @@ export async function wipeLocalUserData(opts: { clearFirestoreCache: boolean; fo
   if (opts.forgetAge) clearDeviceAge();
   // PDFs attached to notes live only in this browser, so they must not outlive the signed-in student.
   await deleteAllFiles().catch(() => undefined);
+  clearAllFilesCache();
+  clearAllResourceLinks();
+  clearAllTaskNotes();
   try {
     if (typeof caches !== 'undefined') {
       const keys = await caches.keys();

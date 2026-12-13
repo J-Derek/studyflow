@@ -35,11 +35,11 @@ const saved = async (page: Page) => {
 const headings = (page: Page) => page.locator('[data-course-group]').evaluateAll((els) => els.map((e) => e.getAttribute('data-course-group')));
 
 async function addWork(page: Page, title: string, pick: (dialog: ReturnType<Page['getByRole']>) => Promise<void>) {
-  await page.getByRole('button', { name: 'Add assignment' }).first().click();
+  await page.getByRole('button', { name: 'Add task' }).first().click();
   const dialog = page.getByRole('dialog');
   await dialog.getByPlaceholder('e.g. Problem Set 2').fill(title);
   await pick(dialog);
-  await dialog.getByRole('button', { name: 'Add assignment' }).click();
+  await dialog.getByRole('button', { name: 'Add task' }).click();
   await expect(dialog).toHaveCount(0);
 }
 
@@ -136,7 +136,7 @@ test('at 360px the course picker, its Add a course row, the headings and the cou
     })
   );
   const noSideways = () => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
-  await page.getByRole('button', { name: 'Add assignment' }).first().click();
+  await page.getByRole('button', { name: 'Add task' }).first().click();
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Course (optional)').selectOption({ label: '+ Add a course…' });
   const addRow = dialog.getByLabel('New course').locator('..');
@@ -148,7 +148,7 @@ test('at 360px the course picker, its Add a course row, the headings and the cou
   expect(await noSideways()).toBe(true);
   await dialog.getByLabel('Course (optional)').selectOption({ label: 'COMM 2105 Introduction to Communication Skills' });
   await dialog.getByPlaceholder('e.g. Problem Set 2').fill('Speech outline');
-  await dialog.getByRole('button', { name: 'Add assignment' }).click();
+  await dialog.getByRole('button', { name: 'Add task' }).click();
   await expect(page.locator('[data-course-group="COMM 2105 Introduction to Communication Skills"]')).toBeVisible();
   expect(await noSideways()).toBe(true);
 

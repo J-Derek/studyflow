@@ -105,7 +105,7 @@ test('course fields suggest the courses already in use', async ({ page }) => {
   const options = await page.locator('datalist#course-suggestions option').evaluateAll((els) => els.map((e) => (e as HTMLOptionElement).value));
   expect(options).toEqual(expect.arrayContaining(['CS 301', 'LAW 101']));
   expect(options.filter((o) => o.toLowerCase() === 'cs 301')).toHaveLength(1);
-  await page.getByRole('button', { name: 'Add assignment' }).first().click();
+  await page.getByRole('button', { name: 'Add task' }).first().click();
   // the assignment dialog picks from the courses, with Other and Add a course
   await expect(page.getByRole('dialog').getByLabel('Course (optional)').locator('option')).toHaveText(['Other (no course)', 'CS 301 Algorithms', 'LAW 101 Contracts', '+ Add a course…']);
 });
@@ -128,14 +128,14 @@ test('work typed with just the course name counts for the course, and courses wi
 test('the course is optional in the assignment and class forms, and a missing title shows the inline message', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await ready(page, '/assignments');
-  await page.getByRole('button', { name: /new assignment|add assignment/i }).first().click();
+  await page.getByRole('button', { name: /new task|add task/i }).first().click();
   const dialog = page.getByRole('dialog');
   await expect(dialog.getByText('Course (optional)')).toBeVisible();
-  await dialog.getByRole('button', { name: 'Add assignment' }).click();
+  await dialog.getByRole('button', { name: 'Add task' }).click();
   await expect(dialog.getByRole('alert')).toHaveText('Give it a title so you can find it later.');
   await dialog.getByPlaceholder('e.g. Problem Set 2').fill('No course yet');
   await expect(dialog.getByRole('alert')).toHaveCount(0);
-  await dialog.getByRole('button', { name: 'Add assignment' }).click();
+  await dialog.getByRole('button', { name: 'Add task' }).click();
   await expect(dialog).toHaveCount(0);
   const courseOf = () => page.evaluate(() => (window as unknown as { __store: { getState: () => { assignments: { title: string; course: string }[] } } }).__store.getState().assignments.find((a) => a.title === 'No course yet')?.course);
   expect(await courseOf()).toBe('General');

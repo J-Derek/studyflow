@@ -38,8 +38,8 @@ describe('courseSectionPlan', () => {
       hasGrades: true,
       classesCount: 2
     });
-    expect(plan.order).toEqual(['classes', 'deadlines', 'notes', 'files', 'grades']);
-    expect(plan.open).toEqual({ classes: true, deadlines: true, notes: true, files: true, grades: false });
+    expect(plan.order).toEqual(['classes', 'deadlines', 'notes', 'files', 'links', 'grades']);
+    expect(plan.open).toEqual({ classes: true, deadlines: true, notes: true, files: true, links: false, grades: false });
   });
 
   it('puts Notes first and collapses empty/unused sections when nothing is due', () => {
@@ -51,7 +51,7 @@ describe('courseSectionPlan', () => {
       hasGrades: false,
       classesCount: 0
     });
-    expect(plan.order).toEqual(['notes', 'deadlines', 'grades', 'classes']);
-    expect(plan.open).toEqual({ classes: false, deadlines: false, notes: true, files: false, grades: false });
+    expect(plan.order).toEqual(['notes', 'deadlines', 'links', 'grades', 'classes']);
+    expect(plan.open).toEqual({ classes: false, deadlines: false, notes: true, files: false, links: false, grades: false });
   });
 });

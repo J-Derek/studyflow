@@ -75,7 +75,7 @@ test('the Repeats weekly switch is under More options when adding, and in the ed
   await page.getByRole('button', { name: /Save deadline/ }).click();
   await expect.poll(async () => (await list(page, 'Seminar reading'))[0]?.repeat).toEqual({ every: 'week' });
   await page.goto('/assignments');
-  await page.getByRole('button', { name: 'Edit assignment "Seminar reading"' }).click();
+  await page.getByRole('button', { name: 'Edit task "Seminar reading"' }).click();
   await expect(page.getByLabel('Repeats weekly')).toBeChecked();
   await page.getByLabel('Repeats weekly').uncheck();
   await page.getByRole('button', { name: 'Save changes' }).click();

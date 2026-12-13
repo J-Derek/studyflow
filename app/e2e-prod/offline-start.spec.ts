@@ -29,7 +29,7 @@ test('after one visit, a reload with no connection still opens the app, and so d
   await expect(page.getByRole('heading', { name: 'Today' }).first()).toBeVisible({ timeout: 15_000 });
   // another page of the app (its code was saved at install), reached by its own address while offline
   await page.goto('/assignments');
-  await expect(page.getByRole('heading', { name: 'Assignments', level: 1 })).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole('heading', { name: 'Tasks', level: 1 })).toBeVisible({ timeout: 15_000 });
   await page.goto('/timer');
   await expect(page.getByRole('button', { name: 'Start', exact: true })).toBeVisible({ timeout: 15_000 });
   await context.setOffline(false);

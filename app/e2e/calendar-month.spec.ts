@@ -45,7 +45,7 @@ test('the week view shows each day\'s deadlines, and a due-soon strip lists what
   await expect(page.getByTestId('due-soon')).toContainText('Algorithms final');
   await expect(page.getByTestId('due-soon')).toContainText('Read chapter 4');
   await page.getByTestId('week-deadlines').getByRole('button', { name: /Algorithms final/ }).click();
-  await expect(page.getByRole('dialog').getByText('Edit Assignment')).toBeVisible();
+  await expect(page.getByRole('dialog').getByText('Edit task')).toBeVisible();
 });
 
 test('the month view marks today, counts classes and deadlines, steps between months, and keeps Week one tap away', async ({ page }) => {
@@ -96,7 +96,7 @@ test('tapping a day lists its classes and deadlines, and a deadline can be added
   await dialog.getByPlaceholder('e.g. Problem Set 2').fill('CAT 2');
   await chooseNewCourse(page, dialog, 'ACS 443');
   await dialog.locator('label').filter({ hasText: /^Test$/ }).click();
-  await dialog.getByRole('button', { name: 'Add assignment' }).click();
+  await dialog.getByRole('button', { name: 'Add task' }).click();
   await expect(dialog).toHaveCount(0);
   await expect(cell(page, target)).toHaveAccessibleName(/1 deadline/);
 

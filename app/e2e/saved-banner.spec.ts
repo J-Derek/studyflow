@@ -14,7 +14,7 @@ test('saving the first deadline shows the confirmation', async ({ page }) => {
   await page.evaluate(() =>
     (window as unknown as W).__store.getState().addAssignment({ title: 'Fresh deadline', course: 'GEN 1', dueDate: '2030-01-01', priority: 'medium', status: 'pending', progress: 0 })
   );
-  await expect(page.getByText('Use Edit to change it, or Add assignment to add more.')).toBeVisible();
+  await expect(page.getByText('Use Edit to change it, or Add task to add more.')).toBeVisible();
   await expect(page.getByText('Saved “Fresh deadline”')).toBeVisible();
 });
 
@@ -31,5 +31,5 @@ test('a saved plan arriving after sign-in or a reload does not say "Saved"', asy
   );
   await expect(page.getByText('Types of Distributed Systems').first()).toBeVisible();
   await page.waitForTimeout(500);
-  await expect(page.getByText('Use Edit to change it, or Add assignment to add more.')).toHaveCount(0);
+  await expect(page.getByText('Use Edit to change it, or Add task to add more.')).toHaveCount(0);
 });

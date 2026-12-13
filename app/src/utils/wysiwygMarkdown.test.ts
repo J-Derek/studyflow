@@ -32,4 +32,20 @@ describe('wysiwygMarkdown round-trip & safety', () => {
     expect(html).toBe('<p>first line<br>second line</p>');
     expect(htmlToMarkdown(html)).toBe('first line\nsecond line');
   });
+
+  it('decodes pasted &nbsp; and &#39; entities cleanly and heals already-saved &nbsp; text', () => {
+    const pastedHtml = '<p>SOFTWARE&nbsp;ENGINEER&nbsp;&bull;&nbsp;FLUTTER&#39;S&nbsp;BEST</p>';
+    expect(htmlToMarkdown(pastedHtml)).toBe("SOFTWARE ENGINEER • FLUTTER'S BEST");
+
+    const corruptedSaved = 'DERRICK&nbsp;&nbsp;MACHARIA &apos;26';
+    const healedHtml = markdownToHtml(corruptedSaved, NOTE_FORMAT);
+    expect(healedHtml).not.toContain('&amp;nbsp;');
+    expect(htmlToMarkdown(healedHtml)).toBe("DERRICK  MACHARIA '26");
+  });
+
+  it('round-trips collapsible recall Q&A toggles cleanly', () => {
+    const md = '> What is Fitts Law? :: Target time depends on distance and size.';
+    const html = markdownToHtml(md, NOTE_FORMAT);
+    expect(htmlToMarkdown(html)).toBe(md);
+  });
 });

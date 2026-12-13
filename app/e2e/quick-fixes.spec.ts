@@ -62,8 +62,8 @@ test('a search that finds nothing offers to add it as an assignment, with the ti
   await page.evaluate(() =>
     (window as unknown as W).__store.getState().addAssignment({ title: 'Lab report', course: 'PHY', dueDate: '2030-01-15', priority: 'low', status: 'pending', progress: 0 })
   );
-  await page.getByLabel('Search assignments').fill('Physics quiz');
-  await page.getByRole('button', { name: 'Add “Physics quiz” as an assignment' }).click();
+  await page.getByLabel('Search tasks').fill('Physics quiz');
+  await page.getByRole('button', { name: 'Add “Physics quiz” as a task' }).click();
   await expect(page.getByRole('dialog')).toBeVisible();
   await expect(page.getByRole('dialog').getByPlaceholder('e.g. Problem Set 2')).toHaveValue('Physics quiz');
 });

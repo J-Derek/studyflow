@@ -6,6 +6,7 @@ import { CLASS_TYPE_META, DONE_DOT, KIND_META, kindOf } from '../utils/kinds';
 import { spokenDate } from './MonthGrid';
 import { holidayOn } from '../utils/kenyaHolidays';
 import { KindBadge } from './KindBadge';
+import { SheetHandle } from './SheetHandle';
 
 interface DaySheetProps {
   /** "YYYY-MM-DD", or null when closed. */
@@ -39,8 +40,9 @@ export const DaySheet: React.FC<DaySheetProps> = ({ date, classes, deadlines, on
         aria-labelledby={titleId}
         data-testid="day-sheet"
         onClick={(e) => e.stopPropagation()}
-        className="sf-sheet w-full sm:max-w-md max-h-[85dvh] overflow-y-auto bg-surface-light dark:bg-surface-dark border border-zinc-200 dark:border-zinc-800 rounded-t-2xl sm:rounded-xl shadow-2xl p-4 space-y-4"
+        className="sf-sheet w-full sm:max-w-md max-h-[85dvh] overflow-y-auto bg-surface-light dark:bg-surface-dark border border-zinc-200 dark:border-zinc-800 rounded-t-2xl sm:rounded-xl shadow-2xl px-4 pb-4 pt-1 space-y-4"
       >
+        <SheetHandle containerRef={dialogRef} onDismiss={onClose} />
         <div className="flex items-start justify-between gap-3">
           <h2 id={titleId} className="text-base font-semibold text-zinc-900 dark:text-zinc-100">{spokenDate(date)}</h2>
           <button

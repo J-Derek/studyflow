@@ -30,10 +30,10 @@ test('Today: the empty "all cleared" state is one compact line in plain words, w
     const s = (window as unknown as W).__store.getState();
     s.addAssignment({ title: 'Done already', course: 'X 1', dueDate: '2030-01-15', priority: 'low', status: 'completed', progress: 100 });
   });
-  await expect(page.getByText('All assignments cleared')).toBeVisible();
+  await expect(page.getByText('All tasks cleared')).toBeVisible();
   await expect(page.getByText('Nothing due soon.')).toBeVisible();
   await expect(page.getByText(/pending on your course/)).toHaveCount(0);
-  const card = page.getByText('All assignments cleared').locator('xpath=ancestor::div[contains(@class,"text-center")][1]');
+  const card = page.getByText('All tasks cleared').locator('xpath=ancestor::div[contains(@class,"text-center")][1]');
   expect((await card.boundingBox())!.height).toBeLessThan(110);
   await context.close();
 });

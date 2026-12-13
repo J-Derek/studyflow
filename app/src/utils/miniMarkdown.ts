@@ -17,7 +17,16 @@ export type Block =
   | { kind: 'heading'; level: 1 | 2 | 3; spans: Span[] }
   | { kind: 'paragraph'; spans: Span[] }
   | { kind: 'list'; ordered: boolean; items: Span[][] }
-  | { kind: 'checklist'; items: { checked: boolean; spans: Span[] }[] };
+  | { kind: 'checklist'; items: { checked: boolean; spans: Span[] }[] }
+  | { kind: 'recall'; question: Span[]; answer: Span[] };
+
+/** Cleans HTML non-breaking spaces and apostrophe entities left behind by rich-text pastes. */
+export function cleanPastedEntities(src: string): string {
+  return src
+    .replace(/&(?:nbsp|#160|#xa0);/gi, ' ')
+    .replace(/\u00A0/g, ' ')
+    .replace(/&(?:#39|apos);/gi, "'");
+}
 
 /** Only these addresses become links. Anything else (javascript:, data:, //host) stays as plain text. */
 export function safeHref(href: string): string | null {
@@ -84,7 +93,7 @@ export function parseInline(src: string, opts: ParseOptions = {}): Span[] {
 }
 
 export function parseMarkdown(src: string, opts: ParseOptions = {}): Block[] {
-  const lines = src.replace(/\r\n?/g, '\n').split('\n');
+  const lines = cleanPastedEntities(src).replace(/\r\n?/g, '\n').split('\n');
   const blocks: Block[] = [];
   let para: string[] = [];
   let list: { ordered: boolean; items: string[] } | null = null;
@@ -115,6 +124,11 @@ export function parseMarkdown(src: string, opts: ParseOptions = {}): Block[] {
       endList();
       endChecklist();
       blocks.push({ kind: 'heading', level: m[1].length as 1 | 2 | 3, spans: parseInline(m[2], opts) });
+    } else if ((m = line.match(/^(?:>|\?:)\s+(.+?)\s*::\s*(.+)$/))) {
+      endPara();
+      endList();
+      endChecklist();
+      blocks.push({ kind: 'recall', question: parseInline(m[1], opts), answer: parseInline(m[2], opts) });
     } else if ((m = line.match(/^\s*[-*]\s+\[([ xX])\]\s*(.*)$/))) {
       endPara();
       endList();
@@ -195,6 +209,7 @@ export function plainText(src: string, opts: ParseOptions = {}): string {
     .flatMap((b) => {
       if (b.kind === 'list') return b.items.map(spansText);
       if (b.kind === 'checklist') return b.items.map((item) => spansText(item.spans));
+      if (b.kind === 'recall') return [`${spansText(b.question)} — ${spansText(b.answer)}`];
       return [spansText(b.spans)];
     })
     .join('\n');

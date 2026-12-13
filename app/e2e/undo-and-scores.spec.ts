@@ -32,7 +32,7 @@ test('deleting an assignment can be undone, and the assignment comes back', asyn
     .poll(async () => (await fetch(`http://127.0.0.1:8080/v1/projects/studyflow-e2e/databases/(default)/documents/users/${ids.uid}/assignments/${ids.id}`, { headers: { Authorization: 'Bearer owner' } })).status, { timeout: 15_000 })
     .toBe(200);
 
-  await page.getByRole('button', { name: 'Delete assignment "TEST - undo me"' }).click();
+  await page.getByRole('button', { name: 'Delete task "TEST - undo me"' }).click();
   await expect(page.getByRole('status')).toContainText('Deleted');
   await expect(page.getByText('TEST - undo me')).toHaveCount(1); // only inside the notice
 

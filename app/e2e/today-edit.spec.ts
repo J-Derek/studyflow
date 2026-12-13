@@ -33,9 +33,9 @@ for (const [name, width, height] of [['phone', 375, 760], ['desktop', 1280, 800]
     await expect(page.getByText('Essay on Kenyan constitutional law').first()).toBeVisible();
 
     // 3) the deadline list has its own edit and add controls
-    await expect(page.getByRole('button', { name: /Edit assignment "Essay on Kenyan constitutional law"/ })).toBeVisible();
-    await page.getByRole('button', { name: 'Add assignment' }).last().click();
-    await expect(page.getByRole('dialog')).toContainText('New assignment');
+    await expect(page.getByRole('button', { name: /Edit task "Essay on Kenyan constitutional law"/ })).toBeVisible();
+    await page.getByRole('button', { name: 'Add task' }).last().click();
+    await expect(page.getByRole('dialog')).toContainText('New task');
     await context.close();
   });
 }
@@ -52,6 +52,6 @@ test('a note can be added to an assignment on its page and is shown on its card 
   await page.getByRole('button', { name: 'More actions for "Lab report"' }).click();
   await page.getByRole('menuitem', { name: 'Add notes' }).click();
   await page.getByRole('textbox', { name: 'Notes' }).fill('Include the error analysis. Lecturer wants graphs in colour.');
-  await page.getByRole('button', { name: 'All assignments' }).click();
+  await page.getByRole('button', { name: 'All tasks' }).click();
   await expect(page.getByText('Include the error analysis.').first()).toBeVisible(); // on the card
 });

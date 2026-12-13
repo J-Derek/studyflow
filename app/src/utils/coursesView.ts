@@ -32,13 +32,15 @@ export function saveCoursesView(view: CoursesView, storage: StorageLike | null =
   }
 }
 
-export type CourseSectionKey = 'classes' | 'deadlines' | 'notes' | 'files' | 'grades';
+export type CourseSectionKey = 'classes' | 'deadlines' | 'notes' | 'files' | 'links' | 'grades';
 
 export interface CourseSectionInput {
   hasClassesToday: boolean;
   pendingCount: number;
   notesCount: number;
   filesVisible: boolean;
+  filesHasItems?: boolean;
+  linksCount?: number;
   hasGrades: boolean;
   classesCount: number;
 }
@@ -60,6 +62,7 @@ export function courseSectionPlan(input: CourseSectionInput): {
     order.push('notes', 'deadlines');
   }
   if (input.filesVisible) order.push('files');
+  order.push('links');
   order.push('grades');
   if (!input.hasClassesToday) order.push('classes');
 
@@ -69,7 +72,8 @@ export function courseSectionPlan(input: CourseSectionInput): {
       classes: input.classesCount > 0,
       deadlines: input.pendingCount > 0,
       notes: input.notesCount > 0,
-      files: input.filesVisible,
+      files: input.filesHasItems ?? input.filesVisible,
+      links: (input.linksCount ?? 0) > 0,
       grades: false
     }
   };

@@ -61,5 +61,5 @@ test('assignment row overflow menu enters Select mode', async ({ page }) => {
   await page.getByRole('button', { name: 'More actions for "Case brief 1"' }).click();
   await page.getByRole('menuitem', { name: 'Select' }).click();
   await expect(page.getByRole('toolbar', { name: 'Selection' })).toContainText('1 selected');
-  await expect(page.getByRole('checkbox', { name: 'Select assignment Case brief 1' })).toBeChecked();
+  await expect(page.getByRole('checkbox', { name: 'Select task Case brief 1' })).toBeChecked();
 });

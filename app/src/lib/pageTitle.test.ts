@@ -3,7 +3,7 @@ import { DEFAULT_TITLE, pageTitle } from './pageTitle';
 
 describe('pageTitle', () => {
   it('gives each page its own short title', () => {
-    expect(pageTitle('assignments')).toBe('Assignments · StudyFlow');
+    expect(pageTitle('assignments')).toBe('Tasks · StudyFlow');
     expect(pageTitle('calendar')).toBe('Timetable · StudyFlow');
     expect(pageTitle('timer')).toBe('Focus timer · StudyFlow');
     expect(pageTitle('courses')).toBe('Courses · StudyFlow');

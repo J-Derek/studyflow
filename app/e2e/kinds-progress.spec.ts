@@ -32,7 +32,7 @@ const find = (page: Page, title: string) =>
 
 test('the add dialog asks what it is; the kind shows as a badge, survives a reload, and an ordinary assignment shows no badge', async ({ page }) => {
   await ready(page, '/assignments');
-  await page.getByRole('button', { name: 'Add assignment' }).first().click();
+  await page.getByRole('button', { name: 'Add task' }).first().click();
   const dialog = page.getByRole('dialog');
   await expect(dialog.getByText('What is it?')).toBeVisible();
   await expect(dialog).toContainText('Exams, tests and readings are easy to forget');
@@ -77,7 +77,7 @@ test('with a checklist, progress comes from the ticks; without one, a simple sta
   ]);
 
   // the checklist item: progress 25% from one tick of four, shown on the page and in the edit dialog without a slider
-  await page.getByRole('button', { name: 'Edit assignment "With checklist"' }).click();
+  await page.getByRole('button', { name: 'Edit task "With checklist"' }).click();
   const dialog = page.getByRole('dialog');
   await expect(dialog.getByTestId('checklist-progress')).toContainText('Progress 25%');
   await expect(dialog.getByTestId('checklist-progress')).toContainText('Based on your checklist: 1 of 4 done');
@@ -106,7 +106,7 @@ test('with a checklist, progress comes from the ticks; without one, a simple sta
   expect(await find(page, 'With checklist')).toMatchObject({ status: 'in_progress', progress: 99 });
 
   // the one with no checklist has no slider, just its status: not started or in progress (done is the circle on the list)
-  await page.getByRole('button', { name: 'Edit assignment "By hand"' }).click();
+  await page.getByRole('button', { name: 'Edit task "By hand"' }).click();
   const hand = page.getByRole('dialog');
   await expect(hand.getByRole('slider')).toHaveCount(0);
   await expect(hand.getByTestId('checklist-progress')).toHaveCount(0);
@@ -121,7 +121,7 @@ test('with a checklist, progress comes from the ticks; without one, a simple sta
   // a finished item without a checklist says so, and points to the circle to reopen it
   await page.getByRole('button', { name: 'Mark "By hand" complete' }).click();
   await settled(page);
-  await page.getByRole('button', { name: 'Edit assignment "By hand"' }).click();
+  await page.getByRole('button', { name: 'Edit task "By hand"' }).click();
   await expect(page.getByRole('dialog').getByRole('radiogroup', { name: 'Status' })).toHaveCount(0);
   await expect(page.getByRole('dialog')).toContainText('Done. To reopen it, tap its circle on the list.');
 });
