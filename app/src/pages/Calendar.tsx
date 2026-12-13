@@ -19,6 +19,7 @@ import { AssignmentModal } from '../components/AssignmentModal';
 import { KindBadge } from '../components/KindBadge';
 import { SemesterPrompt } from '../components/SemesterPrompt';
 import { CoursePicker } from '../components/CoursePicker';
+import { KAI_ON, KaiImport } from '../components/KaiImport';
 import { SelectCheck, SelectionBar, SelectToggle } from '../components/BulkSelect';
 import { safeHref } from '../utils/miniMarkdown';
 import { useIsPhone } from '../lib/useIsPhone';
@@ -89,6 +90,7 @@ export const CalendarPage: React.FC = () => {
       return { year: Math.floor(t / 12), month: (t % 12) + 1 };
     });
 
+  const [kaiOpen, setKaiOpen] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
   // The block being edited, or null when adding a new one.
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -464,6 +466,15 @@ export const CalendarPage: React.FC = () => {
             </button>
           )}
           
+          {KAI_ON && (
+            <button
+              type="button"
+              onClick={() => setKaiOpen(true)}
+              className="min-h-[44px] md:min-h-0 whitespace-nowrap shrink-0 px-3 py-1.5 rounded-lg border border-zinc-300 dark:border-zinc-600 font-medium cursor-pointer"
+            >
+              Import with Kai
+            </button>
+          )}
           <button
             onClick={() => openAdd()}
             className="min-h-[44px] md:min-h-0 inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 px-3 py-1.5 rounded-lg bg-zinc-900 dark:bg-zinc-100 hover:bg-zinc-800 dark:hover:bg-white/90 text-white dark:text-zinc-900 font-medium text-xs transition shadow-2xs active:scale-95 sf-bottom-bar max-md:fixed max-md:bottom-[4.75rem] max-md:right-4 max-md:z-30 max-md:shadow-lg max-md:px-4"
@@ -472,6 +483,8 @@ export const CalendarPage: React.FC = () => {
           </button>
         </div>
       </div>
+
+      {kaiOpen && <KaiImport term={term} onClose={() => setKaiOpen(false)} />}
 
       {selected && (
         <SelectionBar

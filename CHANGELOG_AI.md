@@ -2,6 +2,10 @@
 
 Add an entry at every handoff. Record only what you verified.
 
+## 2026-12-13, Claude: Kai v1 timetable import (switched off)
+- Branch feat/kai-timetable-import. Worker `/kai/timetable` (sign-in, caps 5/50, kill switch, file check, Gemini), import dialog on Timetable behind VITE_KAI_ENABLED, privacy line, docs/KAI-SETUP.md.
+- Checks: tsc 0, lint 0 errors, vitest all pass; one temporary browser test of the dialog at 360px with a fake reply passed (not committed). No real model call. No rules change.
+
 ## 2026-12-13, Antigravity: Kai v1 review & handoff to Claude (`docs/kai-handoff`)
 - Branched `docs/kai-handoff` from `origin/main` `97ec7ce` (verified PR `#136` and PR `#137` are merged on `origin/main`; zero open PRs).
 - Reviewed `docs/KAI-DISCUSSION.md` with Derek and documented developer/production prerequisites for **Kai v1 (Timetable import from one photo or PDF)** before handing off to Claude due to weekly quota.

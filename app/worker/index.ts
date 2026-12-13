@@ -1,4 +1,5 @@
-import { AuthError, MAX_FILE_BYTES, checkQuota, firebaseKeys, objectKey, verifyIdToken } from './files';
+import { AuthError, MAX_FILE_BYTES, checkQuota, firebaseKeys, objectKey, readLimited, verifyIdToken } from './files';
+import { handleKai } from './kai';
 import { KINDS, detectKind, type Kind } from './fileTypes';
 
 // Passes the Firebase sign-in helper paths on to Firebase, the same job the rewrites do in app/vercel.json.
@@ -23,6 +24,9 @@ export interface Env {
     list(opts: object): Promise<{ objects: R2ObjectLike[]; truncated: boolean; cursor?: string }>;
   };
   ASSETS: { fetch(request: Request): Promise<Response> };
+  /** Secret. Without it, or with KAI_DISABLED set to anything, Kai is off. */
+  GEMINI_API_KEY?: string;
+  KAI_DISABLED?: string;
 }
 
 const decodeName = (raw: string | null) => {
@@ -42,31 +46,6 @@ const corsFor = (request: Request): Record<string, string> => {
     ? { 'Access-Control-Allow-Origin': origin, Vary: 'Origin' }
     : { Vary: 'Origin' };
 };
-
-// Reads the body but stops as soon as it passes the size limit, so a huge upload is never fully buffered.
-async function readLimited(stream: ReadableStream | null, max: number): Promise<Uint8Array | null> {
-  if (!stream) return new Uint8Array(0);
-  const reader = stream.getReader();
-  const chunks: Uint8Array[] = [];
-  let total = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    total += value.byteLength;
-    if (total > max) {
-      await reader.cancel();
-      return null;
-    }
-    chunks.push(value);
-  }
-  const out = new Uint8Array(total);
-  let at = 0;
-  for (const c of chunks) {
-    out.set(c, at);
-    at += c.byteLength;
-  }
-  return out;
-}
 
 async function listUserFiles(env: Env, uid: string): Promise<R2ObjectLike[]> {
   const prefix = `users/${uid}/`;
@@ -173,6 +152,7 @@ export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
     if (url.pathname === '/files' || url.pathname.startsWith('/files/')) return handleFiles(request, env);
+    if (url.pathname.startsWith('/kai/')) return handleKai(request, env, corsFor(request));
     if (!url.pathname.startsWith('/__/')) return env.ASSETS.fetch(request);
 
     const headers = new Headers(request.headers);

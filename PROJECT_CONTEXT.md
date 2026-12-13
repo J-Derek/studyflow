@@ -7,6 +7,8 @@ Calm, phone-first study planner for Kenyan university students. Owner: Derek. Fe
 
 Study hub (PR #137): tasks carry files and several notes; exam countdown on Today; links and YouTube videos per course or note (device-only); PDF preview; desktop split study view.
 
+Kai v1 (off by default): timetable import from a photo or PDF through the Worker; see `docs/KAI-SETUP.md`.
+
 ## Stack
 - React 19, Vite, TypeScript, Tailwind 3.4 (colours are CSS-variable RGB channels; looks via `data-theme`), Zustand 5, lucide-react. Own router in `app/src/lib/route.ts`.
 - Firebase: Auth (Google + anonymous) and Firestore, project `studyflow-app-8f038`. Rules in `firestore.rules`. App Check (reCAPTCHA Enterprise) wired in `app/src/lib/firebase.ts`, Enforce off.

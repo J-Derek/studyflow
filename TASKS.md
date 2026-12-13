@@ -18,6 +18,10 @@ Update this at every handoff (see `AGENTS.md`). Last updated: 2026-12-13 by Anti
   - Phone check of live `main` (`#137` features: tap-to-edit on notes, Android PDF preview iframe, `<SheetHandle />` scroll behaviour, `Tasks` rename).
   - Known follow-ups from `#137` (separate PRs if Derek wants them): Firestore sync + rules for `courseLinks.ts` and `taskNotes.ts` (currently device-only and cleared on sign-out); Worker delete-by-`noteId` when a note/task/course is deleted.
 
+## Kai v1 (2026-12-13, Claude)
+Built on `feat/kai-timetable-import`, switched off until `docs/KAI-SETUP.md` is done. Not verified: a real model reply, real timetables, a real phone, a deployed Worker.
+Waiting on Derek: Gemini key, monthly budget, 5-10 anonymised timetables. Known: `src/legal/privacy.md` still says attached PDFs are never uploaded, which is wrong for signed-in students (older than Kai).
+
 ## NEXT STEPS (for Claude)
 1. Confirm with Derek his preferred starting daily caps (e.g. 5 scans/student/day, 100 global/day) and provider (`Gemini` via `GEMINI_API_KEY` in `.dev.vars` for dev, or `Claude Haiku`) if not yet specified.
 2. Branch from `origin/main` (`97ec7ce`) to build **Kai v1: Timetable import from one photo or PDF** per `docs/KAI-DISCUSSION.md` (Worker endpoint with auth + caps + kill switch + file-byte check; client privacy notice before first use, image shrink, side-by-side review cards with clash detection and blank unsure fields, nothing saved until "Add").
