@@ -2,6 +2,13 @@
 
 Add an entry at every handoff. Record only what you verified.
 
+## 2026-12-13, Antigravity: Kai v1 review & handoff to Claude (`docs/kai-handoff`)
+- Branched `docs/kai-handoff` from `origin/main` `97ec7ce` (verified PR `#136` and PR `#137` are merged on `origin/main`; zero open PRs).
+- Reviewed `docs/KAI-DISCUSSION.md` with Derek and documented developer/production prerequisites for **Kai v1 (Timetable import from one photo or PDF)** before handing off to Claude due to weekly quota.
+- **Files changed:** `TASKS.md`, `CHANGELOG_AI.md`, `decisions.md` (and tracked `docs/KAI-DISCUSSION.md`). Zero application code changed.
+- **Checks run:** `git status -sb`, `git diff origin/main` verified; app code untouched (`tsc` / `vitest` / `lint` / `e2e`: not run, docs-only change).
+- **Remaining / Next action for Claude:** Confirm daily caps & dev provider key setup (`.dev.vars` / `wrangler secret put`) with Derek, collect/test 5–10 anonymized timetables, and implement Kai v1 Timetable photo/PDF import on a new feature branch from `origin/main`.
+
 ## 2026-12-10, Antigravity: Relational course links (`feat/relational-course-links`)
 - Branch `feat/relational-course-links` from `origin/main` `6374c6c` (after `#135` merged).
 - **Timetable CoursePicker (`Calendar.tsx`, `e2e/timetable-clash.spec.ts`):** Replaced the raw free-text course input in the Timetable modal with `<CoursePicker />` so Assignments, Notes, and Timetable all share the same course selector and inline `+ Add a course`.
