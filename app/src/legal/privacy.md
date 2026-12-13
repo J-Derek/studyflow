@@ -19,6 +19,7 @@ StudyFlow is a study planner. This page explains, in plain words, what it keeps 
 
 - **Google Firebase** (Google's sign-in and database service: Authentication and Firestore) stores your account and your plan. Only your own account can read it; this is enforced by access rules that are tested automatically. The project owner can see it through the Firebase console.
 - **Notes you share by link** can be read by anyone with the link until you stop sharing. The shared copy does not include your email, and shows your name only if you choose.
+- **Kai timetable import (only if you use it):** the photo or PDF you pick is sent through our Cloudflare server to Google (Gemini), which reads it and sends back the classes. StudyFlow does not keep the file. We keep a count of scans per account per day so the service is not overused.
 - **Vercel** hosts the website and keeps ordinary server logs (such as your IP address (the number your internet connection uses), browser and the time).
 - Both are companies outside Kenya, so your data is processed abroad. Your plan is stored in Google's database (Cloud Firestore) in the United States. Vercel is a US company and serves the website from data centres in several countries.
 

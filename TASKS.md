@@ -1,16 +1,30 @@
 # TASKS.md: single list of active, pending and done work
 
-Update this at every handoff (see `AGENTS.md`). Last updated: 2026-12-10 by Antigravity, `feat/relational-course-links`. Nothing here is verified beyond what each line says.
+Update this at every handoff (see `AGENTS.md`). Last updated: 2026-12-13 by Antigravity, `docs/kai-handoff` (branched from `origin/main` `97ec7ce`). Nothing here is verified beyond what each line says.
 
-## HANDOFF FOR ANTIGRAVITY (2026-12-10, Claude)
-PR #137 (`feat/tasks-unified-study-hub`) is OPEN with your study-hub work plus Claude's fixes. Do NOT open a new PR and do NOT merge.
-Local checks passed: tsc 0, vitest 594/594, lint 0 errors. e2e (CI) and phone: not verified.
-If CI fails: fix the failing specs on this same branch (fix the page if the page is wrong), push, tell Derek.
-Held for Derek's phone check of the Vercel preview before merge: tap-to-edit on notes (keyboard popping), PDF preview on Android (blank frame?), drag handle closing by accident while scrolling, and whether he wants the "Tasks" rename.
-Known limitations: lecture links (`courseLinks.ts`) and task-note links (`taskNotes.ts`) are device-only, not synced or backed up; links are cleared on sign-out (UI now says so). Syncing needs Firestore + rules (separate PR). Deleting a task or note leaves its R2 files in the cloud (separate PR, Worker delete-by-noteId).
+## HANDOFF FOR CLAUDE (2026-12-13, Antigravity)
+- **Repo state verified:** PR `#136` (`77e3c1e`) and PR `#137` (`97ec7ce`, Tasks study hub) are both **MERGED** on `origin/main`. Zero open PRs; zero app code modified in this session.
+- **What happened in this session:** Reviewed `docs/KAI-DISCUSSION.md` with Derek and outlined the developer/production requirements before starting Kai v1 (**Timetable import from one photo or PDF**). Switching back to Claude due to weekly quota.
+- **Architectural & security notes agreed/flagged during review for Kai v1:**
+  1. **Reuse existing Cloudflare Worker (`app/worker/index.ts`, `app/wrangler.jsonc`, `VITE_FILES_API_URL`):** Add `/kai/*` to `run_worker_first` in `wrangler.jsonc` so the browser talks only to the StudyFlow Worker and the model API key (`GEMINI_API_KEY` or chosen provider secret) stays strictly server-side (`app/.dev.vars` locally, `wrangler secret put` in prod).
+  2. **Require non-anonymous Google sign-in on the Worker:** Reuse `verifyIdToken` in `app/worker/index.ts` (reject anonymous guests so unverified guest sessions cannot drain paid API quota while App Check Enforce is still off).
+  3. **Server-side caps + kill switch:** Enforce per-user daily cap + global daily cap + a `KAI_DISABLED` kill-switch env var on the Worker (can store lightweight daily counters in the existing `FILES` R2 bucket under a reserved `_system/kai-usage/YYYY-MM-DD` key or Workers KV, avoiding new paid bindings).
+  4. **Master timetable token guard:** University master PDFs can span 10–20+ pages across departments; add a page-range / unit-code filter or client-side image shrink + size cap before calling the vision model, and never auto-retry failed requests (prevents double-billing on flaky mobile data).
+  5. **Dev vs Prod keys:** Google AI Studio Free Tier key is fine for dev testing **only with anonymized sample timetables** (free tier permits training); swap to a **paid** key (no training on student data) + Google Cloud monthly budget alert before real students use it.
+- **Still waiting on from Derek (can provide while Claude builds):**
+  - Dev API key placed by Derek in `app/.dev.vars` (never pasted in chat) and `wrangler secret put` before Worker deploy.
+  - Default per-user daily cap, global daily cap, and max monthly budget ceiling (`docs/KAI-DISCUSSION.md` Q2).
+  - 5–10 anonymized Kenyan university timetables (personal screenshots + multi-unit master PDFs) to benchmark real token counts and extraction accuracy (`docs/KAI-DISCUSSION.md` Q3).
+  - Phone check of live `main` (`#137` features: tap-to-edit on notes, Android PDF preview iframe, `<SheetHandle />` scroll behaviour, `Tasks` rename).
+  - Known follow-ups from `#137` (separate PRs if Derek wants them): Firestore sync + rules for `courseLinks.ts` and `taskNotes.ts` (currently device-only and cleared on sign-out); Worker delete-by-`noteId` when a note/task/course is deleted.
 
-## NEXT STEPS (for the next agent)
-Merge `feat/relational-course-links` once CI is green, then Derek tests on phone & desktop and decides when to start Kai (AI) v2.
+## Kai v1 (2026-12-13, Claude)
+Built on `feat/kai-timetable-import`, switched off until `docs/KAI-SETUP.md` is done. Not verified: a real model reply, real timetables, a real phone, a deployed Worker.
+Waiting on Derek: Gemini key, monthly budget, 5-10 anonymised timetables. Known: `src/legal/privacy.md` still says attached PDFs are never uploaded, which is wrong for signed-in students (older than Kai).
+
+## NEXT STEPS (for Claude)
+1. Confirm with Derek his preferred starting daily caps (e.g. 5 scans/student/day, 100 global/day) and provider (`Gemini` via `GEMINI_API_KEY` in `.dev.vars` for dev, or `Claude Haiku`) if not yet specified.
+2. Branch from `origin/main` (`97ec7ce`) to build **Kai v1: Timetable import from one photo or PDF** per `docs/KAI-DISCUSSION.md` (Worker endpoint with auth + caps + kill switch + file-byte check; client privacy notice before first use, image shrink, side-by-side review cards with clash detection and blank unsure fields, nothing saved until "Add").
 
 ## Active plan (UX and logic, written by Antigravity, reviewed by Claude)
 One PR at a time, each branched from the new `main`:
@@ -23,7 +37,8 @@ One PR at a time, each branched from the new `main`:
 7. DONE #132: replaced `<textarea>` + split Preview in `WritingEditor.tsx` with a single-pane full-width Tiptap WYSIWYG editor (`wysiwygMarkdown.ts` bridge keeps `miniMarkdown` storage/exports/sharing unchanged).
 8. DONE #133: real downloadable PDF export (`exportPdf.ts`), foldable `Section` on all Course sections including `Grades`, `+ Add class` inline form, `popstate` hardware Back on `CourseDetail`, compact Assignment cards, `GpaStrip` graded-unit coverage note, left-aligned `Settings`.
 9. DONE #135: fluid full-width workspace layout + `Full width` Note toggle, 10/10 `NoteDialog` (sticky formatting toolbar, top `Files` pill, inline course pill, `popstate` Back), bounded/foldable `AssignmentDetail` notes, `Select all` / `Clear all` toggle + Timetable bulk select, `Grades` folded by default with header standing, `Physical`/`Online` classes + `Join` link (`firestore.rules` updated), removed redundant `Write the first note` CTA, shared page `← Back to StudyFlow` nav + `formatPercent` fix (`76.7%`).
-10. IN REVIEW `feat/relational-course-links`: Timetable `<CoursePicker />`, clickable Deadlines & Classes inside `CourseDetail`, safe `renameCourse` cascade across assignments/sessions/notes + `Edit course` modal, `Also add to Timetable` for new `exam`/`test` deadlines, and Focus Timer course tracking (`focusCourses.ts` + `CourseDetail` study time).
+10. DONE #136: Timetable `<CoursePicker />`, clickable Deadlines & Classes inside `CourseDetail`, safe `renameCourse` cascade across assignments/sessions/notes + `Edit course` modal, `Also add to Timetable` for new `exam`/`test` deadlines, and Focus Timer course tracking (`focusCourses.ts` + `CourseDetail` study time).
+11. DONE #137: Tasks study hub (`Tasks` UI rename keeping `/assignments` & `/tasks` routes, task files & linked notes, 21-day `ExamCountdownStrip`, `ResourceLinks` & privacy-enhanced YouTube embeds, in-app `PdfPreviewModal`, desktop `SplitStudyPane`, `<SheetHandle />`, portaled `ActionMenu`, `&nbsp;` paste healing, `Recall Q&A` toggles, full course/class editing, and unlisted-courses dismiss).
 
 ## Waiting on Derek
 - Turn on App Check **Enforce** for Cloud Firestore once Firebase shows mostly verified traffic (it was 14% right after launch).

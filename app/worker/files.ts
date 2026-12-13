@@ -102,3 +102,28 @@ export async function verifyIdToken(
 }
 
 export const objectKey = (uid: string, id: string) => `users/${uid}/${id}`;
+
+// Reads the body but stops as soon as it passes the size limit, so a huge upload is never fully buffered.
+export async function readLimited(stream: ReadableStream | null, max: number): Promise<Uint8Array | null> {
+  if (!stream) return new Uint8Array(0);
+  const reader = stream.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > max) {
+      await reader.cancel();
+      return null;
+    }
+    chunks.push(value);
+  }
+  const out = new Uint8Array(total);
+  let at = 0;
+  for (const c of chunks) {
+    out.set(c, at);
+    at += c.byteLength;
+  }
+  return out;
+}
